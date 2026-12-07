@@ -76,6 +76,9 @@ pub struct EventSets {
     pub event_name: String,
     pub tournament_name: String,
     pub sets: Vec<SetInfo>,
+    /// Sets start.gg listed but that had no start and/or completion time, so
+    /// they can't be placed in a recording.
+    pub skipped: Vec<String>,
 }
 
 // ---- raw response shapes ---------------------------------------------------
@@ -253,6 +256,7 @@ async fn fetch_sets_at(
     per_page: u32,
 ) -> Result<EventSets, String> {
     let mut all: Vec<SetInfo> = Vec::new();
+    let mut skipped: Vec<String> = Vec::new();
     let mut event_name = String::new();
     let mut tournament_name = String::new();
     let mut page = 1u32;
@@ -315,6 +319,11 @@ async fn fetch_sets_at(
         for node in sets.nodes.unwrap_or_default() {
             // Only sets with both timestamps can be turned into a clip.
             let (Some(started), Some(completed)) = (node.started_at, node.completed_at) else {
+                skipped.push(format!(
+                    "{} (station {})",
+                    node.full_round_text.clone().unwrap_or_else(|| "set".into()),
+                    node.station.as_ref().and_then(|s| s.number).map(|n| n.to_string()).unwrap_or_else(|| "?".into())
+                ));
                 continue;
             };
             let players = players_of(&node);
@@ -342,6 +351,7 @@ async fn fetch_sets_at(
         event_name,
         tournament_name,
         sets: all,
+        skipped,
     })
 }
 

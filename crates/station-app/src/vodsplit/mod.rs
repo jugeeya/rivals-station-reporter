@@ -6,5 +6,6 @@
 pub mod clip;
 pub mod ffmpeg;
 pub mod prefs;
+pub mod refine;
 pub mod set_files;
 pub mod sets;

@@ -154,6 +154,39 @@ pub async fn cut(
     }
 }
 
+/// Tiny RGB frames for the refine pass: one per second from `start` for `dur`
+/// seconds, scaled to `FRAME_W`x`FRAME_H`. The i-th frame is at `start + i`.
+pub const FRAME_W: usize = 64;
+pub const FRAME_H: usize = 36;
+
+pub async fn scan_frames(vod: PathBuf, start: f64, dur: f64) -> Result<Vec<Vec<u8>>, String> {
+    let out = command(&resolve("ffmpeg"))
+        .args(["-v", "error", "-ss", &format!("{:.3}", start.max(0.0)), "-t"])
+        .arg(format!("{dur:.3}"))
+        .arg("-i")
+        .arg(&vod)
+        .args([
+            "-vf",
+            &format!("fps=1,scale={FRAME_W}:{FRAME_H}"),
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(err.lines().last().unwrap_or("ffmpeg failed").trim().to_string());
+    }
+    let n = FRAME_W * FRAME_H * 3;
+    Ok(out.stdout.chunks_exact(n).map(|c| c.to_vec()).collect())
+}
+
 /// Default output folder: a `clips/` beside the VOD.
 pub fn default_out_dir(vod: &Path) -> PathBuf {
     vod.parent()

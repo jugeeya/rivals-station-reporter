@@ -161,6 +161,25 @@ jobs:
         shell: bash
         run: cargo build --release -p station-app
 
+      # The headless VOD splitter ships as its own small download. Asset names
+      # deliberately avoid the suffixes the in-app updater matches on
+      # ("x64-windows.zip", "macos.zip", "amd64.AppImage").
+      - name: Package CLI (VOD splitter)
+        shell: bash
+        run: |
+          v="$(grep -m1 '^version' crates/station-app/Cargo.toml | sed 's/.*"\(.*\)"/\1/')"
+          mkdir -p dist cli
+          if [ '${{ matrix.os }}' = 'windows-latest' ]; then
+            cp target/release/rivals-vod-split.exe cli/
+            (cd cli && 7z a -tzip "../dist/rivals-vod-split_${v}_windows-x64-cli.zip" rivals-vod-split.exe)
+          elif [ '${{ matrix.os }}' = 'macos-latest' ]; then
+            cp target/release/rivals-vod-split cli/
+            (cd cli && zip -q "../dist/rivals-vod-split_${v}_macos-cli.zip" rivals-vod-split)
+          else
+            cp target/release/rivals-vod-split cli/
+            tar -C cli -czf "dist/rivals-vod-split_${v}_linux-x64-cli.tar.gz" rivals-vod-split
+          fi
+
       - name: Package (Windows)
         if: matrix.os == 'windows-latest'
         shell: pwsh

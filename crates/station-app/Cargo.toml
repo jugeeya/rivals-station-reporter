@@ -1,12 +1,17 @@
 [package]
 name = "station-app"
-version = "0.9.17"
+version = "0.9.18"
 edition = "2021"
 description = "Rivals Station Reporter: native Iced UI over station-core (no webview)"
 
 [[bin]]
 name = "rivals-station-reporter"
 path = "src/main.rs"
+
+# Headless sibling of the VOD Splitter screen: same engine modules, no window.
+[[bin]]
+name = "rivals-vod-split"
+path = "src/vod_split_cli.rs"
 
 [dependencies]
 station-core = { path = "../station-core" }

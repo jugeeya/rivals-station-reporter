@@ -264,6 +264,42 @@ land on the nearest keyframe rather than the exact millisecond. That's what
 the preview frames are for — if a clip starts a beat early or late, nudge it
 with the ±5s/30s/1m buttons.
 
+### Command line: `rivals-vod-split`
+
+The same engine without the window — handy for splitting several stations in a
+row, or on a machine with no display. It's a separate small download on each
+release (`rivals-vod-split_<version>_…`), built from the same modules as the
+screen above, so the set times and clip names are identical.
+
+```sh
+rivals-vod-split \
+  --event https://www.start.gg/tournament/the-hangout-7-1/event/rivals-of-aether-ii-singles \
+  --vod TheHangout7_Station1.mp4 --station 1 \
+  --start "2026-12-05 14:31:29"      # when the recording started (local time)
+# prints the clip table (dry run); add --split to cut, --out DIR to choose where
+```
+
+`--start` defaults to an OBS-style filename, then the file's `creation_time`
+tag. `--sets-dir` points at a station's `sets` journals (default: this app's
+own); `--script`/`--csv` also write the ffmpeg script / LosslessCut CSV;
+`--only TEXT` cuts a subset. Run `--help` for everything.
+
+**Refine pass (on by default).** A set journal's start is when game 1 *ended*,
+and its end is the station's finalize time — raw, those cuts start minutes late
+and end minutes late. For journaled sets the CLI instead ends each clip at the
+last game's end (+ `--post`, default 8 s: the victory screen) and starts it at
+the character-select screen it finds by scanning the video back from game 1's
+end (never more than `--max-preroll`, default 45 s, before it, minus `--pre`,
+default 2 s). `✓` marks a clip refined that way; `⚠` means no character select
+was found (the start is a guess); `~` means the set has no journal, so it keeps
+start.gg's click times — copy that station's `sets` folder over and pass
+`--sets-dir` to fix those. `--no-refine` keeps the raw times. `--detect` is an
+*experimental* attempt to find the start and end of journal-less sets in the
+footage itself; on a test recording it got about 8 of 13 ends right and then
+cascaded, so check every clip it produces.
+If start.gg left some sets with no start/completion time, the CLI warns that
+they can't be placed; `--include-unassigned` also takes sets with no station.
+
 ## Install
 
 Grab the build from the latest GitHub release: Windows portable `.zip`,

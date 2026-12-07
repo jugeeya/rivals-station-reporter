@@ -130,6 +130,51 @@ pub fn load_sets_dir(dir: &Path) -> Vec<LocalSet> {
     out
 }
 
+/// Per-game end times for a journaled set, keyed by the journal's own
+/// `(startEpoch, endEpoch)` — exactly what `overlay_times` writes onto a
+/// matched `SetInfo`, so a set can find its games after the overlay.
+///
+/// Why this exists: a journal's `startEpoch` is when GAME 1 ENDED (the save
+/// is diffed once per finished game, so the first save diff is the first
+/// observable moment) and its `endEpoch` is the finalize time, which lags the
+/// last game by up to the idle window. The per-game `endEpoch`s are the only
+/// truthful anchors; the refine pass cuts around them.
+pub fn load_game_ends(dir: &Path) -> HashMap<(i64, i64), Vec<i64>> {
+    let mut out = HashMap::new();
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return out;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with("set_") || !name.ends_with(".json") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let Ok(v) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
+        let (Some(start), Some(end)) = (
+            v.get("startEpoch").and_then(Value::as_i64),
+            v.get("endEpoch").and_then(Value::as_i64),
+        ) else {
+            continue;
+        };
+        let mut ends: Vec<i64> = v
+            .get("matches")
+            .and_then(Value::as_array)
+            .map(|ms| ms.iter().filter_map(|m| m.get("endEpoch").and_then(Value::as_i64)).collect())
+            .unwrap_or_default();
+        ends.sort_unstable();
+        if !ends.is_empty() {
+            out.insert((start, end), ends);
+        }
+    }
+    out
+}
+
 /// Best-effort map of station set id → matched start.gg set id, read from a
 /// `hub-state.json` if one exists. Anything missing, stale, or malformed
 /// yields an empty map — the fuzzy pass covers those sets.

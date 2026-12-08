@@ -664,6 +664,12 @@ pub fn auto_report_blocker(rec: &Value) -> Option<&'static str> {
     if !truthy(rec.get("matchedStartggSetId")) {
         return Some("no matched start.gg set");
     }
+    // The binding was made only after the station already had games in this
+    // set, so those games may predate the bracket set entirely (see
+    // `late_binding`).
+    if truthy(rec.get("lateBinding")) {
+        return Some("bound to start.gg after games were already played");
+    }
     // An idle timer can close a set the players never actually finished; the
     // station says so, and that is not a result worth writing to a bracket.
     if !truthy(rec.pointer("/set/complete")) {
@@ -699,6 +705,9 @@ pub fn auto_report_blocker(rec: &Value) -> Option<&'static str> {
             return Some("game results don't match the score");
         }
     }
+    if let Some(why) = best_of_blocker(rec) {
+        return Some(why);
+    }
     if rec
         .get("autoReportAttempts")
         .and_then(|v| v.as_i64())
@@ -706,6 +715,67 @@ pub fn auto_report_blocker(rec: &Value) -> Option<&'static str> {
         >= MAX_AUTO_REPORT_ATTEMPTS
     {
         return Some("auto-report failed too many times");
+    }
+    None
+}
+
+/// Games a station set (or `current.json` heartbeat) has so far.
+fn games_so_far(st: &Value) -> i64 {
+    st.get("matchCount")
+        .and_then(|v| v.as_i64())
+        .or_else(|| st.get("matches").and_then(|v| v.as_array()).map(|a| a.len() as i64))
+        .unwrap_or(0)
+}
+
+/// Was this start.gg binding made only after the local set already had more
+/// than one game in it?
+///
+/// A binding is looked up when a set opens, and retried on every heartbeat
+/// while it has none. Friendlies running at a station before the TO starts
+/// a bracket set there have no binding, so the first heartbeat after Start
+/// Match bound them to the new set; the next Game 1 then closed them out as
+/// "complete" and they reported themselves (The Hangout #7: 13-0 in a
+/// best-of-5, three minutes after the set started). A binding made at game 1
+/// (or the first heartbeat of a set) is on time; anything later can't tell
+/// the bracket set's games from what came before it. Bindings from before
+/// this stamp existed carry no `boundAtGame` and are treated as on time.
+fn late_binding(sg: &Value) -> bool {
+    sg.get("boundAtGame").and_then(|v| v.as_i64()).is_some_and(|g| g > 1)
+}
+
+/// Does the station's score finish the set start.gg says this is?
+///
+/// A station closes a set when the game counter goes back to Game 1, when a
+/// new pair sits down, or when it goes idle. None of those know the set's
+/// length, so a set whose games were miscounted or misattributed (a 3-0 that
+/// arrives as 2-1) still looks finished, and so does a burst of stale games
+/// (13-0). start.gg's `totalGames` is the authority: the winner must have
+/// exactly the wins that best-of needs, nobody else may have that many, and
+/// there can't be more games than it allows. Without a best-of from start.gg
+/// there's nothing to check against, so the other rules decide alone.
+fn best_of_blocker(rec: &Value) -> Option<&'static str> {
+    let total = rec.get("startggTotalGames").and_then(|v| v.as_i64())?;
+    if total < 1 {
+        return None;
+    }
+    let need = total / 2 + 1;
+    let mut wins: Vec<i64> = rec
+        .pointer("/set/players")
+        .and_then(|v| v.as_array())
+        .map(|a| a.iter().filter_map(|p| p["wins"].as_i64()).collect())
+        .unwrap_or_default();
+    if wins.len() < 2 {
+        return Some("score unknown for a best-of set");
+    }
+    wins.sort_unstable_by(|a, b| b.cmp(a));
+    let games = rec
+        .pointer("/set/games")
+        .and_then(|v| v.as_array())
+        .map(|g| g.len() as i64)
+        .or_else(|| rec.pointer("/set/matchCount").and_then(|v| v.as_i64()))
+        .unwrap_or(0);
+    if wins[0] != need || wins[1] >= need || games > total {
+        return Some("score doesn't finish the set's best-of");
     }
     None
 }
@@ -982,6 +1052,7 @@ impl Hub {
                 // may only ever use the binding made for it (see
                 // `station_binding_for`), never "whatever is here now".
                 sg["boundForSetId"] = rec["current"].get("setId").cloned().unwrap_or(Value::Null);
+                sg["boundAtGame"] = json!(games_so_far(&rec["current"]));
                 rec["startgg"] = sg;
             }
         }
@@ -1034,6 +1105,7 @@ impl Hub {
         station: i64,
         set_id: Option<&Value>,
         own_key: &str,
+        games: i64,
     ) -> (Value, Option<String>) {
         let prev = self.prev_station(slug, station);
         let sid_v = set_id.filter(|v| truthy(Some(v)));
@@ -1074,6 +1146,7 @@ impl Hub {
                 if !self.startgg_set_claimed(&mut s, slug, sg.get("setId"), Some(own_key)) {
                     let mut sg = sg;
                     sg["boundForSetId"] = sid_v.cloned().unwrap_or(Value::Null);
+                    sg["boundAtGame"] = json!(games);
                     // Stamp it back onto the station too, so later posts for
                     // this same set agree without another lookup.
                     if let Some(stn) = stations_bucket(&mut s, slug).get_mut(&station.to_string()) {
@@ -1163,6 +1236,7 @@ impl Hub {
             // present, falling back to the station's own guess otherwise.
             "startggStartedAt": preferred_started_at(&sg),
             "startggTotalGames": sg.get("totalGames").cloned().unwrap_or(Value::Null),
+            "lateBinding": late_binding(&sg),
             "reportable": reason.is_none(),
             "notReportableReason": reason.clone(),
             // The set is assigned to this station but nobody pressed Start
@@ -1243,7 +1317,7 @@ impl Hub {
         }
         // Resolved before the lock: may hit start.gg (see handle_current).
         let own_key = sid(station, st.get("setId").unwrap_or(&Value::Null));
-        let (sg, bind_note) = self.station_binding_for(slug, station, st.get("setId"), &own_key);
+        let (sg, bind_note) = self.station_binding_for(slug, station, st.get("setId"), &own_key, games_so_far(st));
         let (key, rec, tag_map) = {
             let mut s = self.state.lock().unwrap();
             let (key, mut rec) = self.record_for(&s, sg, st, station, slug, "live", bind_note);
@@ -1400,7 +1474,7 @@ impl Hub {
         }
         // Resolved before the lock: may hit start.gg (see handle_current).
         let own_key = sid(station, st.get("setId").unwrap_or(&Value::Null));
-        let (sg, bind_note) = self.station_binding_for(slug, station, st.get("setId"), &own_key);
+        let (sg, bind_note) = self.station_binding_for(slug, station, st.get("setId"), &own_key, games_so_far(st));
         let rec = {
             let mut s = self.state.lock().unwrap();
             let (key, mut rec) = self.record_for(&s, sg, st, station, slug, "recorded", bind_note);
@@ -3382,6 +3456,10 @@ mod tests {
                 .get(&station)
                 .cloned()
                 .unwrap_or(json!(105639152));
+            // `set_station_set_id(n, Null)`: nothing is at that station yet.
+            if set_id.is_null() {
+                return Ok(Value::Null);
+            }
             let mut result = json!({
                 "found": true, "setId": set_id, "state": *self.0.state.lock().unwrap(),
                 "fullRoundText": "Winners Round 1", "entrants": entrants(),
@@ -4081,6 +4159,53 @@ mod tests {
         );
     }
 
+    /// Heartbeats for one local set: the first with nothing at the station on
+    /// start.gg, the rest after the TO starts a set there.
+    fn bind_during(h: &Hub, fake: &FakeStartgg, unbound_until: i64, games: i64) {
+        fake.set_station_set_id(1, Value::Null);
+        for n in 1..=games {
+            if n == unbound_until + 1 {
+                fake.set_station_set_id(1, json!(105639152));
+            }
+            h.handle_current(
+                SLUG,
+                1,
+                Some(&json!({"state": "set_open", "setId": real_set()["setId"], "matchCount": n})),
+            )
+            .unwrap();
+        }
+    }
+
+    #[test]
+    fn games_played_before_the_bracket_set_started_never_report_themselves() {
+        // The Hangout #7: friendlies were already running at station 2 when
+        // the TO started SkyGuy vs loom there. The still-open friendly set
+        // bound on its next heartbeat, closed as "complete" on the real Game
+        // 1, and auto-reported 13-0.
+        let fake = FakeStartgg::new();
+        let mut h = Hub::new(None, Some(tags()), None, None, None, None, None);
+        h.startgg = Box::new(Shared(fake.clone()));
+        bind_during(&h, &fake, 1, 2);
+        let rec = h.handle_ingest(SLUG, 1, &real_set()).unwrap();
+        let rec = &rec["record"];
+        assert_eq!(rec["matchedStartggSetId"], json!(105639152), "[{rec}]");
+        assert_eq!(rec["lateBinding"], json!(true), "[{rec}]");
+        assert_eq!(
+            auto_report_blocker(rec),
+            Some("bound to start.gg after games were already played")
+        );
+    }
+
+    #[test]
+    fn a_set_bound_at_game_1_is_on_time() {
+        let fake = FakeStartgg::new();
+        let mut h = Hub::new(None, Some(tags()), None, None, None, None, None);
+        h.startgg = Box::new(Shared(fake.clone()));
+        bind_during(&h, &fake, 0, 2);
+        let rec = h.handle_ingest(SLUG, 1, &real_set()).unwrap();
+        assert_eq!(rec["record"]["lateBinding"], json!(false), "[{rec}]");
+    }
+
     #[test]
     fn an_idle_heartbeat_preserves_the_binding() {
         let fake = FakeStartgg::new();
@@ -4679,6 +4804,64 @@ mod tests {
         );
     }
 
+    /// A best-of-5 record with the given score and one game per win.
+    fn bo5_with_score(a: i64, b: i64) -> Value {
+        let mut rec = eligible_record();
+        rec["startggTotalGames"] = json!(5);
+        rec["set"]["players"] = json!([
+            {"slot": 0, "name": "A", "wins": a},
+            {"slot": 1, "name": "B", "wins": b},
+        ]);
+        let games: Vec<Value> = (0..a)
+            .map(|_| json!({"winnerSlot": 0}))
+            .chain((0..b).map(|_| json!({"winnerSlot": 1})))
+            .collect();
+        rec["set"]["games"] = json!(games);
+        rec
+    }
+
+    #[test]
+    fn a_best_of_5_cut_short_is_held() {
+        // The Hangout #7: two best-of-5 sets that went 3-0 on screen reached
+        // start.gg as 2-1 and 1-2 (early games credited to the loser).
+        for (a, b) in [(2, 1), (1, 2), (2, 0), (1, 0), (2, 2)] {
+            assert_eq!(
+                auto_report_blocker(&bo5_with_score(a, b)),
+                Some("score doesn't finish the set's best-of"),
+                "{a}-{b} in a best-of-5"
+            );
+        }
+    }
+
+    #[test]
+    fn more_games_than_the_best_of_allows_is_held() {
+        // The Hangout #7: a best-of-5 auto-reported 13-0.
+        assert_eq!(
+            auto_report_blocker(&bo5_with_score(13, 0)),
+            Some("score doesn't finish the set's best-of")
+        );
+    }
+
+    #[test]
+    fn a_finished_best_of_reports() {
+        for (a, b) in [(3, 0), (3, 1), (3, 2), (0, 3), (2, 3)] {
+            assert_eq!(auto_report_blocker(&bo5_with_score(a, b)), None, "{a}-{b}");
+        }
+        let mut bo3 = bo5_with_score(2, 1);
+        bo3["startggTotalGames"] = json!(3);
+        assert_eq!(auto_report_blocker(&bo3), None);
+    }
+
+    #[test]
+    fn a_best_of_set_without_a_score_is_held() {
+        let mut rec = eligible_record();
+        rec["startggTotalGames"] = json!(5);
+        assert_eq!(
+            auto_report_blocker(&rec),
+            Some("score unknown for a best-of set")
+        );
+    }
+
     #[test]
     fn only_finished_matched_bracket_sets_qualify() {
         for (status, why) in [
@@ -4726,6 +4909,7 @@ mod tests {
         let mut h = Hub::new(None, Some(tags()), None, None, None, None, None);
         h.startgg = Box::new(Shared(fake.clone()));
         h.set_auto_report(on());
+        opened_at_game_1(&h);
         h.handle_ingest(SLUG, 1, &real_set()).unwrap();
 
         h.sweep_auto_report(SLUG);
@@ -4778,6 +4962,7 @@ mod tests {
         let mut h = Hub::new(None, Some(tags()), None, None, None, None, None);
         h.startgg = Box::new(Shared(fake.clone()));
         h.set_auto_report(on());
+        opened_at_game_1(&h);
         h.handle_ingest(SLUG, 1, &real_set()).unwrap();
 
         let rec = h.get_set(SLUG, 1, &json!("20260724_075508")).unwrap();
@@ -4846,11 +5031,23 @@ mod tests {
         })
     }
 
+    /// The heartbeat a station sends when the set's first game lands, which
+    /// is when a real set gets its start.gg binding.
+    fn opened_at_game_1(h: &Hub) {
+        h.handle_current(
+            SLUG,
+            1,
+            Some(&json!({"state": "set_open", "setId": real_set()["setId"], "matchCount": 1})),
+        )
+        .unwrap();
+    }
+
     fn hub_with_ingested_set() -> (Hub, std::sync::Arc<FakeStartgg>) {
         let fake = FakeStartgg::new();
         fake.set_state(2);
         let mut h = Hub::new(None, Some(tags()), None, None, None, None, None);
         h.startgg = Box::new(Shared(fake.clone()));
+        opened_at_game_1(&h);
         h.handle_ingest(SLUG, 1, &real_set()).unwrap();
         (h, fake)
     }

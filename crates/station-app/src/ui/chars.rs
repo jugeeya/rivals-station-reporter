@@ -23,6 +23,7 @@ fn table() -> &'static HashMap<&'static str, image::Handle> {
     TABLE.get_or_init(|| {
         icons![
             "absa",
+            "burnette",
             "clairen",
             "etalus",
             "fleet",

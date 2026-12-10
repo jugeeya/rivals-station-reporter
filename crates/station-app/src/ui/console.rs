@@ -1355,6 +1355,7 @@ mod tests {
         assert!(opts.iter().any(|c| c == "Zetterburn"));
         assert!(opts.iter().any(|c| c == "La Reina"), "multi-word names");
         assert!(opts.iter().any(|c| c == "Gouie"), "and newer ones");
+        assert!(opts.iter().any(|c| c == "Burnette"));
         assert!(
             !opts.iter().any(|c| c == "Random"),
             "Random is a pick screen state, not something to report"

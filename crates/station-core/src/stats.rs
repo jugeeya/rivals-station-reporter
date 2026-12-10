@@ -37,8 +37,9 @@ pub const SYNTHETIC: [&str; 2] = ["ALL TAGS", "CUM"];
 
 /// The save/replays store characters as the first 3 letters of the
 /// ImmutableName (verified against the game pak's Characters/<Name>/ folders).
-pub const CHARACTERS: [(&str, &str); 18] = [
+pub const CHARACTERS: [(&str, &str); 19] = [
     ("Abs", "Absa"),
+    ("Bur", "Burnette"),
     ("Cla", "Clairen"),
     ("Eta", "Etalus"),
     ("Fle", "Fleet"),
@@ -447,6 +448,7 @@ mod tests {
     fn char_table() {
         assert_eq!(char_full("Cla"), "Clairen");
         assert_eq!(char_full("Lar"), "La Reina");
+        assert_eq!(char_full("Bur"), "Burnette");
         assert_eq!(char_full("Random"), "Random");
         assert_eq!(char_full("Clairen"), "Clairen"); // idempotent on full names
     }

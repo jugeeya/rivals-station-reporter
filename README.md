@@ -104,9 +104,14 @@ is logged at startup). In OBS add a **Browser** source, tick **Local file**,
 pick `overlay.html`, and size it to your canvas (e.g. 1920x1080). The
 background is transparent. Top right shows **games this session** — every
 game this app has recorded since it was launched (it survives a settings
-save) — and, under it, the live set's tags and score. It updates by itself;
-no refresh needed. Options on the file URL: `?hide=set` drops the live-set
-line, `?scale=1.5` sizes it up.
+save) — your win/loss record for games and sets, and the live set's tags and
+score. It updates by itself; no refresh needed.
+
+**Settings → Stream overlay** picks whose record it shows (your tag; Auto
+guesses the tag with the most games), which lines show, and its size, with a
+live preview and the file path to copy into OBS. Options on the file URL
+override those: `?hide=set`, `?hide=record` (or both, comma-separated),
+`?scale=1.5`.
 
 ## Replays
 

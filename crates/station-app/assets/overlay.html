@@ -7,8 +7,10 @@
   Stream overlay written by Rivals Station Reporter. Add it in OBS as a
   Browser source with "Local file" ticked, pointing at this file (1920x1080,
   background is transparent). It re-reads overlay-data.js next to it every
-  second, so nothing needs refreshing. Append ?hide=set to drop the live-set
-  line, ?hide=record for the win-rate line (comma-separate both), or ?scale=1.5 to size it up. Safe to delete: the app rewrites it.
+  second, so nothing needs refreshing. What it shows is set in the app's
+  Settings > Stream overlay; on the file URL, ?hide=set / ?hide=record
+  (comma-separate both) and ?scale=1.5 override those. Safe to delete: the
+  app rewrites it.
 -->
 <style>
   :root { --ink: #f4f3ff; --dim: #a9a7c9; --accent: #818cf8; --live: #34d399; --panel: rgba(17, 16, 40, .86); }
@@ -42,11 +44,9 @@
 (function () {
   var q = new URLSearchParams(location.search);
   var wrap = document.getElementById('wrap');
-  var scale = parseFloat(q.get('scale'));
-  if (scale > 0) wrap.style.transform = 'scale(' + scale + ')';
-  var hide = (q.get('hide') || '').split(',');
-  var hideSet = hide.indexOf('set') >= 0;
-  var hideRec = hide.indexOf('record') >= 0;
+  // URL options win over the app's settings (sent as d.display)
+  var qScale = parseFloat(q.get('scale'));
+  var qHide = q.has('hide') ? (q.get('hide') || '').split(',') : null;
   var recEl = document.getElementById('rec');
   function pct(w, l) { return w + l > 0 ? Math.round(100 * w / (w + l)) + '%' : '-'; }
   var countEl = document.getElementById('count');
@@ -55,6 +55,11 @@
 
   function render(d) {
     if (!d) return;
+    var disp = d.display || {};
+    var hideSet = qHide ? qHide.indexOf('set') >= 0 : disp.showSet === false;
+    var hideRec = qHide ? qHide.indexOf('record') >= 0 : disp.showRecord === false;
+    var scale = qScale > 0 ? qScale : (Number(disp.scale) > 0 ? Number(disp.scale) : 1);
+    wrap.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
     var n = Number(d.sessionGames) || 0;
     if (last !== null && n !== last) {
       countEl.classList.remove('bump');

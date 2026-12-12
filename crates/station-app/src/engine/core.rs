@@ -80,6 +80,9 @@ pub struct EngineInner {
     session_games_base: AtomicU64,
     session_tallies_base: Mutex<HashMap<String, Tally>>,
     overlay_failed: AtomicBool,
+    /// The latest session game count and tallies the overlay was built
+    /// from, for the settings preview.
+    overlay_inputs: Mutex<(u64, HashMap<String, Tally>)>,
 
     // The public tag database (jugeeya.github.io/tags): loaded from its
     // on-disk cache at startup (no network — see `TagDb::load`) and kept
@@ -163,7 +166,14 @@ impl EngineInner {
             tallies.entry(tag.clone()).or_default().add(t);
         }
         let snap = self.snapshot.lock().unwrap().clone();
-        let body = overlay::data_body(games, &tallies, &snap, cfg.station);
+        let body = overlay::data_body(
+            games,
+            &tallies,
+            &snap,
+            cfg.station,
+            &overlay::Prefs::from_config(&cfg),
+        );
+        *self.overlay_inputs.lock().unwrap() = (games, tallies);
         let first = last.is_none();
         match overlay::write(&self.out_dir(&cfg), &body, last) {
             Ok(()) => {
@@ -452,6 +462,48 @@ impl EngineInner {
         self.tagdb.map()
     }
 
+    /// The overlay data as it would be with `prefs` (the settings preview).
+    pub fn overlay_preview(&self, prefs: &overlay::Prefs) -> Value {
+        let (games, tallies) = self.overlay_inputs.lock().unwrap().clone();
+        let cfg = self.cfg.lock().unwrap().clone();
+        let snap = self.snapshot.lock().unwrap().clone();
+        overlay::data_body(games, &tallies, &snap, cfg.station, prefs)
+    }
+
+    /// `overlay.html`, for OBS.
+    pub fn overlay_path(&self) -> PathBuf {
+        let cfg = self.cfg.lock().unwrap().clone();
+        self.out_dir(&cfg).join("overlay.html")
+    }
+
+    /// Tags to offer as the overlay's "you": every tag in the stats save,
+    /// then anyone with games this session.
+    pub fn overlay_tag_options(&self) -> Vec<String> {
+        let cfg = self.cfg.lock().unwrap().clone();
+        let save = if cfg.save.is_empty() {
+            config::default_save_paths().0
+        } else {
+            PathBuf::from(&cfg.save)
+        };
+        let mut tags = std::fs::read(save)
+            .ok()
+            .and_then(|b| station_core::save::parse_stats(&b).ok())
+            .map(|flat| station_core::save::tag_names(&flat))
+            .unwrap_or_default();
+        let mut extra: Vec<String> = self
+            .overlay_inputs
+            .lock()
+            .unwrap()
+            .1
+            .keys()
+            .filter(|t| !tags.contains(t))
+            .cloned()
+            .collect();
+        extra.sort();
+        tags.extend(extra);
+        tags
+    }
+
     fn out_dir(&self, cfg: &Config) -> PathBuf {
         if cfg.dir.is_empty() {
             self.config_dir.join("matchlogger-out")
@@ -694,6 +746,7 @@ pub fn start(config_dir: PathBuf) -> Engine {
         session_games_base: AtomicU64::new(0),
         session_tallies_base: Mutex::new(HashMap::new()),
         overlay_failed: AtomicBool::new(false),
+        overlay_inputs: Mutex::new((0, HashMap::new())),
         tagdb,
         replay_autosave_mtime: Mutex::new(None),
         replay_autosave_bad: Mutex::new(None),

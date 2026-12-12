@@ -41,6 +41,25 @@ pub enum Msg {
     RestartNow,
     ForgetTag(String),
     TagForgotten(Result<(), String>),
+    OverlayTag(String),
+    OverlayShowRecord(bool),
+    OverlayShowSet(bool),
+    OverlayScale(String),
+    CopyOverlayPath,
+    OpenOverlay,
+}
+
+/// The "you" choice that means "guess from games played".
+const OVERLAY_AUTO: &str = "Auto (whoever has played the most games)";
+const OVERLAY_SCALES: [(&str, f64); 5] =
+    [("75%", 0.75), ("100%", 1.0), ("125%", 1.25), ("150%", 1.5), ("200%", 2.0)];
+
+fn scale_label(v: f64) -> String {
+    OVERLAY_SCALES
+        .iter()
+        .find(|(_, x)| (x - v).abs() < 1e-6)
+        .map(|(l, _)| l.to_string())
+        .unwrap_or_else(|| format!("{}%", (v * 100.0).round()))
 }
 
 #[derive(Default)]
@@ -80,11 +99,34 @@ pub struct State {
     err: String,
     update: UpdateFlow,
     learned: Vec<(String, String)>,
+    overlay_tag: String,
+    overlay_show_record: bool,
+    overlay_show_set: bool,
+    overlay_scale: f64,
+    overlay_tags: Vec<String>,
+    overlay_path: String,
+    overlay_preview: serde_json::Value,
+    overlay_copied: bool,
+}
+
+impl State {
+    fn overlay_prefs(&self) -> crate::engine::overlay::Prefs {
+        crate::engine::overlay::Prefs {
+            me: Some(self.overlay_tag.clone()).filter(|t| !t.is_empty()),
+            show_record: self.overlay_show_record,
+            show_set: self.overlay_show_set,
+            scale: self.overlay_scale,
+        }
+    }
+
+    fn refresh_preview(&mut self, engine: &crate::engine::EngineInner) {
+        self.overlay_preview = engine.overlay_preview(&self.overlay_prefs());
+    }
 }
 
 impl State {
     pub fn new(cfg: &Config, engine: &std::sync::Arc<crate::engine::EngineInner>) -> Self {
-        Self {
+        let mut st = Self {
             mode: cfg.mode.clone(),
             station: cfg.station.to_string(),
             slug: cfg.slug.clone(),
@@ -102,7 +144,17 @@ impl State {
             err: String::new(),
             update: UpdateFlow::Idle,
             learned: commands::learned_tags(engine),
-        }
+            overlay_tag: cfg.overlay_tag.clone(),
+            overlay_show_record: cfg.overlay_show_record,
+            overlay_show_set: cfg.overlay_show_set,
+            overlay_scale: if cfg.overlay_scale > 0.0 { cfg.overlay_scale } else { 1.0 },
+            overlay_tags: engine.overlay_tag_options(),
+            overlay_path: engine.overlay_path().to_string_lossy().into_owned(),
+            overlay_preview: serde_json::Value::Null,
+            overlay_copied: false,
+        };
+        st.refresh_preview(engine);
+        st
     }
 }
 
@@ -233,6 +285,10 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
                 dry_run: s.dry_run,
                 auto_report: s.auto_report,
                 configured: true,
+                overlay_tag: s.overlay_tag.trim().to_string(),
+                overlay_show_record: s.overlay_show_record,
+                overlay_show_set: s.overlay_show_set,
+                overlay_scale: s.overlay_scale,
             };
             let engine = app.engine.clone();
             return Task::perform(
@@ -286,6 +342,33 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
             Ok(()) => s.learned = commands::learned_tags(&app.engine),
             Err(e) => s.err = e,
         },
+        Msg::OverlayTag(v) => {
+            s.overlay_tag = if v == OVERLAY_AUTO { String::new() } else { v };
+            s.refresh_preview(&app.engine);
+        }
+        Msg::OverlayShowRecord(v) => {
+            s.overlay_show_record = v;
+            s.refresh_preview(&app.engine);
+        }
+        Msg::OverlayShowSet(v) => {
+            s.overlay_show_set = v;
+            s.refresh_preview(&app.engine);
+        }
+        Msg::OverlayScale(v) => {
+            if let Some((_, x)) = OVERLAY_SCALES.iter().find(|(l, _)| *l == v) {
+                s.overlay_scale = *x;
+                s.refresh_preview(&app.engine);
+            }
+        }
+        Msg::CopyOverlayPath => {
+            s.overlay_copied = true;
+            return iced::clipboard::write(s.overlay_path.clone());
+        }
+        Msg::OpenOverlay => {
+            if let Err(e) = open::that(&s.overlay_path) {
+                s.err = format!("could not open the overlay: {e}");
+            }
+        }
     }
     Task::none()
 }
@@ -395,6 +478,7 @@ pub fn view<'a>(_app: &'a App, s: &'a State) -> Element<'a, Message> {
             ]
             .spacing(10),
         );
+        col = col.push(overlay_section(s));
     }
 
     if is_operator {
@@ -552,4 +636,146 @@ pub fn view<'a>(_app: &'a App, s: &'a State) -> Element<'a, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
+}
+
+/// Stream overlay: whose record it shows, which lines, its size, where the
+/// file is for OBS, and a preview of what it shows right now.
+fn overlay_section(s: &State) -> Element<'_, Message> {
+    let label = |t: &'static str| text(t).size(12).color(theme::TEXT_MUTED);
+    let mut options = vec![OVERLAY_AUTO.to_string()];
+    options.extend(s.overlay_tags.iter().cloned());
+    if !s.overlay_tag.is_empty() && !options.contains(&s.overlay_tag) {
+        options.push(s.overlay_tag.clone());
+    }
+    let selected = if s.overlay_tag.is_empty() { OVERLAY_AUTO.to_string() } else { s.overlay_tag.clone() };
+    let tag_pick = pick_list(options, Some(selected), |v| Message::Settings(Msg::OverlayTag(v)))
+        .text_size(13)
+        .padding([6, 10])
+        .width(Length::Fill)
+        .style(theme::pick_list_style)
+        .menu_style(theme::pick_list_menu);
+    let scale_pick = pick_list(
+        OVERLAY_SCALES.iter().map(|(l, _)| l.to_string()).collect::<Vec<_>>(),
+        Some(scale_label(s.overlay_scale)),
+        |v| Message::Settings(Msg::OverlayScale(v)),
+    )
+    .text_size(13)
+    .padding([6, 10])
+    .style(theme::pick_list_style)
+    .menu_style(theme::pick_list_menu);
+
+    let mut sec = column![
+        text("Stream overlay").font(theme::FONT_BODY_BOLD).size(13).color(theme::TEXT_PRIMARY),
+        column![label("You (whose win/loss record it shows)"), tag_pick].spacing(4),
+        row![
+            column![
+                checkbox(s.overlay_show_record)
+                    .label("Win/loss record")
+                    .text_size(13)
+                    .size(16)
+                    .on_toggle(|v| Message::Settings(Msg::OverlayShowRecord(v))),
+                checkbox(s.overlay_show_set)
+                    .label("Live set score")
+                    .text_size(13)
+                    .size(16)
+                    .on_toggle(|v| Message::Settings(Msg::OverlayShowSet(v))),
+            ]
+            .spacing(6),
+            Space::new().width(Length::Fill),
+            column![label("Size"), scale_pick].spacing(4),
+        ]
+        .align_y(Alignment::Center),
+        overlay_preview(&s.overlay_preview),
+        column![
+            label("In OBS: add a Browser source, tick Local file, choose this file, size it 1920×1080."),
+            text(s.overlay_path.clone()).size(11).color(theme::TEXT_PRIMARY),
+            row![
+                button(text(if s.overlay_copied { "Copied" } else { "Copy path" }).size(12))
+                    .style(theme::button_surface)
+                    .padding([5, 10])
+                    .on_press(Message::Settings(Msg::CopyOverlayPath)),
+                button(text("Open in browser").size(12))
+                    .style(theme::button_surface)
+                    .padding([5, 10])
+                    .on_press(Message::Settings(Msg::OpenOverlay)),
+            ]
+            .spacing(6),
+        ]
+        .spacing(4),
+    ]
+    .spacing(10);
+    if s.overlay_tag.is_empty() {
+        sec = sec.push(
+            text("Auto can pick the wrong tag early in a session, before you've played more games than anyone else.")
+                .size(11)
+                .color(theme::TEXT_MUTED),
+        );
+    }
+    container(sec).style(theme::panel).padding(10).width(Length::Fill).into()
+}
+
+/// A small copy of what the overlay page draws from `body`.
+fn overlay_preview(body: &serde_json::Value) -> Element<'_, Message> {
+    let k = |t: &'static str| text(t).size(10).color(theme::TEXT_MUTED);
+    let pct = |w: i64, l: i64| if w + l > 0 { format!("{}%", (100 * w + (w + l) / 2) / (w + l)) } else { "-".into() };
+    let n = body["sessionGames"].as_i64().unwrap_or(0);
+    let disp = &body["display"];
+    let mut col = column![container(
+        row![
+            k(if n == 1 { "GAME THIS SESSION" } else { "GAMES THIS SESSION" }),
+            text(n.to_string()).font(theme::FONT_DISPLAY).size(22).color(theme::TEXT_PRIMARY),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    )
+    .style(theme::panel_live)
+    .padding([4, 10])]
+    .spacing(4)
+    .align_x(Alignment::End);
+    let r = &body["record"];
+    if disp["showRecord"].as_bool() != Some(false) && r.is_object() {
+        let g = |f: &str| r[f].as_i64().unwrap_or(0);
+        col = col.push(
+            container(
+                row![
+                    k("GAMES"),
+                    text(format!("{}-{}", g("gameWins"), g("gameLosses"))).size(12).color(theme::TEXT_PRIMARY),
+                    text(pct(g("gameWins"), g("gameLosses"))).size(12).color(theme::ACCENT_HOVER),
+                    k("SETS"),
+                    text(format!("{}-{}", g("setWins"), g("setLosses"))).size(12).color(theme::TEXT_PRIMARY),
+                    text(pct(g("setWins"), g("setLosses"))).size(12).color(theme::ACCENT_HOVER),
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center),
+            )
+            .style(theme::panel_live)
+            .padding([3, 10]),
+        );
+    }
+    let live = &body["live"]["players"];
+    if disp["showSet"].as_bool() != Some(false) && live.as_array().is_some_and(|a| a.len() == 2) {
+        let tag = |i: usize| live[i]["tag"].as_str().unwrap_or("?").to_string();
+        let w = |i: usize| live[i]["wins"].as_i64().unwrap_or(0);
+        col = col.push(
+            container(
+                row![
+                    text("●").size(10).color(theme::TEXT_SUCCESS),
+                    text(tag(0)).size(12).color(theme::TEXT_PRIMARY),
+                    text(format!("{} - {}", w(0), w(1))).size(12).color(theme::ACCENT_HOVER),
+                    text(tag(1)).size(12).color(theme::TEXT_PRIMARY),
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center),
+            )
+            .style(theme::panel_live)
+            .padding([3, 10]),
+        );
+    }
+    let whose = r["tag"].as_str().map(|t| format!("record shown for {t}")).unwrap_or_else(|| "no games yet".into());
+    column![
+        container(col).width(Length::Fill).align_x(Alignment::End).padding(8).style(theme::panel),
+        text(format!("Preview, live data · {whose}")).size(10).color(theme::TEXT_MUTED),
+    ]
+    .spacing(2)
+    .into()
 }

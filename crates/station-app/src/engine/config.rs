@@ -44,6 +44,14 @@ pub struct Config {
     pub auto_report: bool,
     /// True once the user has completed first-run setup.
     pub configured: bool,
+    /// The stream overlay's "you": whose win/loss record it shows. Empty =
+    /// guess (the tag with the most games this session).
+    pub overlay_tag: String,
+    /// Stream overlay lines; a `?hide=` on the file URL overrides these.
+    pub overlay_show_record: bool,
+    pub overlay_show_set: bool,
+    /// Stream overlay size; a `?scale=` on the file URL overrides it.
+    pub overlay_scale: f64,
 }
 
 impl Default for Config {
@@ -62,6 +70,10 @@ impl Default for Config {
             hub_port: DEFAULT_HUB_PORT,
             dry_run: false,
             configured: false,
+            overlay_tag: String::new(),
+            overlay_show_record: true,
+            overlay_show_set: true,
+            overlay_scale: 1.0,
         }
     }
 }

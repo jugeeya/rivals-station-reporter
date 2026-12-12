@@ -28,7 +28,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use crate::stats::{char_full, iso_of, stamp_of, GameResult, Replay, SidePlayer};
+use crate::replay_decode::{BuildStore, DecodeError, DecodedReplay};
+use crate::stats::{char_from_entity, char_full, iso_of, stamp_of, GameResult, Replay, SidePlayer};
 use crate::{now_sec, stats};
 
 pub type LogFn = Box<dyn Fn(&str) + Send + Sync>;
@@ -46,6 +47,9 @@ struct OpenSet {
     /// LOCAL / ONLINE / RANKED, straight from the save. Only LOCAL is a
     /// tournament game; the rest are shown but never reported.
     mode: Option<String>,
+    /// Set wins needed (2 = Bo3, 3 = Bo5), from the game's own tourney
+    /// settings in the replay; None when tourney mode is off or unknown.
+    wins_required: Option<i64>,
 }
 
 /// One player's results since this machine started (see
@@ -275,6 +279,7 @@ impl SetMachine {
             matches: Vec::new(),
             wins_by_name: HashMap::new(),
             mode: None,
+            wins_required: None,
         });
     }
 
@@ -299,6 +304,12 @@ impl SetMachine {
                 })
             })
             .collect();
+
+        if let Some((rep, d)) = replay.and_then(|r| Some((r, r.decoded.as_ref()?))) {
+            if let Some(from_replay) = Self::decoded_players(&players, rep, d) {
+                return from_replay;
+            }
+        }
 
         // ONLINE: only the local tag came from the save -> opponent from replay.
         if players.len() == 1 {
@@ -380,6 +391,68 @@ impl SetMachine {
             pl["slot"] = json!(slots[i].unwrap_or(i));
         }
         players
+    }
+
+    /// Slots and the opponent from the replay's own record of the game,
+    /// which names each side's in-game tag (the save's tags) per slot: no
+    /// guessing from file-name order, characters or mirror heuristics. None
+    /// when it can't be lined up with the save, and the file name is used.
+    fn decoded_players(save_players: &[Value], rep: &Replay, d: &DecodedReplay) -> Option<Vec<Value>> {
+        if d.players.len() != 2 {
+            return None;
+        }
+        let mut players = save_players.to_vec();
+        let tag_is = |i: usize, name: &str| d.players[i].tag.as_deref() == Some(name);
+        match players.len() {
+            // LOCAL: both tags are in the save
+            2 => {
+                let mut used = [false; 2];
+                for pl in players.iter_mut() {
+                    let name = pl["name"].as_str()?;
+                    let i = (0..2).find(|&i| !used[i] && tag_is(i, name))?;
+                    used[i] = true;
+                    pl["slot"] = json!(d.players[i].slot);
+                }
+                Some(players)
+            }
+            // ONLINE (or a local side with no tag): the save names one side
+            1 => {
+                let name = players[0]["name"].as_str()?.to_string();
+                let mine_char = players[0]["character"].as_str().unwrap_or_default().to_string();
+                let me = (0..2).find(|&i| tag_is(i, &name)).or_else(|| {
+                    let by_char: Vec<usize> = (0..2)
+                        .filter(|&i| d.players[i].character.as_deref().map(char_from_entity) == Some(mine_char.clone()))
+                        .collect();
+                    (by_char.len() == 1).then(|| by_char[0])
+                })?;
+                let k = 1 - me;
+                let opp = &d.players[k];
+                let opp_char = opp.character.as_deref().map(char_from_entity)?;
+                // Keep the name the file uses for an online opponent (their
+                // account name, as every other game of theirs is named);
+                // a local side has only its in-game tag.
+                let file_name = rep
+                    .players
+                    .get(k)
+                    .filter(|p| rep.players.len() == 2 && char_full(&p.char_code) == opp_char)
+                    .map(|p| p.name.clone());
+                let opp_name = if d.match_type == 1 {
+                    opp.tag.clone().or(file_name)
+                } else {
+                    file_name
+                        .or_else(|| opp.online_name.as_ref().map(|n| n.split_whitespace().collect()))
+                        .or_else(|| opp.tag.clone())
+                }?;
+                players[0]["slot"] = json!(d.players[me].slot);
+                let won = !players[0]["won"].as_bool().unwrap_or(false);
+                players.push(json!({
+                    "name": opp_name, "character": opp_char,
+                    "won": won, "stats": {}, "slot": opp.slot,
+                }));
+                Some(players)
+            }
+            _ => None,
+        }
     }
 
     /// The other side of the open set, as a player entry for a game the save
@@ -465,6 +538,28 @@ impl SetMachine {
             }
         }
         let mut players = Self::players(result, replay, &self.replay_names);
+        let decoded = replay.and_then(|r| r.decoded.as_ref());
+        // The replay's own verdict (the result screen's placings) against the
+        // save's per-tag win/loss, which stays the one recorded.
+        let replay_agrees = decoded.and_then(|d| d.winner()).map(|w| {
+            players
+                .iter()
+                .any(|p| p["slot"].as_i64() == Some(w.slot) && p["won"].as_bool() == Some(true))
+        });
+        if replay_agrees == Some(false) {
+            let w = decoded.and_then(|d| d.winner());
+            (self.log)(&format!(
+                "WARNING: the replay says {} ({}) won game {}, the save says {}; keeping the save's result",
+                w.and_then(|w| w.tag.clone()).unwrap_or_else(|| "?".into()),
+                w.and_then(|w| w.character.clone()).unwrap_or_else(|| "?".into()),
+                game_num.map(|g| g.to_string()).unwrap_or_else(|| "?".into()),
+                players
+                    .iter()
+                    .find(|p| p["won"].as_bool() == Some(true))
+                    .and_then(|p| p["name"].as_str())
+                    .unwrap_or("?"),
+            ));
+        }
         // A new set starts on a fresh Game 1, or when nobody from the open
         // set is in this game (winner-stays stations don't always restart the
         // game counter, so the next pair would otherwise merge into it).
@@ -489,6 +584,9 @@ impl SetMachine {
         let set = self.set.as_mut().expect("just started");
         if !result.mode.is_empty() {
             set.mode = Some(result.mode.clone());
+        }
+        if let Some(w) = decoded.and_then(|d| d.wins_required) {
+            set.wins_required = Some(w);
         }
         // ONLINE/RANKED with no replay (the last game of a set often gets
         // its replay only once the results screen is left, minutes later):
@@ -545,6 +643,9 @@ impl SetMachine {
         if opponent_inferred {
             record["opponentInferred"] = json!(true);
         }
+        if let Some(agrees) = replay_agrees {
+            record["replayAgrees"] = json!(agrees);
+        }
         if set.first_match_start_iso.is_none() {
             set.first_match_start_iso = Some(iso_of(end_epoch));
         }
@@ -567,7 +668,7 @@ impl SetMachine {
         let set = self.set.as_ref().unwrap();
         let standings = Self::standings(set);
         self.write_live(&json!({
-            "setId": set.id, "complete": false, "winsRequired": null,
+            "setId": set.id, "complete": false, "winsRequired": set.wins_required,
             "mode": set.mode, "matchCount": set.matches.len(),
             "players": standings, "matches": set.matches,
         }));
@@ -601,6 +702,16 @@ impl SetMachine {
             scores
         ));
         self.emit();
+        // The game itself says the set is over (tourney mode, a side reached
+        // the wins required): close it now rather than on the idle timeout.
+        if let Some(w) = decoded.and_then(|d| d.set_winner()) {
+            (self.log)(&format!(
+                "set decided in-game: {} took it ({})",
+                w.tag.as_deref().unwrap_or("?"),
+                decoded.and_then(|d| d.format()).unwrap_or_default()
+            ));
+            self.finalize(true, Some(end_epoch));
+        }
     }
 
     pub fn finalize(&mut self, complete: bool, at: Option<i64>) {
@@ -649,7 +760,7 @@ impl SetMachine {
             "firstMatchStartTime": set.first_match_start_iso,
             "endTime": iso_of(at), "endEpoch": at,
             "durationSeconds": if set.start_epoch != 0 { json!(at - set.start_epoch) } else { Value::Null },
-            "winsRequired": null, "mode": set.mode,
+            "winsRequired": set.wins_required, "mode": set.mode,
             "matchCount": set.matches.len(),
             "winnerSlot": winner.as_ref().map(|w| w["slot"].clone()).unwrap_or(Value::Null),
             "winnerName": winner.as_ref().map(|w| w["name"].clone()).unwrap_or(Value::Null),
@@ -905,6 +1016,8 @@ pub struct StatsProducer {
     pending: Option<PendingGame>,
     /// The latest game recorded without a replay, in case it shows up late.
     unmatched: Option<Unmatched>,
+    /// Replay schemas, for reading each game's own result out of its replay.
+    builds: BuildStore,
 }
 
 /// A game `PENDING_TIMEOUT_S` forced through with no replay. The last game
@@ -967,6 +1080,7 @@ impl StatsProducer {
             baseline: None,
             pending,
             unmatched: None,
+            builds: BuildStore::new(Some(out_dir.join("replay-builds")), true),
         };
         p.baseline = p.read();
         if let Some(base) = &p.baseline {
@@ -996,8 +1110,9 @@ impl StatsProducer {
         crate::save::parse_stats(&bytes).ok()
     }
 
-    fn newest_replay_near(&self, epoch: i64) -> Option<Replay> {
-        let mut best: Option<Replay> = None;
+    /// The replay closest after `epoch` within the window, with its file name.
+    fn newest_replay_near(&self, epoch: i64) -> Option<(Replay, String)> {
+        let mut best: Option<(Replay, String)> = None;
         let entries = std::fs::read_dir(&self.replays).ok()?;
         for entry in entries.flatten() {
             let name = entry.file_name();
@@ -1011,18 +1126,64 @@ impl StatsProducer {
             if (parsed.epoch - epoch).abs() > Self::REPLAY_WINDOW_S {
                 continue;
             }
-            if best.as_ref().is_none_or(|b| parsed.epoch > b.epoch) {
-                best = Some(parsed);
+            if best.as_ref().is_none_or(|(b, _)| parsed.epoch > b.epoch) {
+                best = Some((parsed, name.to_string()));
             }
         }
         best
+    }
+
+    /// Read the replay's own record of the game into `rep`. Err only when
+    /// the file looks like it is still being written (truncated and fresh),
+    /// so the caller can wait a poll; any other failure records without it.
+    fn decode_into(&self, rep: &mut Replay, name: &str) -> Result<(), ()> {
+        let path = self.replays.join(name);
+        let data = std::fs::read(&path).unwrap_or_default();
+        // a real replay's header, cut short: the game is still writing it
+        let partial = data.len() >= 12 && data[8..12] == 0x52504C02u32.to_le_bytes();
+        match self.builds.decode(&data) {
+            Ok(d) => {
+                (self.machine.log)(&format!(
+                    "replay read: {}{}",
+                    d.players
+                        .iter()
+                        .map(|p| format!(
+                            "{}({}){}",
+                            p.tag.as_deref().unwrap_or("?"),
+                            p.character.as_deref().unwrap_or("?"),
+                            if p.rank == Some(0) { "*" } else { "" }
+                        ))
+                        .collect::<Vec<_>>()
+                        .join(" vs "),
+                    d.format().map(|f| format!(" [{f}]")).unwrap_or_default()
+                ));
+                rep.decoded = Some(d);
+                Ok(())
+            }
+            Err(DecodeError::Fail(m)) if partial && m.contains("truncated") && Self::fresh(&path) => Err(()),
+            Err(e) => {
+                (self.machine.log)(&format!("could not read {name}: {e}"));
+                Ok(())
+            }
+        }
+    }
+
+    fn fresh(path: &Path) -> bool {
+        std::fs::metadata(path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age < std::time::Duration::from_secs(15))
     }
 
     /// Try to record `pending` right now: with its replay if one has shown up
     /// on disk, or — only when `force` — without one. Returns whether it was
     /// recorded (i.e. whether the caller can stop holding it).
     fn try_record_pending(&mut self, pending: &PendingGame, force: bool) -> bool {
-        if let Some(replay) = self.newest_replay_near(pending.at) {
+        if let Some((mut replay, name)) = self.newest_replay_near(pending.at) {
+            if self.decode_into(&mut replay, &name).is_err() && !force {
+                return false; // still being written; next poll
+            }
             self.machine
                 .record_game(&pending.result, Some(&replay), pending.at);
             return true;
@@ -1086,10 +1247,14 @@ impl StatsProducer {
         if u.since.elapsed() > std::time::Duration::from_secs(Self::BACKFILL_S) {
             return;
         }
-        let Some(replay) = self.newest_replay_near(u.at) else {
+        let Some((mut replay, name)) = self.newest_replay_near(u.at) else {
             self.unmatched = Some(u);
             return;
         };
+        if self.decode_into(&mut replay, &name).is_err() {
+            self.unmatched = Some(u);
+            return;
+        }
         if self.machine.open_set_marker() != u.after {
             (self.machine.log)(&format!(
                 "late replay for game at {} arrived after the set moved on; left as recorded",
@@ -1260,6 +1425,7 @@ fn open_set_to_json(s: &OpenSet, last_game_at_wall: Option<i64>) -> Value {
         "id": s.id, "startEpoch": s.start_epoch, "startIso": s.start_iso,
         "firstMatchStartIso": s.first_match_start_iso, "matches": s.matches,
         "winsByName": s.wins_by_name, "mode": s.mode,
+        "winsRequired": s.wins_required,
         "lastGameAtWall": last_game_at_wall,
     })
 }
@@ -1273,6 +1439,7 @@ fn open_set_from_json(v: &Value) -> Option<(OpenSet, Option<i64>)> {
         matches: v["matches"].as_array()?.clone(),
         wins_by_name: serde_json::from_value(v["winsByName"].clone()).ok()?,
         mode: v["mode"].as_str().map(|s| s.to_string()),
+        wins_required: v["winsRequired"].as_i64(),
     };
     Some((set, v["lastGameAtWall"].as_i64()))
 }
@@ -1688,6 +1855,7 @@ mod tests {
                 crate::stats::ReplayPlayer { name: "jugeeya".into(), char_code: "Fle".into() },
                 crate::stats::ReplayPlayer { name: "Judge".into(), char_code: "Fle".into() },
             ],
+            decoded: None,
         };
         let seen: HashMap<String, u32> =
             [("jugeeya".to_string(), 5), ("Judge".to_string(), 1)].into();
@@ -1715,6 +1883,7 @@ mod tests {
                 crate::stats::ReplayPlayer { name: a.0.into(), char_code: a.1.into() },
                 crate::stats::ReplayPlayer { name: b.0.into(), char_code: b.1.into() },
             ],
+            decoded: None,
         };
         let res = |winner: (&str, &str), loser: (&str, &str)| {
             let g = snap(&[
@@ -2086,6 +2255,7 @@ mod tests {
             matches: vec![json!({"index": 1, "players": []})],
             wins_by_name: Map::new(),
             mode: Some("LOCAL".into()),
+            wins_required: None,
         };
         let journal = json!({
             "savedAtWall": past,
@@ -2145,6 +2315,7 @@ mod tests {
             matches: vec![json!({"index": 1, "players": []})],
             wins_by_name: Map::new(),
             mode: Some("LOCAL".into()),
+            wins_required: None,
         };
         let journal = json!({
             "savedAtWall": past,
@@ -2410,6 +2581,166 @@ mod tests {
         p.poll();
         assert_eq!(p.machine.set.as_ref().unwrap().matches.len(), 3);
         assert!(p.unmatched.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // ---- replays read for their own record of the game ----
+
+    fn dp(slot: i64, ch: &str, tag: &str, online: Option<&str>, rank: i64, set_wins: i64) -> crate::replay_decode::DecodedPlayer {
+        crate::replay_decode::DecodedPlayer {
+            slot,
+            character: Some(ch.into()),
+            tag: Some(tag.into()),
+            online_name: online.map(Into::into),
+            rank: Some(rank),
+            won: None,
+            stocks: None,
+            set_wins: Some(set_wins),
+            set_history: Vec::new(),
+        }
+    }
+
+    fn decoded(match_type: u8, wins_required: Option<i64>, players: Vec<crate::replay_decode::DecodedPlayer>) -> DecodedReplay {
+        DecodedReplay {
+            protocol: "test".into(),
+            game_version: None,
+            match_type,
+            finished: true,
+            tourney: Some(wins_required.is_some()),
+            wins_required,
+            players,
+        }
+    }
+
+    fn local(winner: (&str, &str), loser: (&str, &str)) -> GameResult {
+        let g = snap(&[
+            (winner.0, winner.1, "LOCAL", &[("wins", 1.0)]),
+            (loser.0, loser.1, "LOCAL", &[("losses", 1.0)]),
+        ]);
+        to_game_result(diff(&Map::new(), &g)).unwrap()
+    }
+
+    /// A mirror used to be told apart by which name shows up in fewer
+    /// replays; the replay's in-game tags settle it, and the slot.
+    #[test]
+    fn online_mirror_opponent_comes_from_the_replays_tags() {
+        let mut rep = parse_replay_name("2026-12-11_12-13-34-723-Judge(Fle)-jugeeya(Fle)-Game1.rpl").unwrap();
+        rep.decoded = Some(decoded(3, Some(2), vec![
+            dp(0, "fleet", "JUDGE", Some("Judge"), 0, 1),
+            dp(1, "fleet", "JUGZ!", Some("jugeeya"), 1, 0),
+        ]));
+        // jugeeya is the one seen less often here: the old heuristic would
+        // have picked the local account as the opponent
+        let seen: HashMap<String, u32> = [("Judge".to_string(), 9), ("jugeeya".to_string(), 1)].into();
+        let players = SetMachine::players(&ranked(false), Some(&rep), &seen);
+        let got: Vec<_> = players.iter().map(|p| (p["name"].as_str().unwrap(), p["slot"].as_i64().unwrap(), p["won"].as_bool().unwrap())).collect();
+        assert_eq!(got, [("JUGZ!", 1, false), ("Judge", 0, true)]);
+    }
+
+    /// A replay file named with only the local account (seen 2026-12-09)
+    /// still names the opponent inside.
+    #[test]
+    fn online_opponent_missing_from_the_file_name_is_read_from_the_replay() {
+        let mut rep = parse_replay_name("2026-12-09_20-16-01-60-jugeeya(Fle)-Game2.rpl").unwrap();
+        rep.decoded = Some(decoded(3, Some(2), vec![
+            dp(0, "fleet", "JUGZ!", Some("jugeeya"), 0, 2),
+            dp(1, "burnette", "Regend", Some("Regend"), 1, 1),
+        ]));
+        let players = SetMachine::players(&ranked(true), Some(&rep), &HashMap::new());
+        assert_eq!(players.len(), 2);
+        assert_eq!(players[1]["name"], "Regend");
+        assert_eq!(players[1]["character"], "Burnette");
+        assert_eq!(players[1]["won"], false);
+    }
+
+    /// LOCAL: slots follow the in-game tags, whatever order the file lists.
+    #[test]
+    fn local_slots_come_from_in_game_tags() {
+        let mut rep = parse_replay_name("2026-12-05_21-21-46-875-Player2(Cla)-Player1(Bur)-Game3.rpl").unwrap();
+        rep.decoded = Some(decoded(1, None, vec![
+            dp(0, "burnette", "JUGZ!", None, 1, 1),
+            dp(1, "clairen", "BUB:)", None, 0, 2),
+        ]));
+        let players = SetMachine::players(&local(("BUB:)", "Cla"), ("JUGZ!", "Bur")), Some(&rep), &HashMap::new());
+        let slot = |n: &str| players.iter().find(|p| p["name"] == n).unwrap()["slot"].as_i64().unwrap();
+        assert_eq!((slot("JUGZ!"), slot("BUB:)")), (0, 1));
+    }
+
+    /// LOCAL with one side on no profile: the save names one tag, the
+    /// replay has the other side's in-game tag (the file says "Player2").
+    #[test]
+    fn local_side_without_a_profile_gets_its_in_game_tag() {
+        let mut rep = parse_replay_name("2026-12-05_21-26-42-808-Player1(Bur)-Player2(Cla)-Game4.rpl").unwrap();
+        rep.decoded = Some(decoded(1, None, vec![
+            dp(0, "burnette", "JUGZ!", None, 0, 2),
+            dp(1, "clairen", "BUB:)", None, 1, 2),
+        ]));
+        let g = snap(&[("JUGZ!", "Bur", "LOCAL", &[("wins", 1.0)])]);
+        let r = to_game_result(diff(&Map::new(), &g)).unwrap();
+        let players = SetMachine::players(&r, Some(&rep), &HashMap::new());
+        assert_eq!(players[1]["name"], "BUB:)");
+        assert_eq!(players[1]["character"], "Clairen");
+    }
+
+    /// The save's verdict is kept, but a replay that disagrees is flagged.
+    #[test]
+    fn a_replay_that_disagrees_with_the_save_is_flagged() {
+        let dir = tmp_dir("replay_disagree");
+        let logs = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let l2 = logs.clone();
+        let mut m = SetMachine::new(&dir, Box::new(move |s| l2.lock().unwrap().push(s.to_string())), None).unwrap();
+        let mut rep = parse_replay_name("2026-12-05_21-21-46-875-Player1(Bur)-Player2(Cla)-Game1.rpl").unwrap();
+        rep.decoded = Some(decoded(1, None, vec![
+            dp(0, "burnette", "JUGZ!", None, 0, 1), // replay: JUGZ! won
+            dp(1, "clairen", "BUB:)", None, 1, 0),
+        ]));
+        m.record_game(&local(("BUB:)", "Cla"), ("JUGZ!", "Bur")), Some(&rep), rep.epoch);
+        let g = &m.set.as_ref().unwrap().matches[0];
+        assert_eq!(g["replayAgrees"], false);
+        assert!(logs.lock().unwrap().iter().any(|l| l.contains("WARNING: the replay says JUGZ!")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Tourney mode on: the set closes the moment a side reaches the wins
+    /// required, with the format on the set, not after the idle timeout.
+    #[test]
+    fn a_set_the_game_says_is_decided_is_finalized_at_once() {
+        let dir = tmp_dir("replay_decided");
+        let mut m = SetMachine::new(&dir, Box::new(|_| {}), None).unwrap();
+        for (game, (w, l), wins) in [(1, (("JUGZ!", "Bur"), ("BUB:)", "Cla")), (1, 0)), (2, (("JUGZ!", "Bur"), ("BUB:)", "Cla")), (2, 0))] {
+            let mut rep = parse_replay_name(&format!("2026-12-05_21-2{game}-00-000-Player1(Bur)-Player2(Cla)-Game{game}.rpl")).unwrap();
+            rep.decoded = Some(decoded(1, Some(2), vec![
+                dp(0, "burnette", "JUGZ!", None, 0, wins.0),
+                dp(1, "clairen", "BUB:)", None, 1, wins.1),
+            ]));
+            m.record_game(&local(w, l), Some(&rep), rep.epoch);
+            if game == 1 {
+                assert!(m.has_open_set());
+                assert_eq!(m.set.as_ref().unwrap().wins_required, Some(2));
+            }
+        }
+        assert!(!m.has_open_set(), "decided set should be closed");
+        let set_file = std::fs::read_dir(dir.join("sets")).unwrap().flatten().next().unwrap().path();
+        let set: Value = serde_json::from_str(&std::fs::read_to_string(set_file).unwrap()).unwrap();
+        assert_eq!(set["winsRequired"], 2);
+        assert_eq!(set["winnerName"], "JUGZ!");
+        assert_eq!(set["complete"], true);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Tourney mode off (friendlies): nothing closes early.
+    #[test]
+    fn friendlies_are_not_closed_by_the_replay() {
+        let dir = tmp_dir("replay_friendlies");
+        let mut m = SetMachine::new(&dir, Box::new(|_| {}), None).unwrap();
+        let mut rep = parse_replay_name("2026-12-05_21-20-00-000-Player1(Bur)-Player2(Cla)-Game1.rpl").unwrap();
+        rep.decoded = Some(decoded(1, None, vec![
+            dp(0, "burnette", "JUGZ!", None, 0, 5),
+            dp(1, "clairen", "BUB:)", None, 1, 0),
+        ]));
+        m.record_game(&local(("JUGZ!", "Bur"), ("BUB:)", "Cla")), Some(&rep), rep.epoch);
+        assert!(m.has_open_set());
+        assert_eq!(m.set.as_ref().unwrap().wins_required, None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

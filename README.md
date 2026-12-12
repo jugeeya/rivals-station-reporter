@@ -108,6 +108,28 @@ save) — and, under it, the live set's tags and score. It updates by itself;
 no refresh needed. Options on the file URL: `?hide=set` drops the live-set
 line, `?scale=1.5` sizes it up.
 
+## Replays
+
+Each game's replay is also read for the game's own record of it: every
+side's in-game tag and slot, the result-screen placings, and the set state
+(tourney mode's best-of, set wins, every game so far). That gives the online
+opponent and slots without guessing (mirrors, a replay named with only one
+player, a local side with no profile), cross-checks the save's winner (a
+disagreement is logged and the game marked `replayAgrees: false`; the save's
+result is kept), fills in the set's `winsRequired`, and closes a tourney-mode
+set the moment the game says it's won instead of waiting for the idle
+timeout.
+
+The replay format was worked out by sillypears for
+[Sandbert's Space](https://sandberts.space)
+([source](https://github.com/sillypears/Sandbert-s-Basement)); the decoder in
+`crates/station-core/src/replay_decode.rs` is a Rust port of theirs, used
+with their permission. It needs a schema per game build: the known ones ship
+in `crates/station-core/replay_builds/`, and a newer one is downloaded from
+Sandbert's Space when a replay needs it (cached in the out dir's
+`replay-builds/`). Until a build's schema is published, its games are
+recorded from the save and replay name alone, as before.
+
 ## Auto-report
 
 On by default (Settings, operator only). A set that finishes reports itself
@@ -341,6 +363,14 @@ All logic lives in `crates/station-core` (no UI dependency) — 1:1 ports of
 the Python modules with their tests. `crates/station-app` is the Iced shell:
 an engine thread that owns the producer/forwarder/hub and pushes state
 snapshots to the UI over one channel.
+
+To see what the reporter reads out of replays, or to check every replay in
+a folder decodes:
+
+```sh
+cargo run --release -p station-core --example decode_replay -- path/to/*.rpl
+RIVALS_REPLAY_DIR="path/to/Replays" cargo test --release -p station-core real_replays_decode
+```
 
 To check save-parsing parity against a real save:
 

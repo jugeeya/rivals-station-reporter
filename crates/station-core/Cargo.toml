@@ -20,3 +20,6 @@ tiny_http = "0.12"
 # HubServer::start's doc comment) -- already in the dependency tree via
 # tiny_http/reqwest, so this adds no new code to the binary.
 socket2 = "0.6"
+# Bundled replay schemas are gzipped (see replay_decode.rs); already in the
+# dependency tree.
+flate2 = "1"

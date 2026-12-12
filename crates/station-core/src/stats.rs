@@ -60,6 +60,20 @@ pub const CHARACTERS: [(&str, &str); 19] = [
 ];
 
 /// 3-letter code -> full character name (falls back to the code).
+/// A replay's character entity name (`"lareina"`) as the full name used
+/// everywhere else (`"La Reina"`).
+pub fn char_from_entity(entity: &str) -> String {
+    let key: String = entity.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    CHARACTERS
+        .iter()
+        .find(|(_, full)| full.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase() == key)
+        .map(|(_, full)| full.to_string())
+        .unwrap_or_else(|| {
+            let mut c = entity.chars();
+            c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+        })
+}
+
 pub fn char_full(abbrev: &str) -> String {
     CHARACTERS
         .iter()
@@ -118,6 +132,9 @@ pub struct Replay {
     pub epoch: i64,
     pub game: i64,
     pub players: Vec<ReplayPlayer>,
+    /// The file's own record of the game (tags, slots, winner, set state),
+    /// when it could be decoded — see `replay_decode`.
+    pub decoded: Option<crate::replay_decode::DecodedReplay>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -264,6 +281,7 @@ pub fn parse_replay_name(fname: &str) -> Option<Replay> {
         epoch,
         game: m.get(9).unwrap().as_str().parse().ok()?,
         players,
+        decoded: None,
     })
 }
 

@@ -702,14 +702,32 @@ impl SetMachine {
             scores
         ));
         self.emit();
-        // The game itself says the set is over (tourney mode, a side reached
-        // the wins required): close it now rather than on the idle timeout.
-        if let Some(w) = decoded.and_then(|d| d.set_winner()) {
-            (self.log)(&format!(
-                "set decided in-game: {} took it ({})",
-                w.tag.as_deref().unwrap_or("?"),
-                decoded.and_then(|d| d.format()).unwrap_or_default()
-            ));
+        // The set is over: the game says so (tourney mode, a side reached
+        // the wins required), or a side has reached the wins required that
+        // an earlier game's replay gave — the last game of a set often has
+        // no replay yet when it is recorded. Close it now rather than on the
+        // idle timeout.
+        let decided = decoded
+            .and_then(|d| d.set_winner())
+            .and_then(|w| w.tag.clone())
+            .or_else(|| {
+                let set = self.set.as_ref()?;
+                let need = set.wins_required.filter(|w| *w > 0)?;
+                let standings = Self::standings(set);
+                let mut at_need = standings.iter().filter(|p| p["wins"].as_i64().is_some_and(|w| w >= need));
+                match (at_need.next(), at_need.next()) {
+                    (Some(p), None) => p["name"].as_str().map(str::to_string),
+                    _ => None,
+                }
+            });
+        if let Some(w) = decided {
+            let format = self
+                .set
+                .as_ref()
+                .and_then(|s| s.wins_required)
+                .map(|n| format!("bo{}", 2 * n - 1))
+                .unwrap_or_default();
+            (self.log)(&format!("set decided: {w} took it ({format})"));
             self.finalize(true, Some(end_epoch));
         }
     }
@@ -2741,6 +2759,33 @@ mod tests {
         m.record_game(&local(("JUGZ!", "Bur"), ("BUB:)", "Cla")), Some(&rep), rep.epoch);
         assert!(m.has_open_set());
         assert_eq!(m.set.as_ref().unwrap().wins_required, None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 2026-12-12: won a ranked Bo3 2-1, but game 3's replay hadn't landed,
+    /// so the set sat open until the idle timeout. Games 1-2's replays had
+    /// already said it was a Bo3.
+    #[test]
+    fn a_set_reaching_the_known_wins_required_closes_without_the_last_replay() {
+        let dir = tmp_dir("replay_known_bo3");
+        let mut m = SetMachine::new(&dir, Box::new(|_| {}), None).unwrap();
+        for (game, won, (mine, theirs)) in [(1, false, (0, 1)), (2, true, (1, 1))] {
+            let mut rep = parse_replay_name(&format!(
+                "2026-12-12_10-{}-00-000-thebluedusk(Bur)-jugeeya(Fle)-Game{game}.rpl",
+                40 + game
+            ))
+            .unwrap();
+            rep.decoded = Some(decoded(3, Some(2), vec![
+                dp(0, "burnette", "NOKO::BOX", Some("thebluedusk"), if won { 1 } else { 0 }, theirs),
+                dp(1, "fleet", "JUGZ!", Some("jugeeya"), if won { 0 } else { 1 }, mine),
+            ]));
+            m.record_game(&ranked(won), Some(&rep), rep.epoch);
+        }
+        assert!(m.has_open_set());
+        m.record_game(&ranked(true), None, now_sec()); // game 3, no replay yet
+        assert!(!m.has_open_set(), "2-1 in a known Bo3 should close the set");
+        let t = m.tallies()["JUGZ!"];
+        assert_eq!((t.game_wins, t.game_losses, t.set_wins, t.set_losses), (2, 1, 1, 0));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

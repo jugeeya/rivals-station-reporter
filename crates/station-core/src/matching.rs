@@ -420,6 +420,12 @@ pub fn derive_games(st: &Value) -> Value {
             .and_then(|v| v.as_array())
             .unwrap_or(&empty);
         let mut winner_slot = Value::Null;
+        // Station builds since 0.9.20 record the save's own verdict on each
+        // player row; trust it over the running-count inference below.
+        let explicit = mps
+            .iter()
+            .find(|p| p.get("won").and_then(|v| v.as_bool()) == Some(true))
+            .map(|p| p.get("slot").cloned().unwrap_or(Value::Null));
         for p in mps {
             let slot = p.get("slot").cloned().unwrap_or(Value::Null);
             let slot_key = slot.to_string();
@@ -432,6 +438,9 @@ pub fn derive_games(st: &Value) -> Value {
                 winner_slot = slot;
             }
             prev_wins.insert(slot_key, w);
+        }
+        if let Some(slot) = explicit {
+            winner_slot = slot;
         }
         let chars: Vec<Value> = mps
             .iter()
@@ -848,6 +857,24 @@ mod tests {
     }
 
     // ---- basics -------------------------------------------------------------
+
+    /// A tag fixed on both sides after game 1 restarts both win counts, so
+    /// the running-count inference sees no winner for game 2; the save's own
+    /// verdict on the row still names one.
+    #[test]
+    fn derive_games_prefers_the_recorded_winner() {
+        let st = json!({"matches": [
+            {"index": 1, "players": [
+                {"slot": 0, "name": "P1", "character": "Orcane", "wins": 1, "won": true},
+                {"slot": 1, "name": "P2", "character": "Ranno", "wins": 0, "won": false}]},
+            {"index": 2, "players": [
+                {"slot": 0, "name": "CCUPPY", "character": "Orcane", "wins": 1, "won": true},
+                {"slot": 1, "name": "AHNTYE", "character": "Ranno", "wins": 0, "won": false}]},
+        ]});
+        let games = derive_games(&st);
+        assert_eq!(games[0]["winnerSlot"], json!(0));
+        assert_eq!(games[1]["winnerSlot"], json!(0));
+    }
 
     #[test]
     fn norm_strips_punctuation() {

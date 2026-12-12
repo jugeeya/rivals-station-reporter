@@ -35,6 +35,7 @@ pub type LogFn = Box<dyn Fn(&str) + Send + Sync>;
 pub type OnChangeFn = Box<dyn Fn(&Value) + Send + Sync>;
 
 /// The open set being accumulated (Python's `self.set` dict).
+#[derive(Clone)]
 struct OpenSet {
     id: String,
     start_epoch: i64,
@@ -69,6 +70,18 @@ impl Tally {
     pub fn games(&self) -> u64 {
         self.game_wins + self.game_losses
     }
+}
+
+/// Everything `record_game` changes, captured before a game recorded without
+/// its replay so a late replay can re-record it properly (see
+/// `StatsProducer::backfill`).
+#[derive(Clone)]
+struct MachineState {
+    set: Option<OpenSet>,
+    tallies: HashMap<String, Tally>,
+    games_recorded: u64,
+    last_game_at: Option<std::time::Instant>,
+    last_game_at_wall: Option<i64>,
 }
 
 pub struct SetMachine {
@@ -132,12 +145,57 @@ impl SetMachine {
         self.games_recorded
     }
 
+    fn save_state(&self) -> MachineState {
+        MachineState {
+            set: self.set.clone(),
+            tallies: self.tallies.clone(),
+            games_recorded: self.games_recorded,
+            last_game_at: self.last_game_at,
+            last_game_at_wall: self.last_game_at_wall,
+        }
+    }
+
+    fn restore_state(&mut self, st: MachineState) {
+        self.set = st.set;
+        self.tallies = st.tallies;
+        self.games_recorded = st.games_recorded;
+        self.last_game_at = st.last_game_at;
+        self.last_game_at_wall = st.last_game_at_wall;
+    }
+
+    /// Which open set, and how many games in: equal before and after means
+    /// nothing has been recorded or finalized in between.
+    fn open_set_marker(&self) -> Option<(String, usize)> {
+        self.set.as_ref().map(|s| (s.id.clone(), s.matches.len()))
+    }
+
+    /// One row per side of the set: the latest player seen in each slot, with
+    /// their wins so far. Built from every game, not just the last one, so a
+    /// last game recorded without an opponent can't drop that opponent (and
+    /// hand the set to whoever is left); keyed by slot so a tag edited
+    /// mid-set (`pin_slots` carries its wins over) counts once.
+    fn standings(s: &OpenSet) -> Vec<Value> {
+        let mut by_slot: Vec<(i64, Value)> = Vec::new();
+        for m in &s.matches {
+            for p in m["players"].as_array().into_iter().flatten() {
+                let slot = p["slot"].as_i64().unwrap_or(i64::MAX);
+                let name = p["name"].as_str().unwrap_or_default();
+                let row = json!({
+                    "slot": p["slot"], "name": p["name"], "character": p["character"],
+                    "wins": s.wins_by_name.get(name).copied().unwrap_or(0),
+                });
+                match by_slot.iter_mut().find(|(sl, _)| *sl == slot) {
+                    Some(e) => e.1 = row,
+                    None => by_slot.push((slot, row)),
+                }
+            }
+        }
+        by_slot.sort_by_key(|(sl, _)| *sl);
+        by_slot.into_iter().map(|(_, r)| r).collect()
+    }
+
     fn summ(s: &OpenSet, complete: bool) -> Value {
-        let last = s.matches.last().expect("summ requires matches");
-        let mut players: Vec<Value> = last["players"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default()
+        let mut players: Vec<Value> = Self::standings(s)
             .iter()
             .map(|p| {
                 json!({
@@ -324,6 +382,22 @@ impl SetMachine {
         players
     }
 
+    /// The other side of the open set, as a player entry for a game the save
+    /// only named `mine` in: whoever played the set's most recent game under
+    /// another name, credited with the opposite result.
+    fn set_opponent(set: &OpenSet, mine: &Value) -> Option<Value> {
+        let last = set.matches.last()?;
+        let opp = last["players"]
+            .as_array()?
+            .iter()
+            .find(|p| p["name"] != mine["name"])?;
+        Some(json!({
+            "name": opp["name"], "character": opp["character"],
+            "won": !mine["won"].as_bool().unwrap_or(false), "stats": {},
+            "slot": opp["slot"],
+        }))
+    }
+
     /// Pin each player to the slot they held earlier in the open set.
     ///
     /// A replay's side order is not stable from game to game (a LOCAL replay
@@ -361,6 +435,16 @@ impl SetMachine {
             .map(|(_, s)| *s)
             .filter(|s| !taken.contains(s))
             .collect();
+        // A newcomer must not land on a slot a returning player holds (the
+        // set's first game had only the local tag, so nothing is "free").
+        for &i in &fresh {
+            let slot = players[i]["slot"].as_i64().unwrap_or(0);
+            if taken.contains(&slot) {
+                let open = (0..).find(|s| !taken.contains(s)).unwrap_or(0);
+                players[i]["slot"] = json!(open);
+            }
+            taken.push(players[i]["slot"].as_i64().unwrap_or(0));
+        }
         if fresh.len() == 1 && free.len() == 1 {
             let i = fresh[0];
             players[i]["slot"] = json!(free[0]);
@@ -406,6 +490,18 @@ impl SetMachine {
         if !result.mode.is_empty() {
             set.mode = Some(result.mode.clone());
         }
+        // ONLINE/RANKED with no replay (the last game of a set often gets
+        // its replay only once the results screen is left, minutes later):
+        // the save names only the local tag. The opponent is whoever this set
+        // has been against; leaving them out loses the game when the local
+        // tag lost (no one to credit) and hands the set to the local tag.
+        let mut opponent_inferred = false;
+        if players.len() == 1 {
+            if let Some(opp) = Self::set_opponent(set, &players[0]) {
+                players.push(opp);
+                opponent_inferred = true;
+            }
+        }
         Self::pin_slots(set, &mut players);
         let winner_name = players
             .iter()
@@ -420,9 +516,14 @@ impl SetMachine {
             .iter()
             .map(|p| {
                 let name = p["name"].as_str().unwrap_or_default();
+                // `won` is the save's own per-tag verdict for this game - the
+                // hub reads the game's winner from it rather than inferring
+                // it from running win counts (which a mid-set tag edit or a
+                // slot change can throw off).
                 let mut row = json!({
                     "slot": p["slot"], "name": p["name"], "character": p["character"],
                     "wins": set.wins_by_name.get(name).copied().unwrap_or(0),
+                    "won": p["won"].as_bool().unwrap_or(false),
                 });
                 // row.update(p['stats']) — per-match stats merge in flat.
                 if let (Some(obj), Some(st)) = (row.as_object_mut(), p["stats"].as_object()) {
@@ -440,32 +541,31 @@ impl SetMachine {
             "playerCount": match_players.len(), "gameNumber": game_num,
             "mode": result.mode, "players": match_players,
         });
+        let mut record = record;
+        if opponent_inferred {
+            record["opponentInferred"] = json!(true);
+        }
         if set.first_match_start_iso.is_none() {
             set.first_match_start_iso = Some(iso_of(end_epoch));
         }
         set.matches.push(record);
         self.games_recorded += 1;
-        if let Some(w) = &winner_name {
-            for p in &players {
-                let Some(name) = p["name"].as_str() else { continue };
-                let t = self.tallies.entry(name.to_string()).or_default();
-                if name == w {
-                    t.game_wins += 1;
-                } else {
-                    t.game_losses += 1;
-                }
+        // Straight from the save's per-tag win/loss: a loss counts even when
+        // nobody is known to have won it (an opponent-less ONLINE game).
+        for p in &players {
+            let Some(name) = p["name"].as_str() else { continue };
+            let t = self.tallies.entry(name.to_string()).or_default();
+            if p["won"].as_bool() == Some(true) {
+                t.game_wins += 1;
+            } else {
+                t.game_losses += 1;
             }
         }
         self.last_game_at = Some(std::time::Instant::now());
         self.last_game_at_wall = Some(now_sec());
 
         let set = self.set.as_ref().unwrap();
-        let standings: Vec<Value> = set.matches.last().unwrap()["players"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|p| json!({"slot": p["slot"], "name": p["name"], "character": p["character"], "wins": p["wins"]}))
-            .collect();
+        let standings = Self::standings(set);
         self.write_live(&json!({
             "setId": set.id, "complete": false, "winsRequired": null,
             "mode": set.mode, "matchCount": set.matches.len(),
@@ -509,12 +609,7 @@ impl SetMachine {
             return;
         }
         let at = at.unwrap_or_else(now_sec);
-        let standings: Vec<Value> = set.matches.last().unwrap()["players"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|p| json!({"slot": p["slot"], "name": p["name"], "character": p["character"], "wins": p["wins"]}))
-            .collect();
+        let standings = Self::standings(&set);
         // Only a UNIQUE top score names a winner — same rule as `summ`. An
         // idle timeout can finalize a set at 1-1, and `max_by_key` on a tie
         // would arbitrarily crown whoever sorts last; the hub then offers
@@ -808,6 +903,20 @@ pub struct StatsProducer {
     baseline: Option<HashMap<String, f64>>,
     /// At most one game at a time waiting on its replay to appear on disk.
     pending: Option<PendingGame>,
+    /// The latest game recorded without a replay, in case it shows up late.
+    unmatched: Option<Unmatched>,
+}
+
+/// A game `PENDING_TIMEOUT_S` forced through with no replay. The last game
+/// of a set routinely gets its replay only once the results screen is left
+/// (measured: 58s and 1m59s late), or never.
+struct Unmatched {
+    result: GameResult,
+    at: i64,
+    before: MachineState,
+    /// `open_set_marker()` right after it was recorded.
+    after: Option<(String, usize)>,
+    since: std::time::Instant,
 }
 
 impl StatsProducer {
@@ -823,6 +932,9 @@ impl StatsProducer {
     /// behaviour) rather than holding it — and the data it protects —
     /// forever.
     pub const PENDING_TIMEOUT_S: i64 = 90;
+
+    /// How long a game recorded without a replay keeps looking for a late one.
+    pub const BACKFILL_S: u64 = 600;
 
     pub fn new(
         save_path: &Path,
@@ -854,6 +966,7 @@ impl StatsProducer {
             mtime: None,
             baseline: None,
             pending,
+            unmatched: None,
         };
         p.baseline = p.read();
         if let Some(base) = &p.baseline {
@@ -920,7 +1033,15 @@ impl StatsProducer {
                 pending.at,
                 Self::PENDING_TIMEOUT_S
             ));
+            let before = self.machine.save_state();
             self.machine.record_game(&pending.result, None, pending.at);
+            self.unmatched = Some(Unmatched {
+                result: pending.result.clone(),
+                at: pending.at,
+                before,
+                after: self.machine.open_set_marker(),
+                since: std::time::Instant::now(),
+            });
             return true;
         }
         false
@@ -954,7 +1075,36 @@ impl StatsProducer {
         self.machine.write_journal(pending.as_ref());
     }
 
+    /// A replay that lands after its game was forced through unmatched:
+    /// roll the machine back to just before that game and record it again
+    /// with the replay (opponent, character, GameN — and a Game 1 or a new
+    /// opponent splits the set as it should). Only while that game is still
+    /// the latest thing that happened; later games or a finalized set mean
+    /// it has been built on, so it is left as recorded.
+    fn backfill(&mut self) {
+        let Some(u) = self.unmatched.take() else { return };
+        if u.since.elapsed() > std::time::Duration::from_secs(Self::BACKFILL_S) {
+            return;
+        }
+        let Some(replay) = self.newest_replay_near(u.at) else {
+            self.unmatched = Some(u);
+            return;
+        };
+        if self.machine.open_set_marker() != u.after {
+            (self.machine.log)(&format!(
+                "late replay for game at {} arrived after the set moved on; left as recorded",
+                u.at
+            ));
+            return;
+        }
+        (self.machine.log)(&format!("late replay for game at {}: re-recorded with it", u.at));
+        self.machine.restore_state(u.before);
+        self.machine.record_game(&u.result, Some(&replay), u.at);
+        self.write_journal();
+    }
+
     pub fn poll(&mut self) {
+        self.backfill();
         // Resolve a pending game on EVERY poll, including ticks where the
         // save didn't change — the replay we're waiting on can land at any
         // point relative to our poll cadence, not just the tick a new game
@@ -2137,6 +2287,129 @@ mod tests {
             "detected_at should reconstitute to ~now, not drift or reset oddly"
         );
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn ranked(won: bool) -> GameResult {
+        let cat = if won { "wins" } else { "losses" };
+        to_game_result(diff(&Map::new(), &snap(&[("JUGZ!", "Fle", "RANKED", &[(cat, 1.0)])]))).unwrap()
+    }
+
+    fn tmp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("statstest_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    /// 2026-12-11: lost 1-2 to ThePeoplesLesbian, but game 3's replay came
+    /// 1m59s late, so it was recorded with only the local tag. The loss went
+    /// uncounted and, the set winner being read off that last game alone,
+    /// the set went to JUGZ!.
+    #[test]
+    fn a_last_game_without_a_replay_keeps_the_sets_opponent() {
+        let dir = tmp_dir("inherit");
+        let mut m = SetMachine::new(&dir, Box::new(|_| {}), None).unwrap();
+        let r1 = parse_replay_name("2026-12-11_11-51-05-675-jugeeya(Fle)-ThePeoplesLesbian(Bur)-Game1.rpl").unwrap();
+        let r2 = parse_replay_name("2026-12-11_11-56-05-162-jugeeya(Fle)-ThePeoplesLesbian(Bur)-Game2.rpl").unwrap();
+        m.record_game(&ranked(false), Some(&r1), r1.epoch);
+        m.record_game(&ranked(true), Some(&r2), r2.epoch);
+        m.record_game(&ranked(false), None, r2.epoch + 250);
+
+        let last = m.set.as_ref().unwrap().matches.last().unwrap().clone();
+        assert_eq!(last["opponentInferred"], json!(true));
+        let names: Vec<&str> = last["players"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"ThePeoplesLesbian"), "{names:?}");
+
+        m.finalize(true, None);
+        let t = m.tallies()["JUGZ!"];
+        assert_eq!((t.game_wins, t.game_losses), (1, 2));
+        assert_eq!((t.set_wins, t.set_losses), (0, 1));
+        let f = std::fs::read_dir(dir.join("sets")).unwrap().next().unwrap().unwrap().path();
+        let set: Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+        assert_eq!(set["winnerName"], json!("ThePeoplesLesbian"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_loss_with_no_known_opponent_still_counts() {
+        let dir = tmp_dir("lonely_loss");
+        let mut m = SetMachine::new(&dir, Box::new(|_| {}), None).unwrap();
+        m.record_game(&ranked(false), None, 1_797_000_000);
+        assert_eq!(m.tallies()["JUGZ!"].game_losses, 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The set winner comes from every game: an opponent missing from the
+    /// last one (nothing to inherit it from) doesn't hand over the set.
+    #[test]
+    fn standings_come_from_every_game_not_just_the_last() {
+        let dir = tmp_dir("standings");
+        let mut m = SetMachine::new(&dir, Box::new(|_| {}), None).unwrap();
+        let r1 = parse_replay_name("2026-12-11_12-04-47-427-Vern(Bur)-jugeeya(Fle)-Game1.rpl").unwrap();
+        let r2 = parse_replay_name("2026-12-11_12-08-44-114-Vern(Bur)-jugeeya(Fle)-Game2.rpl").unwrap();
+        m.record_game(&ranked(false), Some(&r1), r1.epoch);
+        m.record_game(&ranked(false), Some(&r2), r2.epoch);
+        // a last game whose players lost the opponent entirely
+        let set = m.set.as_mut().unwrap();
+        let mut lone = set.matches.last().unwrap().clone();
+        lone["players"] = json!([lone["players"].as_array().unwrap().iter().find(|p| p["name"] == "JUGZ!").unwrap()]);
+        set.matches.push(lone);
+        let st = SetMachine::standings(m.set.as_ref().unwrap());
+        assert_eq!(st.len(), 2);
+        let vern = st.iter().find(|p| p["name"] == "Vern").unwrap();
+        assert_eq!(vern["wins"], json!(2));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A replay landing after the game was forced through re-records it: a
+    /// different opponent on Game 1 splits it off into its own set instead
+    /// of leaving it inherited into the previous one.
+    #[test]
+    fn a_late_replay_re_records_the_game() {
+        let dir = tmp_dir("backfill");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        let r1 = parse_replay_name("2026-12-11_12-04-47-427-Vern(Bur)-jugeeya(Fle)-Game1.rpl").unwrap();
+        p.machine.record_game(&ranked(true), Some(&r1), r1.epoch);
+
+        let pending = PendingGame { result: ranked(false), at: now_sec(), detected_at: std::time::Instant::now() };
+        assert!(p.try_record_pending(&pending, true));
+        assert_eq!(p.machine.set.as_ref().unwrap().matches.len(), 2, "inherited into Vern's set");
+
+        let name = now_replay_name("jugeeya", "Fle", "DeagyBeagy", "Bur", 1);
+        std::fs::write(replays.join(name), b"").unwrap();
+        p.poll();
+
+        let sets: Vec<_> = std::fs::read_dir(dir.join("out").join("sets")).unwrap().collect();
+        assert_eq!(sets.len(), 1, "Vern's set finalized at 1-0");
+        let open = p.machine.set.as_ref().unwrap();
+        assert_eq!(open.matches.len(), 1);
+        let names: Vec<&str> = open.matches[0]["players"].as_array().unwrap().iter().map(|q| q["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"DeagyBeagy"), "{names:?}");
+        assert!(open.matches[0].get("opponentInferred").is_none());
+        let t = p.machine.tallies()["JUGZ!"];
+        assert_eq!((t.game_wins, t.game_losses, t.set_wins), (1, 1, 1));
+        assert!(p.unmatched.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Once another game has been recorded on top, a late replay is ignored.
+    #[test]
+    fn a_late_replay_after_more_games_leaves_things_alone() {
+        let dir = tmp_dir("backfill_late");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        let r1 = parse_replay_name("2026-12-11_12-04-47-427-Vern(Bur)-jugeeya(Fle)-Game1.rpl").unwrap();
+        p.machine.record_game(&ranked(true), Some(&r1), r1.epoch);
+        let pending = PendingGame { result: ranked(false), at: now_sec(), detected_at: std::time::Instant::now() };
+        p.try_record_pending(&pending, true);
+        p.machine.record_game(&ranked(true), None, now_sec() + 200);
+        std::fs::write(replays.join(now_replay_name("jugeeya", "Fle", "DeagyBeagy", "Bur", 1)), b"").unwrap();
+        p.poll();
+        assert_eq!(p.machine.set.as_ref().unwrap().matches.len(), 3);
+        assert!(p.unmatched.is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

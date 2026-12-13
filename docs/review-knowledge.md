@@ -206,6 +206,186 @@ shield runs into hit 2 (frames 20–22). **Measured** in the 2026-12-12 set.
 | Galvan | 104 | Galvanized drills/UFO. Jab 5, U-tilt 6, B-air 7, N-air 8 |
 | Clairen | 87 | Tippers (extra stun), No Fun Zone destroys projectiles (incl. Fleet arrows). Jab 6, F-tilt 8, B-air 7, F-air 6 |
 
+## How a review is put together
+
+How human coaches and Melee review tools structure a VOD review, adapted to
+what Rivals 2 replays can show. Sources (read 2026-12-13):
+[Dignitas, *Making your analysis effective*](https://dignitas.gg/articles/making-your-analysis-effective-a-guide-to-vod-analysis),
+SmashWiki's [Directional influence](https://www.ssbwiki.com/Directional_influence),
+[Combo](https://www.ssbwiki.com/Combo) and [Neutral game](https://www.ssbwiki.com/Neutral_game),
+and [TheMAGI](https://github.com/Bloodshed-Rain/TheMAGI) (Slippi replay
+coaching, MIT): its coaching prompt (`src/pipeline/prompt.ts`) and accuracy
+rules (`docs/melee-accuracy.md`). The Melee pages describe Melee and the later
+Smash games: the ideas carry over, but frame numbers and DI strength come from
+the Rivals sections above, never from them.
+
+### What counts as a finding
+
+From TheMAGI, which matches how good human reviewers write:
+
+1. **Not a headline number.** Who won, openings per kill, damage per
+   opening, "you died at 130% to U-strong" are evidence, never the finding.
+   The player already saw them.
+2. **A behaviour in a situation, with a count and a denominator.**
+   "From the ledge you dropped and double-jumped 43 of 57 times", never
+   "you're predictable on ledge". Cite the timestamps of the clearest
+   examples.
+3. **Its cost and one replacement.** The measured cost (percent taken from
+   the start of the situation to the end of the punish, stocks lost), then
+   what to do instead, in which situation, and the **cue** that tells the
+   player they're in it.
+
+Rank findings by what they cost in this set. Call something a **habit** only
+when it shows up in more than this set (say so with both counts); otherwise
+it's "this set: 4 of 5". Fewer, stronger findings beat a long list. Keep
+**decision** problems (wrong or predictable option) apart from **execution**
+problems (dropped inputs, missed techs): they need different practice. Never
+upgrade a measurement: a "chance to punish" is a chance, not a guaranteed
+punish; "DI that did nothing" means the stick was along the launch, not that
+the player DI'd into the blast zone; a proposed better combo route is the
+reviewer's matchup judgement and is labelled as such. Correlation isn't
+cause: say what happened, not why, unless the replay shows the why.
+
+### The phases
+
+Every hit belongs to one phase, judged from the defender's point of view
+when the opening started. A review walks them in this order, because that's
+the order a stock happens in.
+
+**Neutral** (nobody has the advantage; the goal is to start an opening).
+- Which tools start my openings, and which of his start his? Count the
+  *first hit* of every opening on both sides. One first hit that keeps
+  landing on you is a finding.
+- What lost me neutral: approaching with the same option, attacking from
+  outside my own reach, getting whiff-punished (my endlag or landing lag),
+  or getting baited (I committed, he wasn't there)?
+- Did he whiff into my range while I could act, and did I punish it?
+- Am I fighting at my character's best range? (Fleet: her F-tilt and dash
+  attack out-range most grounded pokes; N-air is tiny.)
+- Stage control: who has centre, who's being pushed to the ledge.
+
+**Advantage / punish** (I hit him; how much is it worth?).
+- Damage and hits per opening, and **why each one ended** (see *Dropped
+  conversions* below).
+- What DI did he use on my combo starters, and did my follow-up go where he
+  went or where he was?
+- Kill confirms: at kill percent, did I go for the kill move or keep
+  stringing low-knockback hits?
+- Juggling, ledge trapping, tech chasing: which of his landing, ledge and
+  getup options did I cover, and which did he escape with?
+- Edgeguarding: did I go out, cover the ledge, or let him back for free?
+
+**Disadvantage / defense** (he hit me or has position; how do I get out?).
+- How long am I held in disadvantage, and why (see *Combo'd too hard*).
+- Landing: which option (fast fall, drift away, aerial, airdodge, platform),
+  how often, and how often it got punished.
+- Ledge: option mix and how often each got punished. One dominant option
+  means he can sit on its timing.
+- Knockdown: missed techs, then which getup and whether it was covered.
+- Shield: what I did out of shield, and whether I got grabbed or broke.
+- DI on every hit that mattered (combo DI at low percent, survival DI at
+  kill percent), not only the hit that killed.
+
+**Recovery / edgeguard** (offstage, either way).
+- Recovery route, height and timing variety; which part got hit.
+- Which of my recoveries he intercepted, and with what.
+- Deaths with no final hit (didn't make it back) are recovery problems, not
+  DI problems.
+
+For each hit you take, the Dignitas question: was it punishing a **habit**,
+did it win a **mixup**, or was it an option I didn't expect? And for the
+opponent: what did he do repeatedly that I can exploit next game?
+
+### Getting combo'd too hard
+
+An opening against you that runs long (many hits or a lot of damage). Look
+at each hit after the first and ask, in this order:
+
+1. **Was there an escape window?** Free frames (out of hitstun and
+   hitpause) before the next hit. No window means a true combo at that
+   percent: the fix is earlier, in neutral or DI. A window that wasn't used
+   means the problem is what I did with it: an airdodge into his landing, a
+   jump he read, holding shield too late, or nothing at all.
+2. **Combo DI.** At low percent, DI away from his follow-up (usually out,
+   perpendicular to the launch) to make him travel further. Holding *up*
+   (survival DI) on a weak hit gives him an easy follow-up. Stick along the
+   launch does nothing either way.
+3. **Predictable DI.** If my combo DI always goes the same way on the same
+   starter, he can wait there. Count DI direction per starter move.
+4. **SDI and drift.** On multi-hits and weak hits, did I SDI out (the game's
+   `SSDI` effect)? After hitstun, did I drift away or stay under him?
+5. **Accidental DI.** Any stick input during hitpause counts: a fast fall,
+   a dash or an attack input can put the stick somewhere bad.
+6. **Fall speed and weight.** Fleet is floaty and light: she gets juggled
+   longer than heavy fast-fallers. That changes which options escape; it
+   isn't an excuse.
+
+### Dropped conversions (my openings that ended early)
+
+A short opening at a percent where more was possible. Ask why it ended:
+
+1. **He DI'd away** and my follow-up went where he had been. Compare his
+   DI to the direction of my next move or dash.
+2. **Too far for my next move.** Distance at the end of his hitstun against
+   the learned reach of my fast options.
+3. **I whiffed** the follow-up (an attack with no hit in the window), or
+   chose a move too slow for the frames I had (startup against his
+   remaining hitstun). That's a decision problem when a faster move was in
+   range, and an execution problem when the right move was late.
+4. **He escaped**: airdodge, jump, parry or SDI out of a multi-hit.
+5. **Knockback outgrew the combo**: at higher percent the same follow-up
+   stops linking. Then the right choice is a kill move or a setup, not
+   another string hit.
+6. **I didn't follow at all**: I was free, he was in hitstun or tumble, and
+   I did nothing or went back to neutral.
+
+A short opening is only a finding when the replay shows a follow-up was on
+the table. "Little damage followed" alone doesn't prove more was possible.
+
+### DI mixups
+
+Combo DI goes *out* and survival DI goes *up*. In the middle percents a hit
+can be either a combo starter or a kill move, so DI becomes a guess:
+- **Defending**: survival DI on a weak hit eats a follow-up; combo DI on a
+  strong hit can die early off the side. Vary combo DI so his follow-up has
+  to react; know the percent where each of his starters starts killing.
+- **Attacking**: watch where he DIs and follow that way, or set up for his
+  usual DI. A defender who always DIs out can be killed early by a strong
+  horizontal move. A combo that only works against one DI is a read, not a
+  confirm.
+- **In a review**: for each starter move and percent band, count his DI
+  directions (in, out, up, down, none) and mine. A one-sided count is
+  something to exploit or fix.
+
+### Report layout
+
+1. **The read**: what decided the set, in behaviours, not the score.
+2. **Stock by stock**: one line per lost stock: what opened it, the killing
+   hit and percent, DI on it, and the one thing that would have changed it.
+3. **Neutral**, **Advantage**, **Disadvantage**, **Recovery / edgeguard**:
+   the numbers per phase, briefly, as evidence for the findings.
+4. **Fix this first**: the costliest finding as *pattern* (count,
+   timestamps) → *why it costs you* (measured cost, his options) → *do
+   instead* (replacement and cue).
+5. **Also worth fixing**: one or two more, same shape.
+6. **Exploit next game**: what *he* repeated, with the counter.
+7. **Keep doing**: one measured strength.
+8. **Practice**: one drill per finding, with a target the next review can
+   check ("from the ledge, drop + double jump fewer than 1 in 3").
+
+Each finding and stock line gets a clip of the moment (`render-clips.mjs`).
+
+### What the tool measures for this, and what it doesn't yet
+
+| Question | Measured now | Not yet |
+|---|---|---|
+| First hit of each opening, both sides | yes (openers list) | which phase the opening came from (neutral vs a scramble) |
+| Why an opening against me ran long | hits I could have escaped, with what I was doing in the window; no-DI follow-ups; SDI; DI on hits at 70%+ | combo DI direction at low percent against his next move, drift after hitstun |
+| Why my opening ended | missed punishes on landing lag / knockdown / parry stun | the end reason per opening (his DI away, distance, my whiff, his escape) |
+| DI mixups | DI on kill-percent hits and deaths | DI direction per starter move and percent band, for both players |
+| Ledge, tech, getup | option counts and what got punished | landing options from juggles |
+| Recovery | edgeguard kills; deaths hit offstage | openings that started while I was offstage or on the ledge (counted by hand for the Galvan review), route and height per recovery |
+
 ## How the tool turns this into judgements
 
 | Judgement | Rule | Confidence |

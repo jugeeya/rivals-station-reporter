@@ -28,6 +28,14 @@ Each game takes ~5 s of CPU to decode (every 10-second chunk, 60 records per
 second). The rules behind each judgement and their confidence are in
 [review-knowledge.md](review-knowledge.md).
 
+The generated report is the evidence, not the review. A written review (like
+the Galvan one) follows the structure in
+[review-knowledge.md § How a review is put together](review-knowledge.md#how-a-review-is-put-together):
+findings with a count, a cost and a replacement; the phases (neutral,
+advantage, disadvantage, recovery); why openings against you run long, why
+yours end early, and DI mixups; then stock by stock, fix this first, exploit
+next game, keep doing and practice, each with a clip.
+
 ## Watching the moments back
 
 `--clips FILE` writes every moment the report cites (replay file, frame,

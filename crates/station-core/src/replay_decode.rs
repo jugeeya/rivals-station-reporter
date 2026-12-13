@@ -20,6 +20,8 @@
 //! The port follows the JS function for function, so the two can be checked
 //! side by side; names in comments refer to it.
 
+pub mod timeline;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};

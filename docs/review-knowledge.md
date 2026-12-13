@@ -1,0 +1,192 @@
+# Rivals 2 review knowledge
+
+What `replay-review` (and a human reviewer) leans on to judge decisions from a
+replay. Numbers come from dragdown.wiki unless marked **measured** (read out of
+replays by the decoder) or **general** (platform-fighter knowledge that isn't
+Rivals 2–specific). Frame counts are at 60 fps.
+
+Sources (dragdown.wiki, read 2026-12-12):
+[System Mechanics / Hitting the Opponent](https://dragdown.wiki/wiki/RoA2/System_Mechanics/Hitting_the_Opponent),
+[Defense](https://dragdown.wiki/wiki/RoA2/System_Mechanics/Defense),
+[Ledge](https://dragdown.wiki/wiki/RoA2/System_Mechanics/Ledge),
+[Knockdown](https://dragdown.wiki/wiki/RoA2/System_Mechanics/Knockdown),
+[Aerial Movement](https://dragdown.wiki/wiki/RoA2/System_Mechanics/Aerial_Movement),
+[Universal Strategy](https://dragdown.wiki/wiki/RoA2/Universal_Strategy),
+[Fleet/Data](https://dragdown.wiki/wiki/RoA2/Fleet/Data),
+[Burnette/Data](https://dragdown.wiki/wiki/RoA2/Burnette/Data),
+and the character pages for Wrastor, Etalus, Loxodont, Zetterburn, Kragg, Absa,
+Galvan, Clairen. Some pages were only partly readable; gaps are noted.
+
+## Getting hit
+
+- **Hitpause**: `floor(damage × multiplier)`, clamped 3–24 frames. DI, ASDI and
+  SDI resolve at the end of hitpause; hitfalling also hangs off it.
+- **Knockback**: `K = 3·C·(base + scaling·0.12·percent·255/(weight+150))`.
+  `C = 0.8` while crouching (crouch cancel). Grounded downward hits get up to
+  1.25× (`G_spike`). Knockback decays 0.54 cm/f² (up to 2× for downward angles).
+- **Hitstun**: `floor(K × 4.07/3 × multiplier × hitfall multiplier)`; downward
+  hits on airborne targets get 0.75–1×.
+- **Tumble** at ≥ 26 cm/f launch speed; light < 13, medium 13–26, heavy ≥ 26.
+  Landing in light/medium hitstun cuts it to half (max 8 frames). A successful
+  floorhug lands in 4–8 frames.
+- **Knockback armor**: heavy hits make the defender ignore light/medium hits for
+  the first 10 frames of hitstun; above 45 cm/f, weaker hits are ignored.
+- **Wall**: light knockback can't wall tech; a wall bounce needs ≥ 10 cm/f
+  horizontally and costs 20% speed.
+- **Ledge in hitstun**: in light/medium hitstun, no ledge grab until 30 frames
+  of hitstun pass, or hitstun ends + 10.
+
+### DI
+
+- **Survival DI** (general + Universal Strategy): DI rotates the launch angle.
+  Hold perpendicular to the launch toward the *long* way to the blast zone:
+  for sideways launches (≲ 50° above horizontal), hold **up/in** so it goes
+  more vertical; for vertical launches (≳ 65°), hold **left or right** so it
+  goes more horizontal. Some ~70° moves are best not DI'd at all.
+- **Measured**: the largest rotation seen in replays is **±18°** (the stick
+  held fully perpendicular). Holding *down* on a 40° launch rotated it to 22°,
+  i.e. flatter and closer to the side blast zone, the worst case.
+- **Combo DI** (general): at low percent, DI away from or out of the
+  attacker's follow-up; DI mixups (holding in vs away) make follow-ups harder
+  to confirm. Double-stick SDI helps on multi-hits and spikes.
+- Drift DI exists (`DriftDiSetting` in the game state), magnitude not read.
+  SDI/ASDI magnitudes weren't on the pages read.
+
+## Defense
+
+- **Shield**: 50 HP, decays 0.208/f while held, regenerates 0.033/f.
+  Shieldstun `0.8·damage + 1 + E` (min 2). Pushback `(0.8·damage + 2)·M`.
+- **Parry**: active frames 6–13 against hitboxes (3–13 against projectiles);
+  a successful parry gives 20 hitpause frames and 74 frames of invincibility.
+  Parry-stun duration on the Defense page is internally inconsistent
+  (40 base vs. a 40–100 distance scaling); in replays it is
+  state 61 and its length is **measured** per event.
+- **Airdodge**: intangible frames 3–17, 20 frames of endlag.
+- **Tech**: input during hitpause gives a 20-frame window, otherwise 40; tech
+  window 20 then a 20-frame lockout. A missed tech is a knockdown (state 47)
+  followed by a getup option (neutral getup, roll, getup attack/special), all
+  of which can be read and punished.
+
+## Ledge
+
+- Ledge grab takes 7 frames, then 29 frames of hang; at most 3 intangible
+  hangs before landing (regrab limit).
+- Ledge options: getup (stand), roll, jump, attack, special, drop (+ double
+  jump / aerial / recovery). A good mix matters more than any one option:
+  if one option dominates, the opponent can sit on its timing (general).
+  Fleet's ledge attack occupies the ledge frames 1–30 (intangible 1–31),
+  ledge special 1–32 intangible.
+
+## Neutral, punish, edgeguarding (general)
+
+- **Opening / conversion**: a string of hits until the defender has been
+  free (out of hitstun, tumble, knockdown, getup) for 45 frames, the attacker
+  gets hit, or a stock is lost. Openings won ≈ neutral wins. *Openings per
+  kill* and *damage per opening* measure how well neutral wins are cashed in.
+- **Whiff punishing**: landing lag and endlag after a whiffed move are the
+  cleanest openings. Fast grounded options (jab, grab, tilts, dash attack)
+  or a fast aerial out of a short hop are the usual tools.
+- **Recovery**: mix timing, height and the use of the wall; predictable
+  recoveries (same special from the same place) get edgeguarded.
+- **Edgeguarding**: ledgehog, cover the ledge with a lingering hitbox,
+  or go out and intercept with a fast aerial; projectile characters can
+  cover the high recovery from the stage.
+
+## Fleet (the player)
+
+Weight 85 (light-middle), fall speed 20.6 (fast-fall 24), gravity 0.94 —
+floaty, so she gets juggled and dies early off the top; slow-fall (hold jump)
+extends air time. Dash 17.0, air speed 11.2. Unique tools: arrows
+(F-special wind arrow + tornado with a 140-frame cooldown, D-air/strong/
+D-special arrows), N-special items (Rummage / Uh Oh / Wind Chime), stamina
+(`StaminaRemaining` in replays).
+
+| Move | Startup | Active | Total / IASA | Landing lag |
+|---|---|---|---|---|
+| Jab 1 | 6 | 6–7 | 34 / 22 | |
+| F-tilt | 11 | 11–13 | 43 / 34 | |
+| U-tilt | 11 | 11–22 (multi) | 47 / 40 | |
+| D-tilt | 10 | 10–12 | 34 / 29 | |
+| Dash attack | 9 | 9–17 | 43 / 41 | |
+| F-strong | 22 | 23–30 | 64 / 56 | |
+| U-strong | 20 | 21–27 | 66 / 54 | |
+| D-strong | 16 | 17–32 | 60 / 51 | |
+| N-air | 4 | 4–5 strong, 6–19 weak | 52 / 45 | 9 |
+| F-air | 8 | 8–21 (4 hits) | 49 / 45 | 11 |
+| B-air | 9 | 9–12 | 42 / 40 | 14 |
+| U-air | 12 | 12–15 | 48 / 41 | 13 |
+| D-air | 18 | 18, 20+ (arrow) | 68 / 58 | 15 |
+| Grab / dash / pivot | 7 / 10 / 10 | | 43 / 53 / 54 | |
+| U-special | 11 | 11–12 rise, 30 launch | | |
+| D-special | 30 | 31+ arrow | 73 | 22 whiff / 8 hit |
+| F-special | 28 | 28–39, tornado 70–129 | 53 | |
+| Ledge attack | 29 | 29–31 | 77 | |
+
+**Measured reach** (where the opponent was, relative to Fleet and her facing,
+when a move that hit was *started*; 15th–85th percentile over 48 recent games;
+regenerated in every report): N-air −57…152 ahead, −114…77 up (tiny, all-round);
+B-air −254…61 (behind); F-air 144…359 ahead; F-tilt 241…488 ahead (her
+longest grounded poke); D-tilt 140…293; dash attack 152…400; jab 94…235;
+U-air 106…289 ahead, up to 317 up; U-tilt 48…290 ahead, up to 250 up.
+
+## Burnette (the opponent in the first review)
+
+Weight 92, fall speed 25 (fast-fall 35), gravity 1.5 (falls fast — combo
+food for juggles, hard to keep in the air), dash 18.5, double jump 32.
+Mechanic: D-special "shine"/reflector shield with charges, a rewind/afterimage.
+
+| Move | Startup | Active | IASA | Landing lag | Notes |
+|---|---|---|---|---|---|
+| Jab 1 | 5 | 5–6 | 21 | | |
+| D-tilt | 4 | 4–5, 9–10 | 26 | | fast poke, shield pressure with shine |
+| U-tilt | 7 | 7–12 | 31 | | |
+| F-tilt | 10 | 10–14 | 37 | | |
+| Dash attack | 16 | 16–22 | 46 | | slow; punishable |
+| F-strong | 15 | 15–18 | 51 | | 11% BK 4.0 KBS 1.11 45° |
+| U-strong | 8 | 8–24 (multi) | 52 | | final 9.25 BK 0.85 KBS 85° |
+| **D-strong** | 8 | **8–10 and 20–22** | 50 | | two hits, 10% each, 40° — her main side kill move |
+| N-air | 6 | 6–9, 14–19 | 43 | 12 | |
+| F-air | 5 | 5–7 | 32 | 10 | |
+| B-air | 10 | 10–15 | 32 | 12 | 9%, KBS 1.0, 45° — kill move |
+| U-air | 5 | 5–10 | 35 | 11 | |
+| D-air | 9 | 9–13 | 38 | 12 | sweetspot spike 285° |
+| D-special | 5 | 5–8 | 30 | | shine |
+| Grab | 7 | 7–8 | 35 | | U-throw/B-throw ignore weight |
+| Ledge special | 31 | 31–38, 55–62 | 113 | | two hits |
+
+**Measured** in replays: Burnette's aerial landing lag ran 10–12 frames
+(F-air 10, B-air/N-air/D-air 12, U-air 11), matching the wiki, so whiffed
+landings are punishable by anything with ≤ 10 frames of startup that's
+already in range (Fleet: jab 6, grab 7, N-air 4 + 4 jumpsquat = 8,
+dash attack 9, D-tilt 10). **Measured**: jumpsquat is 4 frames for both
+Fleet and Burnette.
+
+D-strong's two hits matter for shield play: blocking hit 1 and grabbing out of
+shield runs into hit 2 (frames 20–22). **Measured** in the 2026-12-12 set.
+
+## Other characters (startup of key moves)
+
+| Character | Weight | Notes |
+|---|---|---|
+| Wrastor | 71 | 3 double jumps; strongs air-only; slipstream. Jab 5, F-air 7, B-air 6, U-air 9, D-air 10 |
+| Etalus | 106 | Ice / freeze (94 frames), ice armor from charged strongs. Jab 6, D-tilt 7, N-air 6, B-air 8 |
+| Loxodont | 110 | Molten charges, meatball. Jab 8, F-tilt 13, U-strong 15 |
+| Zetterburn | 95 | Burn (1% per 30 frames ×5), shine 2 frames. Jab 5, D-tilt 6, N-air 5, U-air 7 |
+| Kragg | 108 | Rock, pillar. Jab 6, D-tilt 6, N-air 6, B-air 8, F-air 13 |
+| Absa | 80 | Floaty (fall 17), cloud setplay. Jab 5, D-tilt 6, F-air 9, D-air 9 |
+| Galvan | 104 | Galvanized drills/UFO. Jab 5, U-tilt 6, B-air 7, N-air 8 |
+| Clairen | 87 | Tippers (extra stun), No Fun Zone destroys projectiles (incl. Fleet arrows). Jab 6, F-tilt 8, B-air 7, F-air 6 |
+
+## How the tool turns this into judgements
+
+| Judgement | Rule | Confidence |
+|---|---|---|
+| Hit, move, damage | damage rises on the defender; the attacker's attack animation on that frame (or up to 8 frames back) names the move; a hitbox owned by another entity is a projectile, named by the game's attack id or the attacker's last attack | high |
+| Opening | Slippi-style: ends after 45 free frames, a hit back, or a stock | high |
+| Kill / death | defender enters state 9 (dead); the last hit within 5 s is the killing hit, else "no hit (SD)"; blast zone from the last position | high (blast zone: medium) |
+| DI input | left stick on the last frame of hitpause | high |
+| DI effect | knockback angle on the hit frame vs the first frame after hitpause | high |
+| Survival DI verdict | the rule above (≤ 50° up is good, ≥ 65° sideways is good) | medium: ignores stage position and blast-zone shape |
+| Escapable hit | the defender had been free (out of stun) ≥ 3 frames before the next hit of a string | medium: "free" includes tumble, where only some options are fast enough |
+| Missed punish | opponent stuck in landing lag / knockdown / parry stun (measured length), player free, opponent inside the learned reach of a move whose startup (+4 jumpsquat for aerials from the ground) fits, and no hit followed | low–medium: ignores reaction time, what the player was already committed to, and hitbox shape |
+| Better move | a whiffed move with the opponent outside its learned reach but inside another no-slower move's | low: reach boxes are 2D percentiles, not hitboxes |

@@ -135,6 +135,17 @@ Sandbert's Space when a replay needs it (cached in the out dir's
 `replay-builds/`). Until a build's schema is published, its games are
 recorded from the save and replay name alone, as before.
 
+### Replay review
+
+`replay-review` (`cargo run --release -p station-core --bin replay-review`)
+decodes whole replays, every frame of every fighter (positions, percent,
+action states, inputs and DI), and writes a VOD-review report: kills and
+deaths, openings, survival DI, techs, ledge options, and missed punishes. See
+[docs/replay-review.md](docs/replay-review.md) for usage and what the data
+can't tell, and [docs/review-knowledge.md](docs/review-knowledge.md) for the
+game knowledge behind it (from [dragdown.wiki](https://dragdown.wiki/wiki/RoA2)).
+Reports go in `reviews/`, which is git-ignored because they name other players.
+
 ## Reading results from the game (opt-in)
 
 Online replays often land minutes late or never, so the opponent and set

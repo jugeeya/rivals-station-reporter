@@ -19,3 +19,6 @@ dist/
 /blob-report/
 .claude/
 .DS_Store
+
+# replay reviews hold other players' names: keep them local
+/reviews/

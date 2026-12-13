@@ -1,0 +1,74 @@
+# Replay review
+
+`replay-review` reads whole Rivals 2 replays and writes a VOD-review-style
+report: kills and deaths, openings, DI, techs, ledge options, what got you
+opened, and punishes that were on the table.
+
+```bash
+cargo run --release -p station-core --bin replay-review -- \
+    --me 'JUGZ!' --from 2026-12-12_17-27 --to 2026-12-12_17-36 \
+    --calibrate <more replays> --out review.md --json review.json <replay folder or files>
+```
+
+- `--me` is your in-game tag or online name (default: the online name seen in
+  the most replays).
+- `--from` / `--to` filter on the timestamp the game puts at the start of each
+  replay's file name.
+- `--calibrate` adds replays that aren't reported on, only used to learn how
+  far each move reaches (more games = tighter, more trustworthy suggestions).
+- Games are grouped into sets by opponent and the game's own set count.
+- Schemas for game builds the app doesn't bundle are fetched from Sandbert's
+  Space; set `RIVALS_SCHEMA_CACHE` to a folder to cache them.
+
+Other tools: `--example timeline_csv <file>` dumps every frame of every
+fighter as CSV; `--example dump_entities <file> <from> <to> <type>...` dumps
+raw decoded entities (e.g. `fleet burnette rivalsplayerentity`) as JSON.
+
+Each game takes ~5 s of CPU to decode (every 10-second chunk, 60 records per
+second). The rules behind each judgement and their confidence are in
+[review-knowledge.md](review-knowledge.md).
+
+## What the replay data holds
+
+Per fighter, per frame (60 Hz), straight from the game's own netcode state:
+
+- position, velocity, knockback velocity, grounded, facing
+- percent (`HitData.Damage`), stocks, set wins (player entity)
+- engine state (`State`, 0–99) and the **animation playing**
+  (`FrameStartAnimation`, e.g. `AN_Fle_FAir`), which is how moves are named;
+  move phase (`Window`, `WindowTimer`), state timer
+- hitpause remaining, hitstun duration, who last hit you, with which attack
+  id and for how much, and which entity's hitbox it was (fighter vs projectile)
+- **inputs**: buttons held and the last six left-stick positions, the right
+  stick, and the stick angle stored at hitpause, so DI is measured, not guessed
+- shield HP, intangibility / invulnerability frames, landing lag, ledge-grab
+  counts, airdodge, double jumps used, stamina and character-specific fields
+- game state: stage, gameplay frame, match end, rule set (incl. DI/drift-DI
+  settings), the player match stats the game keeps (KOs, damage, parries…)
+
+## What it can't tell us
+
+- **Hitboxes and hurtboxes.** Which move *would* have hit is estimated from
+  where opponents were when your moves that did hit were started (a 2D box per
+  move, learned from your own games), not from the game's hitbox data. It
+  knows nothing about disjoints, intangibility on specific frames, or hitbox
+  shape.
+- **Intent and reaction time.** A 12-frame landing-lag window is listed as a
+  missed punish even though nobody reacts in 12 frames; the tool can't tell a
+  read from a reaction, or whether you were baiting.
+- **Your screen.** Online replays are a synced simulation; they don't show the
+  rollback / delay each player actually saw, and `Ping` is only a number.
+- **Exact replay-player timestamps.** Times are given as replay time (from the
+  start of the file, which includes loading and the intro) and game time
+  (since GO). Which one the in-game replay scrubber shows hasn't been checked
+  against the game.
+- **Projectiles by name.** A hit from an arrow or a reflected shot is labelled
+  `<move> (projectile)` from the attack id or the attacker's last attack; the
+  article entities themselves aren't decoded yet.
+- **Older replays.** Only game builds whose schema is bundled or on Sandbert's
+  Space decode (1.7.5–1.8.1 at the time of writing); replays from before 1.7.5
+  can't be read.
+- **Engine states are mapped by observation.** State numbers (9 dead, 28–34
+  hitstun, 47 knockdown, 51 landing lag, 53/54 ledge, 59 parry, 61 parry stun,
+  86 tumble, …) were matched to the animations that play in them; an
+  unobserved state may be misfiled.

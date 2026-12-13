@@ -5,7 +5,7 @@
 //
 //   node tools/clips/render-clips.mjs --site <Sandbert's Space checkout> \
 //       --clips review-clips.json [--review review.md [--link]] [--out clips/] \
-//       [--before 3] [--after 1.5] [--speed 1] [--fps 30] [--width 960] [--only 'G1 replay 1:56']
+//       [--before 3] [--after 1.5] [--speed 1] [--fps 30] [--width 960] [--only 'G1 replay 1:56'] [--keep]
 //
 // --clips is what `replay-review --clips` writes: every moment the report
 // cites, with its file and frame. Without --review every cited moment is
@@ -17,6 +17,7 @@
 //    is rendered (data-before / data-after in seconds and data-speed, e.g.
 //    0.5 for half speed, override the defaults for that figure), and --link
 //    puts the GIF in the figure as <img class="clip">.
+// --keep leaves clips that already exist under the same name alone.
 // Slowed clips use every game frame, so half speed is still smooth. A label
 // on each clip counts the time to the moment cited.
 //
@@ -45,6 +46,7 @@ const flag = (name) => {
   argv.splice(i, 1);
   return true;
 };
+const keep = flag("--keep");
 const only = [];
 for (let v; (v = opt("--only")) !== undefined; ) only.push(v);
 const site = opt("--site");
@@ -245,7 +247,14 @@ const byFile = new Map();
 for (const j of wanted) byFile.set(j.clip.path, [...(byFile.get(j.clip.path) || []), j]);
 const rendered = new Map();
 try {
-  for (const [path, jobs] of byFile) {
+  for (const [path, all] of byFile) {
+    // --keep: clips already rendered under the same name stay as they are
+    const jobs = all.filter((j) => {
+      const gif = join(outDir, `${j.key}.gif`);
+      if (keep && existsSync(gif)) { rendered.set(j.key, gif); return false; }
+      return true;
+    });
+    if (!jobs.length) continue;
     console.error(`decoding ${path.split("/").pop()} in Sandbert's Space…`);
     await open(path);
     // the frame index the site uses for each GameplayFrame

@@ -3,14 +3,18 @@
 //! ```text
 //! cargo run --release -p station-core --bin replay-review -- \
 //!     [--me TAG_OR_NAME] [--from 2026-12-12_17-27] [--to 2026-12-12_17-36] \
-//!     [--calibrate DIR_OR_FILE]... [--out report.md] [--json data.json] DIR_OR_FILE...
+//!     [--calibrate DIR_OR_FILE]... [--out report.md] [--json data.json] \
+//!     [--clips clips.json] DIR_OR_FILE...
 //! ```
 //!
 //! Folders are scanned for `.rpl` files; `--from`/`--to` filter by the
 //! timestamp the game puts at the start of replay file names. Games are
 //! grouped into sets by opponent and the game's own set count. `--calibrate`
 //! adds more replays (not reported on) to learn move reach from.
+//! `--clips` writes every moment the report cites (file, frame, timestamps)
+//! for `tools/clips/render-clips.mjs`, which renders them as GIFs.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -104,7 +108,15 @@ fn mmss(ms: f64) -> String {
 fn when(r: &GameReview, frame: usize) -> String {
     let gf = r.gameplay_frames[frame];
     let game = (gf - station_core::replay_review::CLOCK_START_FRAME).max(0) as f64 * 1000.0 / 60.0;
-    format!("replay {} (game {})", mmss(r.frame_ms[frame]), mmss(game))
+    let (replay, game) = (mmss(r.frame_ms[frame]), mmss(game));
+    CITED.with(|c| c.borrow_mut().push((r.frame_ms.as_ptr() as usize, frame, gf, replay.clone(), game.clone())));
+    format!("replay {replay} (game {game})")
+}
+
+thread_local! {
+    /// Every moment `when` rendered: (review id, frame, gameplay frame,
+    /// replay time, game time), for `--clips`.
+    static CITED: RefCell<Vec<(usize, usize, i64, String, String)>> = const { RefCell::new(Vec::new()) };
 }
 
 fn name_of(g: &Game, slot: usize) -> String {
@@ -225,8 +237,9 @@ fn main() {
     let calib = opt("--calibrate");
     let out = opt("--out").pop();
     let json = opt("--json").pop();
+    let clips = opt("--clips").pop();
     if args.is_empty() {
-        eprintln!("usage: replay-review [--me NAME] [--from TS] [--to TS] [--calibrate PATH]... [--out FILE] [--json FILE] PATH...");
+        eprintln!("usage: replay-review [--me NAME] [--from TS] [--to TS] [--calibrate PATH]... [--out FILE] [--json FILE] [--clips FILE] PATH...");
         std::process::exit(2);
     }
     let store = BuildStore::new(std::env::var_os("RIVALS_SCHEMA_CACHE").map(PathBuf::from), true);
@@ -568,5 +581,34 @@ fn main() {
     if let Some(p) = json {
         let v: Vec<_> = games.iter().zip(&reviews).map(|(g, r)| serde_json::json!({"file": g.name, "result": g.result, "review": r})).collect();
         std::fs::write(Path::new(&p), serde_json::to_string(&v).unwrap()).expect("write json");
+    }
+    if let Some(p) = clips {
+        // which set and game number each review is, as the report names them
+        let mut place: HashMap<usize, (usize, usize)> = HashMap::new();
+        for (si, set) in sets.iter().enumerate() {
+            for (gi, k) in set.iter().enumerate() {
+                place.insert(*k, (si + 1, gi + 1));
+            }
+        }
+        let id: HashMap<usize, usize> = reviews.iter().enumerate().map(|(k, r)| (r.frame_ms.as_ptr() as usize, k)).collect();
+        let mut seen = std::collections::HashSet::new();
+        let v: Vec<_> = CITED.with(|c| {
+            c.borrow()
+                .iter()
+                .filter_map(|(rid, frame, gf, replay, game)| {
+                    let k = *id.get(rid)?;
+                    let (set, game_no) = *place.get(&k)?;
+                    seen.insert((k, *frame)).then(|| {
+                        serde_json::json!({
+                            "set": set, "game": game_no, "file": games[k].name,
+                            "path": games[k].path, "frame": frame, "gameplay_frame": gf,
+                            "replay": replay, "game_time": game,
+                        })
+                    })
+                })
+                .collect()
+        });
+        std::fs::write(Path::new(&p), serde_json::to_string_pretty(&v).unwrap()).expect("write clips");
+        eprintln!("wrote {} cited moments to {p}", v.len());
     }
 }

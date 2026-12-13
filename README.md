@@ -147,6 +147,8 @@ game knowledge behind it (from [dragdown.wiki](https://dragdown.wiki/wiki/RoA2))
 How it reads DI, fast falls, crouch cancels, SDI, kill effects and engine
 states follows Sandbert's Space's viewer, as does the enum table added to the
 bundled schemas.
+`tools/clips/render-clips.mjs` renders each moment a review cites as a GIF,
+using Sandbert's Space itself as the renderer in a local headless Chrome.
 Reports go in `reviews/`, which is git-ignored because they name other players.
 
 ## Reading results from the game (opt-in)

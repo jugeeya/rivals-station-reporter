@@ -28,6 +28,35 @@ Each game takes ~5 s of CPU to decode (every 10-second chunk, 60 records per
 second). The rules behind each judgement and their confidence are in
 [review-knowledge.md](review-knowledge.md).
 
+## Watching the moments back
+
+`--clips FILE` writes every moment the report cites (replay file, frame,
+replay and game time). `tools/clips/render-clips.mjs` turns them into GIFs
+with [Sandbert's Space](https://github.com/sillypears/Sandbert-s-Basement)
+(by sillypears, used with permission) as the renderer: the stage view with
+both fighters, DI fans and the player cards, from 3 s before to 1.5 s after
+each moment.
+
+```bash
+git clone https://github.com/sillypears/Sandbert-s-Basement ~/src/sandberts-space
+cargo run --release -p station-core --bin replay-review -- ... --out reviews/set.md --clips reviews/set-clips.json <replays>
+node tools/clips/render-clips.mjs --site ~/src/sandberts-space \
+    --clips reviews/set-clips.json --review reviews/my-notes.md --link
+```
+
+- With `--review`, only the moments that file mentions are rendered. It
+  understands "G1 replay 1:56 (game 1:27)", "replay 13:02" and "1:46 (game
+  1:17)" in a list after a G1 reference. `--link` adds a `[clip](clips/…gif)`
+  after each one, and running it again doesn't add the link twice. Without
+  `--review`, every cited moment is rendered.
+- `--before` / `--after` (seconds), `--fps` (default 30), `--width` (default
+  960 px), and `--only 'G1 replay 1:56'` to render a single moment.
+- It needs Node 22+, Chrome (`--chrome PATH` or `$CHROME`) and ffmpeg. The site
+  and the replays are served on 127.0.0.1 to a headless Chrome whose host
+  resolver can't reach any other host, so nothing leaves the machine.
+- Clips go in `clips/` next to the review (inside the git-ignored `reviews/`).
+  Each one is about 1–2 MB.
+
 ## What the replay data holds
 
 Per fighter, per frame (60 Hz), straight from the game's own netcode state:

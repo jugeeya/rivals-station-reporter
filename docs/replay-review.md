@@ -49,8 +49,17 @@ node tools/clips/render-clips.mjs --site ~/src/sandberts-space \
   1:17)" in a list after a G1 reference. `--link` adds a `[clip](clips/…gif)`
   after each one, and running it again doesn't add the link twice. Without
   `--review`, every cited moment is rendered.
-- `--before` / `--after` (seconds), `--fps` (default 30), `--width` (default
-  960 px), and `--only 'G1 replay 1:56'` to render a single moment.
+- An HTML review works too: each `<figure data-clip="G1 replay 1:56 (game
+  1:27)">` gets its GIF as `<img class="clip">`, with optional `data-before`,
+  `data-after` and `data-speed` (e.g. `0.5`) for that figure. The GIFs sit in
+  the page, so the review reads like a VOD breakdown (see the Galvan review for
+  an example layout).
+- `--before` / `--after` (seconds), `--speed` (default 1; slowed clips use
+  every game frame, so half speed stays smooth), `--fps` (default 30),
+  `--width` (default 960 px), and `--only 'G1 replay 1:56'` to render a single
+  moment.
+- A label in the corner of each clip shows the game, the speed and the time to
+  the cited moment, and turns gold at that moment.
 - It needs Node 22+, Chrome (`--chrome PATH` or `$CHROME`) and ffmpeg. The site
   and the replays are served on 127.0.0.1 to a headless Chrome whose host
   resolver can't reach any other host, so nothing leaves the machine.

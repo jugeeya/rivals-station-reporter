@@ -197,6 +197,10 @@ pub struct Hit {
     pub defender_state: i64,
     pub defender_xy: (f64, f64),
     pub attacker_xy: (f64, f64),
+    /// The DI stick relative to the attacker (see [`stick_rel`]): `"away"`,
+    /// `"in"`, `"up"`, `"down"`, combinations like `"up-away"`, or `"none"`.
+    /// `None` when the DI couldn't be read.
+    pub di_rel: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -210,6 +214,80 @@ pub struct Opening {
     pub damage: i64,
     pub killed: bool,
     pub start_percent: i64,
+    /// What the defender was doing when it started (see [`opening_phase`]):
+    /// `"neutral"`, `"scramble"` (he had just hit the attacker), `"ledge /
+    /// offstage"`, `"getup"`, `"shield"` or `"landing"` (still airborne
+    /// after the attacker's previous hit).
+    pub phase: String,
+    /// Why it ended: `"killed"`, `"hit back"`, `"stock lost"`, `"game end"`,
+    /// or, when the defender got away, `"lag"` (the attacker was still
+    /// stuck), `"whiff"`, `"escaped"`, `"too far"` or `"no follow-up"`.
+    pub end_reason: String,
+    /// The attacker's whiffed follow-up, if any.
+    pub end_whiff: Option<String>,
+    /// What the defender did first once free, if it was a defensive or
+    /// evasive option (airdodge, jump, shield, parry, attack...).
+    pub end_escape: Option<String>,
+    /// Distance between the two when the defender became free (cm).
+    pub end_gap: Option<f64>,
+}
+
+/// The first moments after a hit's stun ends: what the defender did with them.
+#[derive(Debug, Clone, Serialize)]
+pub struct Exit {
+    pub slot: usize,
+    /// Index into `GameReview::hits` of the hit it follows.
+    pub hit: usize,
+    /// First frame the defender could act.
+    pub frame: usize,
+    pub opening: Option<usize>,
+    pub airborne: bool,
+    /// Average stick over the first 10 frames, relative to the attacker:
+    /// `"away"`, `"in"` or `"none"`.
+    pub drift: String,
+    /// The first thing done within 20 frames (`"airdodge"`, `"double
+    /// jump"`, `"jump"`, `"shield"`, `"parry"`, `"dodge"`, `"getup"`,
+    /// `"tech"`, `"ledge"`, `"fast fall"`, `"dash"`, an attack name, or
+    /// `"nothing"`).
+    pub action: String,
+    /// Frames until the same attacker hit again in the same opening.
+    pub hit_again: Option<usize>,
+    /// For airborne exits over the stage: how they came down.
+    pub landing: Option<Landing>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Landing {
+    /// Options used on the way down, in order (`"airdodge"`, `"double
+    /// jump"`, `"fast fall"`, attack names).
+    pub options: Vec<String>,
+    /// `"landed"`, `"platform"`, `"ledge"`, `"hit"` (hit before landing),
+    /// `"offstage"` or `"died"`.
+    pub outcome: String,
+    pub frames: usize,
+    /// Landed and got hit within 45 frames.
+    pub punished: bool,
+}
+
+/// One trip off the stage.
+#[derive(Debug, Clone, Serialize)]
+pub struct Recovery {
+    pub slot: usize,
+    pub start: usize,
+    pub end: usize,
+    /// `"launched"` (hit in the 2 s before), `"ledge"` (left the ledge) or
+    /// `"went out"` (jumped or walked off: an edgeguard attempt or a drop).
+    pub started: String,
+    /// Specials, double jump, airdodge, wall jump and aerials used, in order.
+    pub options: Vec<String>,
+    /// Height (cm, stage surface = 0) when first back within reach of the
+    /// ledge horizontally, or when grabbing it.
+    pub edge_y: Option<f64>,
+    pub lowest_y: f64,
+    /// `"ledge"`, `"stage"`, `"hit"` or `"died"`.
+    pub outcome: String,
+    /// The hit that ended it, if `outcome == "hit"`.
+    pub hit: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -309,6 +387,8 @@ pub struct GameReview {
     pub knockdowns: Vec<Knockdown>,
     pub missed_punishes: Vec<MissedPunish>,
     pub better_moves: Vec<BetterMove>,
+    pub exits: Vec<Exit>,
+    pub recoveries: Vec<Recovery>,
     pub stats: BTreeMap<usize, PlayerStats>,
     /// Frame index of the first gameplay frame, and the ms -> timestamp
     /// mapping is `frames[i].ms`.
@@ -490,6 +570,11 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
             if a == d || !slots.contains(&a) {
                 continue;
             }
+            // status damage (Zetterburn's burn ticks 1% at a time) has no
+            // knockback or hitpause: it isn't a hit
+            if c.damage - p.damage <= 1 && c.kbx == 0.0 && c.kby == 0.0 && c.hitpause == 0 {
+                continue;
+            }
             let att = ch(i, a);
             let projectile = att.is_some_and(|x| c.last_hit_host >= 0 && c.last_hit_host != x.entity);
             if let Some(x) = att {
@@ -554,6 +639,7 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
                     last.di_stick = k.stick;
                     last.max_di = k.max_di;
                     last.landed = k.landed;
+                    last.di_rel = None;
                     let (cc, sdi, kfx) = hit_effects(t, c.entity, i, k.di_frame);
                     last.crouch_cancel |= cc;
                     last.sdi |= sdi;
@@ -586,6 +672,7 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
             defender_state: p.state,
             defender_xy: (p.x, p.y),
             attacker_xy: x.map(|x| (x.x, x.y)).unwrap_or_default(),
+            di_rel: None,
         });
     }
 
@@ -599,6 +686,7 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
         open.retain(|(_, d), oi| {
             if unpunished_run[*d][i] >= OPENING_RESET_FRAMES {
                 openings[*oi].end = i;
+                openings[*oi].end_reason = "reset".into();
                 false
             } else {
                 true
@@ -608,6 +696,7 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
             let h = &hits[hi];
             if let Some(oi) = open.remove(&(h.defender, h.attacker)) {
                 openings[oi].end = i;
+                openings[oi].end_reason = "hit back".into();
             }
             match open.get(&(h.attacker, h.defender)) {
                 Some(&oi) => {
@@ -625,6 +714,11 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
                         damage: h.damage,
                         killed: false,
                         start_percent: h.percent_after - h.damage,
+                        phase: String::new(),
+                        end_reason: String::new(),
+                        end_whiff: None,
+                        end_escape: None,
+                        end_gap: None,
                     });
                 }
             }
@@ -644,6 +738,13 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
                 if let Some(oi) = opening {
                     openings[oi].killed = true;
                     openings[oi].end = i;
+                    openings[oi].end_reason = "killed".into();
+                }
+                for (_, &oi) in open.iter().filter(|((a, d), _)| *d == s || *a == s) {
+                    if openings[oi].end_reason.is_empty() {
+                        openings[oi].end = i;
+                        openings[oi].end_reason = "stock lost".into();
+                    }
                 }
                 open.retain(|(a, d), _| *d != s && *a != s);
                 let blastzone = if p.y < -600.0 {
@@ -674,6 +775,20 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
     }
     for (_, oi) in open {
         openings[oi].end = n - 1;
+        openings[oi].end_reason = "game end".into();
+    }
+    let mut hit_opening: Vec<Option<usize>> = vec![None; hits.len()];
+    for (oi, o) in openings.iter().enumerate() {
+        for &k in &o.hits {
+            hit_opening[k] = Some(oi);
+        }
+    }
+    for h in hits.iter_mut() {
+        if let (Some(st), false) = (h.di_stick, h.landed) {
+            let dx = h.defender_xy.0 - h.attacker_xy.0;
+            let away = if dx.abs() > 1.0 { dx.signum() } else { h.kb_angle.to_radians().cos().signum() };
+            h.di_rel = Some(stick_rel(st, away));
+        }
     }
 
     // ---- knockdowns / techs, ledge options
@@ -819,6 +934,263 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
         }
     }
 
+    // ---- exits from stun, landings, recoveries
+    let ff_frames: HashMap<usize, Vec<usize>> = slots
+        .iter()
+        .map(|&s| {
+            let ent: std::collections::HashSet<i64> = (0..n).filter_map(|i| ch(i, s).map(|c| c.entity)).collect();
+            (s, t.effects.iter().filter(|e| e.name == "Fastfall" && ent.contains(&e.host)).map(|e| e.frame).collect())
+        })
+        .collect();
+    let offstage = |c: &CharFrame| !c.grounded && (c.x.abs() > edge + 20.0 || c.y < -150.0);
+    let on_ledge = |st: i64| matches!(st, ST_LEDGE_GRAB | ST_LEDGE_HANG);
+    let mut exits: Vec<Exit> = Vec::new();
+    for (k, h) in hits.iter().enumerate() {
+        let (a, d) = (h.attacker, h.defender);
+        let next_on_d = hits[k + 1..].iter().find(|x| x.defender == d).map(|x| x.frame).unwrap_or(n);
+        let Some(f) = (h.frame + 1..next_on_d.min(h.frame + 400).min(n))
+            .find(|&j| free_run[d][j] >= 1 && ch(j, d).is_some_and(|c| c.state != ST_DEAD))
+        else {
+            continue;
+        };
+        let Some(c) = ch(f, d) else { continue };
+        let away = ch(f, a).map(|x| if (c.x - x.x).abs() > 1.0 { (c.x - x.x).signum() } else { 0.0 }).unwrap_or(0.0);
+        let win = f..(f + 10).min(next_on_d).min(n);
+        let sx: Vec<f64> = win.clone().filter_map(|j| ch(j, d).map(|x| x.stick.0)).collect();
+        let mean = if sx.is_empty() { 0.0 } else { sx.iter().sum::<f64>() / sx.len() as f64 };
+        let drift = if away == 0.0 || mean.abs() < 0.3 { "none" } else if mean.signum() == away { "away" } else { "in" };
+        let ff = &ff_frames[&d];
+        let act_of = |j: usize, x: &CharFrame| -> Option<String> {
+            Some(match x.state {
+                ST_AIRDODGE => "airdodge".into(),
+                ST_DJUMP | ST_DJUMP_BACK => "double jump".into(),
+                18 | 19 | 46 | 75 | 76 => "jump".into(),
+                ST_PARRY => "parry".into(),
+                ST_LEDGE_GRAB | ST_LEDGE_HANG => "ledge".into(),
+                7 | 8 | 66 | 67 | 68 | 89 => "dash".into(),
+                _ if SHIELD_STATES.contains(&x.state) => "shield".into(),
+                _ if DODGE_STATES.contains(&x.state) => "dodge".into(),
+                _ if GETUP_STATES.contains(&x.state) => "getup".into(),
+                _ if TECH_STATES.contains(&x.state) => "tech".into(),
+                _ => {
+                    if let Some(m) = attack_name(&x.anim) {
+                        m.to_string()
+                    } else if ff.contains(&j) {
+                        "fast fall".into()
+                    } else {
+                        return None;
+                    }
+                }
+            })
+        };
+        let action = (f..(f + 20).min(next_on_d).min(n))
+            .find_map(|j| ch(j, d).and_then(|x| act_of(j, x)))
+            .unwrap_or_else(|| "nothing".into());
+        let hit_again = hits[k + 1..]
+            .iter()
+            .position(|x| x.defender == d)
+            .map(|p| k + 1 + p)
+            .filter(|&q| hits[q].attacker == a && hit_opening[q].is_some() && hit_opening[q] == hit_opening[k])
+            .map(|q| hits[q].frame.saturating_sub(f));
+        let landing = (!c.grounded && c.x.abs() <= edge && c.y > -30.0 && !on_ledge(c.state)).then(|| {
+            let mut options: Vec<String> = Vec::new();
+            let mut outcome = "died".to_string();
+            let mut end = f;
+            for j in f..(f + 400).min(n) {
+                let Some(x) = ch(j, d) else { break };
+                end = j;
+                if j > f && ch(j - 1, d).is_some_and(|p| x.damage > p.damage) {
+                    outcome = "hit".into();
+                    break;
+                }
+                if x.state == ST_DEAD {
+                    break;
+                }
+                if on_ledge(x.state) {
+                    outcome = "ledge".into();
+                    break;
+                }
+                if x.grounded {
+                    outcome = if x.y > 30.0 { "platform".into() } else { "landed".into() };
+                    break;
+                }
+                if offstage(x) {
+                    outcome = "offstage".into();
+                    break;
+                }
+                if let Some(o) = act_of(j, x).filter(|o| !matches!(o.as_str(), "nothing" | "ledge" | "dash")) {
+                    if options.last() != Some(&o) {
+                        options.push(o);
+                    }
+                }
+            }
+            let punished = matches!(outcome.as_str(), "landed" | "platform")
+                && hits.iter().any(|x| x.defender == d && x.frame > end && x.frame <= end + 45);
+            Landing { options, outcome, frames: end - f, punished }
+        });
+        exits.push(Exit {
+            slot: d,
+            hit: k,
+            frame: f,
+            opening: hit_opening[k],
+            airborne: !c.grounded,
+            drift: drift.into(),
+            action,
+            hit_again,
+            landing,
+        });
+    }
+
+    let mut recoveries: Vec<Recovery> = Vec::new();
+    for &s in &slots {
+        let mut cur: Option<Recovery> = None;
+        for i in go_frame.max(1)..n {
+            let Some(c) = ch(i, s) else { continue };
+            match cur.as_mut() {
+                None => {
+                    if offstage(c) && !stunned(c) && !on_ledge(c.state) && c.state != ST_DEAD {
+                        let launched = hits.iter().any(|h| h.defender == s && h.frame <= i && i - h.frame <= 120);
+                        let from_ledge = (i.saturating_sub(40)..i).any(|j| ch(j, s).is_some_and(|x| on_ledge(x.state)));
+                        cur = Some(Recovery {
+                            slot: s,
+                            start: i,
+                            end: i,
+                            started: if launched { "launched" } else if from_ledge { "ledge" } else { "went out" }.into(),
+                            options: Vec::new(),
+                            edge_y: None,
+                            lowest_y: c.y,
+                            outcome: String::new(),
+                            hit: None,
+                        });
+                    }
+                }
+                Some(r) => {
+                    r.end = i;
+                    r.lowest_y = r.lowest_y.min(c.y);
+                    let p = ch(i - 1, s).unwrap_or(c);
+                    if r.edge_y.is_none() && (c.x.abs() <= edge + 30.0 || on_ledge(c.state)) {
+                        r.edge_y = Some(c.y);
+                    }
+                    let opt = match c.state {
+                        ST_DJUMP | ST_DJUMP_BACK => Some("double jump".to_string()),
+                        ST_AIRDODGE => Some("airdodge".into()),
+                        _ if short_anim(&c.anim).starts_with("WallJump") => Some("wall jump".into()),
+                        _ => attack_name(&c.anim).map(str::to_string),
+                    };
+                    if let Some(o) = opt {
+                        if r.options.last() != Some(&o) {
+                            r.options.push(o);
+                        }
+                    }
+                    let got_hit = (c.damage > p.damage)
+                        .then(|| hits.iter().rposition(|h| h.defender == s && h.frame <= i && i - h.frame <= 3))
+                        .flatten();
+                    let outcome = if let Some(h) = got_hit {
+                        r.hit = Some(h);
+                        Some("hit")
+                    } else if c.state == ST_DEAD {
+                        Some("died")
+                    } else if on_ledge(c.state) {
+                        Some("ledge")
+                    } else if c.grounded {
+                        Some("stage")
+                    } else {
+                        None
+                    };
+                    if let Some(o) = outcome {
+                        r.outcome = o.into();
+                        let r = cur.take().unwrap();
+                        // a hit in the first half second with nothing tried
+                        // yet is his combo carrying on, not a recovery
+                        let combo = r.outcome == "hit" && r.end - r.start < 30 && r.options.is_empty();
+                        if !combo && (r.end - r.start >= 20 || matches!(r.outcome.as_str(), "hit" | "died")) {
+                            recoveries.push(r);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- where each opening started, and why it ended
+    for o in openings.iter_mut() {
+        o.phase = opening_phase(t, &hits, o, edge).into();
+        if o.end_reason != "reset" {
+            continue;
+        }
+        let (a, d) = (o.attacker, o.defender);
+        let last = &hits[*o.hits.last().unwrap()];
+        let ex = exits.iter().find(|e| e.hit == *o.hits.last().unwrap());
+        let f = ex.map(|e| e.frame).unwrap_or(last.frame + 1);
+        // first frame of the attack animation the attacker is in at `j`
+        // (same move name back to back counts as one, so multi-window moves
+        // and throws with a projectile finisher aren't split)
+        let inst = |j: usize| -> Option<usize> {
+            let mv = ch(j, a).and_then(|x| attack_name(&x.anim))?;
+            let mut m0 = j;
+            while m0 > 0 && ch(m0 - 1, a).and_then(|x| attack_name(&x.anim)) == Some(mv) {
+                m0 -= 1;
+            }
+            Some(m0)
+        };
+        // the attacker still stuck in their own move or landing lag
+        let busy = |j: usize| {
+            ch(j, a).is_some_and(|x| stunned(x) || x.state == ST_LANDING_LAG || inst(j).is_some_and(|m0| m0 <= last.frame))
+        };
+        let lag = (f..(f + 60).min(n)).take_while(|&j| busy(j)).count();
+        // an attack by the attacker started after the last hit that hit nothing
+        let mut whiff = None;
+        let mut j = last.frame + 1;
+        while j < (f + 40).min(n) {
+            if let (Some(x), Some(m0)) = (ch(j, a), inst(j)) {
+                if m0 == j && m0 > last.frame {
+                    let mv = attack_name(&x.anim).unwrap_or("?");
+                    let mut e = j;
+                    while e + 1 < n && inst(e + 1) == Some(m0) {
+                        e += 1;
+                    }
+                    if !hits.iter().any(|h| h.attacker == a && h.defender == d && h.frame >= j && h.frame <= e + 5) {
+                        whiff = Some(mv.to_string());
+                        break;
+                    }
+                    j = e;
+                }
+            }
+            j += 1;
+        }
+        let escape = ex.map(|e| e.action.clone()).filter(|x| !matches!(x.as_str(), "nothing" | "fast fall" | "dash" | "getup"));
+        let gap = match (ch(f, a), ch(f, d)) {
+            (Some(x), Some(y)) => {
+                let rel = ((y.x - x.x).abs(), y.y - x.y);
+                o.end_gap = Some(speed(rel));
+                let ach = fighter_char(t, a);
+                match reach {
+                    Some(r) if !r.moves(&ach).is_empty() => !r
+                        .moves(&ach)
+                        .iter()
+                        .filter(|m| !m.contains("Throw") && !m.contains("Special") && !m.starts_with("Ledge") && !m.starts_with("Getup"))
+                        .any(|m| r.covers(&ach, m, rel)),
+                    _ => speed(rel) > 350.0,
+                }
+            }
+            _ => false,
+        };
+        o.end_reason = if lag > 10 {
+            "lag"
+        } else if whiff.is_some() {
+            "whiff"
+        } else if escape.is_some() {
+            "escaped"
+        } else if gap {
+            "too far"
+        } else {
+            "no follow-up"
+        }
+        .into();
+        o.end_whiff = whiff;
+        o.end_escape = escape;
+    }
+
     // ---- stats
     let mut stats: BTreeMap<usize, PlayerStats> = slots.iter().map(|s| (*s, PlayerStats::default())).collect();
     for h in &hits {
@@ -899,6 +1271,8 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
         knockdowns,
         missed_punishes,
         better_moves,
+        exits,
+        recoveries,
         stats,
         go_frame,
         frame_ms: t.frames.iter().map(|f| f.ms).collect(),
@@ -1023,6 +1397,53 @@ fn kb_info(t: &Timeline, d: usize, i: usize) -> KbInfo {
 }
 
 // ------------------------------------------------------------------ DI
+
+/// A stick position relative to the attacker: `away_sign` is the sign of x
+/// pointing away from them. `"away"` / `"in"` horizontally, `"up"` /
+/// `"down"` vertically, joined (`"up-away"`); `"none"` near neutral.
+pub fn stick_rel(stick: (f64, f64), away_sign: f64) -> String {
+    let (x, y) = stick;
+    if (x * x + y * y).sqrt() < 0.3 {
+        return "none".into();
+    }
+    let h = if x.abs() < 0.3 { "" } else if x.signum() == away_sign { "away" } else { "in" };
+    let v = if y > 0.3 { "up" } else if y < -0.3 { "down" } else { "" };
+    [v, h].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join("-")
+}
+
+/// What the defender was doing when an opening started, looking back from
+/// its first hit: `"scramble"` if he had hit the attacker in the second
+/// before, `"ledge / offstage"` if he was off the stage or on the ledge in
+/// the second before, `"getup"` after a knockdown or tech, `"shield"` if he
+/// was shielding, `"landing"` if he hadn't touched the ground since the
+/// attacker's previous hit (within 4 s), else `"neutral"`.
+pub fn opening_phase(t: &Timeline, hits: &[Hit], o: &Opening, edge: f64) -> &'static str {
+    let (a, d, i) = (o.attacker, o.defender, o.start);
+    let ch = |j: usize| t.frames.get(j).and_then(|f| f.chars.get(d)).and_then(|c| c.as_ref());
+    let look = |w: usize, f: &dyn Fn(&CharFrame) -> bool| (i.saturating_sub(w)..i).any(|j| ch(j).is_some_and(f));
+    if hits.iter().any(|h| h.attacker == d && h.defender == a && h.frame < i && i - h.frame <= 60) {
+        return "scramble";
+    }
+    if look(60, &|c| {
+        (!c.grounded && (c.x.abs() > edge + 20.0 || c.y < -150.0)) || matches!(c.state, ST_LEDGE_GRAB | ST_LEDGE_HANG)
+    }) {
+        return "ledge / offstage";
+    }
+    if look(40, &|c| {
+        GETUP_STATES.contains(&c.state) || TECH_STATES.contains(&c.state) || matches!(c.state, ST_KNOCKDOWN_START | ST_KNOCKDOWN | 49)
+    }) {
+        return "getup";
+    }
+    if look(8, &|c| SHIELD_STATES.contains(&c.state)) {
+        return "shield";
+    }
+    if let Some(prev) = hits.iter().rev().find(|h| h.attacker == a && h.defender == d && h.frame < i) {
+        if i - prev.frame <= 240 && (prev.frame..i).all(|j| ch(j).is_some_and(|c| !c.grounded)) {
+            return "landing";
+        }
+    }
+    "neutral"
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum DiVerdict {
@@ -1230,6 +1651,109 @@ mod tests {
         assert_eq!(survival_di(h).0, DiVerdict::Good);
     }
 
+    /// One 5% hit at frame 10 (stun to frame 30); then `after(i, a, b)`
+    /// scripts the rest.
+    fn one_hit(n: usize, mut after: impl FnMut(usize, &mut CharFrame, &mut CharFrame)) -> GameReview {
+        let t = timeline(n, |i| {
+            let mut a = cf(0.0, 0.0, 0, 36, "Idle");
+            let mut b = cf(100.0, 0.0, 0, 36, "Idle");
+            b.last_hit_by = 0;
+            b.last_hit_host = 5;
+            if i >= 10 {
+                b.damage = 5;
+            }
+            if (8..20).contains(&i) {
+                a.anim = "/Game/X.AN_Fle_FTilt".into();
+                a.state = ST_ATTACK;
+            }
+            if (10..30).contains(&i) {
+                b.state = 31;
+                b.hitstun = 20;
+            }
+            after(i, &mut a, &mut b);
+            (a, b)
+        });
+        analyze(&t, None)
+    }
+
+    #[test]
+    fn burn_ticks_are_not_hits() {
+        let t = timeline(200, |i| {
+            let a = cf(0.0, 0.0, 0, 36, "Idle");
+            let mut b = cf(100.0, 0.0, (i / 30) as i64, 36, "Idle");
+            b.last_hit_by = 0;
+            (a, b)
+        });
+        assert!(analyze(&t, None).hits.is_empty());
+    }
+
+    #[test]
+    fn stick_relative_to_attacker() {
+        assert_eq!(stick_rel((0.0, 0.0), 1.0), "none");
+        assert_eq!(stick_rel((1.0, 0.0), 1.0), "away");
+        assert_eq!(stick_rel((1.0, 0.0), -1.0), "in");
+        assert_eq!(stick_rel((-0.7, 0.7), 1.0), "up-in");
+        assert_eq!(stick_rel((0.7, -0.7), 1.0), "down-away");
+    }
+
+    #[test]
+    fn opening_ends_on_a_whiffed_follow_up() {
+        let r = one_hit(150, |i, a, _| {
+            if (40..60).contains(&i) {
+                a.anim = "/Game/X.AN_Fle_UTilt".into();
+                a.state = ST_ATTACK;
+            }
+        });
+        assert_eq!(r.openings.len(), 1);
+        let o = &r.openings[0];
+        assert_eq!(o.phase, "neutral");
+        assert_eq!(o.end_reason, "whiff");
+        assert_eq!(o.end_whiff.as_deref(), Some("UTilt"));
+        let e = &r.exits[0];
+        assert_eq!((e.frame, e.action.as_str(), e.hit_again), (30, "nothing", None));
+    }
+
+    #[test]
+    fn opening_ends_when_the_defender_escapes() {
+        let r = one_hit(150, |i, _, b| {
+            if (32..50).contains(&i) {
+                b.state = ST_AIRDODGE;
+                b.grounded = false;
+                b.y = 50.0;
+                b.stick = (1.0, 0.0);
+            }
+        });
+        let o = &r.openings[0];
+        assert_eq!(o.end_reason, "escaped");
+        assert_eq!(o.end_escape.as_deref(), Some("airdodge"));
+    }
+
+    #[test]
+    fn recovery_from_a_launch() {
+        // the stage edge is where fighters stood (x = 100); after the hit
+        // the defender is out at x = 400, double jumps, then grabs the ledge
+        let r = one_hit(200, |i, _, b| {
+            if (10..120).contains(&i) {
+                b.grounded = false;
+                b.x = 400.0;
+                b.y = -50.0;
+            }
+            if (60..70).contains(&i) {
+                b.state = ST_DJUMP;
+            }
+            if i >= 120 {
+                b.state = ST_LEDGE_HANG;
+                b.x = 110.0;
+                b.grounded = false;
+            }
+        });
+        assert_eq!(r.recoveries.len(), 1, "{:?}", r.recoveries);
+        let x = &r.recoveries[0];
+        assert_eq!((x.started.as_str(), x.outcome.as_str()), ("launched", "ledge"));
+        assert_eq!(x.options, vec!["double jump"]);
+        assert_eq!(r.openings[0].phase, "neutral");
+    }
+
     #[test]
     fn projectile_hits_are_named_by_attack_id() {
         let t = timeline(120, |i| {
@@ -1357,6 +1881,7 @@ mod tests {
             defender_state: 7,
             defender_xy: (0.0, 0.0),
             attacker_xy: (0.0, 0.0),
+            di_rel: None,
         };
         assert_eq!(survival_di(&h).0, DiVerdict::Good);
         h.kb_angle_after = Some(22.0);

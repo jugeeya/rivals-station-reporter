@@ -1,8 +1,11 @@
 # Replay review
 
 `replay-review` reads whole Rivals 2 replays and writes a VOD-review-style
-report: kills and deaths, openings, DI, techs, ledge options, what got you
-opened, and punishes that were on the table.
+report: kills and deaths, openings and where they started (neutral,
+scramble, shield, getup, landing, ledge / offstage), why your openings ended,
+what you did when you could act inside his, combo DI per move for both
+players, landings, recoveries and edgeguards, DI, techs, ledge options, and
+punishes that were on the table.
 
 ```bash
 cargo run --release -p station-core --bin replay-review -- \

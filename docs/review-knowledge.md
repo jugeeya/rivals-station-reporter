@@ -375,16 +375,16 @@ can be either a combo starter or a kill move, so DI becomes a guess:
 
 Each finding and stock line gets a clip of the moment (`render-clips.mjs`).
 
-### What the tool measures for this, and what it doesn't yet
+### What the tool measures for this
 
-| Question | Measured now | Not yet |
+| Question | Report section | Still missing |
 |---|---|---|
-| First hit of each opening, both sides | yes (openers list) | which phase the opening came from (neutral vs a scramble) |
-| Why an opening against me ran long | hits I could have escaped, with what I was doing in the window; no-DI follow-ups; SDI; DI on hits at 70%+ | combo DI direction at low percent against his next move, drift after hitstun |
-| Why my opening ended | missed punishes on landing lag / knockdown / parry stun | the end reason per opening (his DI away, distance, my whiff, his escape) |
-| DI mixups | DI on kill-percent hits and deaths | DI direction per starter move and percent band, for both players |
-| Ledge, tech, getup | option counts and what got punished | landing options from juggles |
-| Recovery | edgeguard kills; deaths hit offstage | openings that started while I was offstage or on the ledge (counted by hand for the Galvan review), route and height per recovery |
+| Where openings start, both sides | *Where openings started*: neutral, scramble, shield, getup, landing, ledge / offstage | whether the first hit was a whiff punish, a bait or a trade |
+| Why my openings ended | *Your openings: how they ended*: whiff, escaped, too far, lag, no follow-up, hit back, with his DI on the last hit and the gap | whether the whiffed follow-up was the right move but late (execution) |
+| Why his openings on me ran long | *Inside his strings*: what I did each time I could act, my drift, how often he hit me again; his longest openings hit by hit with my DI | |
+| Combo DI and DI mixups | *Combo DI*: DI direction per move below 80%, both players, and how often each got followed up | percent bands finer than "below 80%" |
+| Landing from juggles | *Landing*: options on the way down and whether I got hit | |
+| Recovery and edgeguards | *Recovery and edgeguards*: how each recovery after a launch ended, height back at the ledge, first option, what hit it; my own trips off the stage | the exact route (high / low / wall) beyond height at the ledge |
 
 ## How the tool turns this into judgements
 
@@ -402,3 +402,8 @@ Each finding and stock line gets a clip of the moment (`render-clips.mjs`).
 | Escapable hit | the defender had been free (out of stun) ≥ 3 frames before the next hit of a string | medium: "free" includes tumble, where only some options are fast enough |
 | Missed punish | opponent stuck in landing lag / knockdown / parry stun (measured length), player free, opponent inside the learned reach of a move whose startup (+4 jumpsquat for aerials from the ground) fits, and no hit followed | low–medium: ignores reaction time, what the player was already committed to, and hitbox shape |
 | Better move | a whiffed move with the opponent outside its learned reach but inside another no-slower move's | low: reach boxes are 2D percentiles, not hitboxes |
+| Opening phase | from the defender's frames in the second before the first hit: hit the attacker (scramble), off the stage or on the ledge, getup/tech, shield, still airborne since the attacker's previous hit (landing), else neutral | medium: one label per opening, first match wins |
+| Opening end reason | for openings the defender got out of: the attacker still in their move or landing lag 10+ frames after the defender could act (lag), a new attack that hit nothing within 40 frames (whiff), the defender's first action an escape option (escaped), no move's learned reach covering him (too far), else no follow-up | medium: a whiff can be a reasonable cover option; "too far" uses learned reach |
+| Exit from stun | the first frame the defender can act after a hit; first action within 20 frames; average stick x over 10 frames relative to the attacker (drift) | high for the action, medium for drift (stick, not resulting motion) |
+| Recovery | airborne beyond the stage edge (or 150 below the stage) and actionable, until ledge, stage, a hit or death; hits in the first half second with nothing tried are left to the combo sections | medium: stage edge is estimated; platforms and walls aren't modelled |
+| Burn and other status damage | damage of 1% with no knockback and no hitpause isn't a hit | high |

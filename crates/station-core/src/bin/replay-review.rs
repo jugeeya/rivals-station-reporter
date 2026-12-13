@@ -219,6 +219,264 @@ fn di_word(h: &Hit) -> String {
         + &tags
 }
 
+fn height_class(y: Option<f64>) -> &'static str {
+    match y {
+        None => "never back",
+        Some(y) if y > 100.0 => "high",
+        Some(y) if y >= -150.0 => "ledge height",
+        Some(_) => "low",
+    }
+}
+
+fn pct_of(a: usize, b: usize) -> String {
+    if b == 0 { "–".into() } else { format!("{:.0}%", 100.0 * a as f64 / b as f64) }
+}
+
+/// The phase-by-phase sections: where openings started, why yours ended,
+/// what you did once free inside his, combo DI, landings and recoveries.
+fn phase_sections(md: &mut String, set: &[usize], games: &[Game], reviews: &[GameReview], me: &str, opp: &str) {
+    // ---- where openings started
+    let mut by_phase: BTreeMap<String, [(usize, i64, usize); 2]> = BTreeMap::new();
+    for k in set {
+        let (g, r) = (&games[*k], &reviews[*k]);
+        let s = me_slot(g, me).unwrap();
+        for o in &r.openings {
+            let e = &mut by_phase.entry(o.phase.clone()).or_default()[(o.attacker != s) as usize];
+            e.0 += 1;
+            e.1 += o.damage;
+            e.2 += o.killed as usize;
+        }
+    }
+    let _ = writeln!(md, "### Where openings started\n");
+    let _ = writeln!(md, "What the player who got hit was doing when the opening started (*scramble*: he had just hit the attacker; *landing*: still in the air since the attacker's previous hit; *ledge / offstage*: off the stage or on the ledge in the second before).\n");
+    let _ = writeln!(md, "| Phase | Your openings | Damage | Kills | {opp}'s openings | Damage | Kills |\n|---|---|---|---|---|---|---|");
+    for (ph, [a, b]) in &by_phase {
+        let _ = writeln!(md, "| {ph} | {} | {}% | {} | {} | {}% | {} |", a.0, a.1, a.2, b.0, b.1, b.2);
+    }
+    md.push('\n');
+
+    // ---- why your openings ended
+    let mut ends: Vec<(String, usize, i64)> = Vec::new();
+    let mut short = Vec::new();
+    for (gi, k) in set.iter().enumerate() {
+        let (g, r) = (&games[*k], &reviews[*k]);
+        let s = me_slot(g, me).unwrap();
+        for o in r.openings.iter().filter(|o| o.attacker == s) {
+            ends.push((o.end_reason.clone(), o.hits.len(), o.damage));
+            let last = &r.hits[*o.hits.last().unwrap()];
+            if !o.killed && o.hits.len() <= 2 && matches!(o.end_reason.as_str(), "whiff" | "escaped" | "too far" | "no follow-up" | "lag") {
+                let why = match o.end_reason.as_str() {
+                    "whiff" => format!("you whiffed {}{}", o.end_whiff.clone().unwrap_or_default(), o.end_escape.as_ref().map(|e| format!(" (he {e})")).unwrap_or_default()),
+                    "escaped" => format!("he got out with {}", o.end_escape.clone().unwrap_or_default()),
+                    "too far" => "out of reach of your fast moves".to_string(),
+                    "lag" => "you were still in your own move or landing lag".to_string(),
+                    _ => "you didn't follow up".to_string(),
+                };
+                short.push(format!(
+                    "- G{} {}: {} ({} hit{}, {}%, he was at {}%) → {why}; his DI on the last hit: {}; gap {:.0} cm",
+                    gi + 1,
+                    when(r, last.frame),
+                    o.hits.iter().map(|h| r.hits[*h].mv.as_str()).collect::<Vec<_>>().join(" → "),
+                    o.hits.len(),
+                    if o.hits.len() > 1 { "s" } else { "" },
+                    o.damage,
+                    o.start_percent,
+                    last.di_rel.as_deref().unwrap_or("?"),
+                    o.end_gap.unwrap_or(0.0),
+                ));
+            }
+        }
+    }
+    let _ = writeln!(md, "### Your openings: how they ended\n");
+    let mut rs: BTreeMap<&str, (usize, usize, i64)> = BTreeMap::new();
+    for (e, n, d) in &ends {
+        let x = rs.entry(e.as_str()).or_default();
+        x.0 += 1;
+        x.1 += n;
+        x.2 += d;
+    }
+    let _ = writeln!(md, "| Ended because | Openings | Avg hits | Avg damage |\n|---|---|---|---|");
+    let mut rv: Vec<_> = rs.into_iter().collect();
+    rv.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+    for (e, (n, h, d)) in rv {
+        let _ = writeln!(md, "| {e} | {n} | {:.1} | {:.0}% |", h as f64 / n as f64, d as f64 / n as f64);
+    }
+    let _ = writeln!(md, "\n*whiff*: you started a follow-up that hit nothing; *escaped*: once free he jumped, airdodged, shielded, teched or attacked first; *too far*: none of your moves' learned reach covered where he was; *lag*: you were still in your move or landing lag 10+ frames after he could act; *hit back*: he hit you before 45 free frames passed.\n");
+    if !short.is_empty() {
+        let _ = writeln!(md, "Openings of 1–2 hits that ended without his help ({}):\n", short.len());
+        for l in short.iter().take(20) {
+            let _ = writeln!(md, "{l}");
+        }
+        md.push('\n');
+    }
+
+    // ---- what you did once free inside his openings
+    let mut acts: Vec<(String, String, bool)> = Vec::new();
+    let mut longest: Vec<(usize, usize, usize)> = Vec::new(); // (hits, game idx, opening idx)
+    for (gi, k) in set.iter().enumerate() {
+        let (g, r) = (&games[*k], &reviews[*k]);
+        let s = me_slot(g, me).unwrap();
+        for e in r.exits.iter().filter(|e| e.slot == s) {
+            if e.opening.is_some_and(|oi| r.openings[oi].attacker != s) {
+                acts.push((e.action.clone(), e.drift.clone(), e.hit_again.is_some()));
+            }
+        }
+        for (oi, o) in r.openings.iter().enumerate().filter(|(_, o)| o.defender == s) {
+            longest.push((o.hits.len(), gi, oi));
+        }
+    }
+    let _ = writeln!(md, "### Inside {opp}'s strings: what you did once you could act\n");
+    let _ = writeln!(md, "Each time you got out of stun during one of his openings: your first action within 20 frames, and how often he still hit you again in the same opening (the rest of the time the opening ended there).\n");
+    let tally = |f: &dyn Fn(&(String, String, bool)) -> String| {
+        let mut m: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        for a in &acts {
+            let x = m.entry(f(a)).or_default();
+            x.0 += 1;
+            x.1 += a.2 as usize;
+        }
+        let mut v: Vec<_> = m.into_iter().collect();
+        v.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+        v.iter().map(|(k, (n, h))| format!("{k} ×{n} (hit again {h})")).collect::<Vec<_>>().join(", ")
+    };
+    let _ = writeln!(md, "- First action: {}", tally(&|a| a.0.clone()));
+    let _ = writeln!(md, "- Drift (stick over the first 10 frames, relative to him): {}\n", tally(&|a| a.1.clone()));
+    longest.sort_by(|a, b| b.0.cmp(&a.0));
+    let _ = writeln!(md, "His longest openings on you, hit by hit (your DI on each hit; between hits, what you did once free):\n");
+    for (nh, gi, oi) in longest.iter().take(6) {
+        let k = set[*gi];
+        let r = &reviews[k];
+        let o = &r.openings[*oi];
+        let mut parts = Vec::new();
+        for &hi in &o.hits {
+            let h = &r.hits[hi];
+            let mut p = format!("{} at {}% (DI {})", h.mv, h.percent_after, h.di_rel.as_deref().unwrap_or("?"));
+            if let Some(e) = r.exits.iter().find(|e| e.hit == hi) {
+                if hi != *o.hits.last().unwrap() {
+                    p += &format!(" → free, {} drifting {}", e.action, e.drift);
+                }
+            }
+            parts.push(p);
+        }
+        let _ = writeln!(
+            md,
+            "- G{} {}: {nh} hits, {}%{}: {}",
+            gi + 1,
+            when(r, o.start),
+            o.damage,
+            if o.killed { ", **killed**" } else { "" },
+            parts.join("; ")
+        );
+    }
+    md.push('\n');
+
+    // ---- combo DI by move
+    let _ = writeln!(md, "### Combo DI (hits below 80% that didn't end a stock)\n");
+    let _ = writeln!(md, "DI is relative to the attacker: *away* / *in* horizontally, *up* / *down*; *none* = stick in neutral. *Followed up* = the same opening had another hit after it.\n");
+    for (who, label) in [(true, "You getting hit".to_string()), (false, format!("{opp} getting hit"))] {
+        let mut m: BTreeMap<String, (usize, BTreeMap<String, usize>, usize)> = BTreeMap::new();
+        for k in set {
+            let (g, r) = (&games[*k], &reviews[*k]);
+            let s = me_slot(g, me).unwrap();
+            for o in &r.openings {
+                if (o.defender == s) != who {
+                    continue;
+                }
+                for (idx, &hi) in o.hits.iter().enumerate() {
+                    let h = &r.hits[hi];
+                    if h.percent_after >= 80 || (o.killed && idx + 1 == o.hits.len()) {
+                        continue;
+                    }
+                    let Some(d) = h.di_rel.clone() else { continue };
+                    let e = m.entry(h.mv.clone()).or_default();
+                    e.0 += 1;
+                    *e.1.entry(d).or_default() += 1;
+                    e.2 += (idx + 1 < o.hits.len()) as usize;
+                }
+            }
+        }
+        let mut v: Vec<_> = m.into_iter().filter(|(_, e)| e.0 >= 2).collect();
+        v.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+        let _ = writeln!(md, "**{label}:**\n\n| Move | Hits | DI | Followed up |\n|---|---|---|---|");
+        for (mv, (n, dis, f)) in v.iter().take(12) {
+            let mut dv: Vec<_> = dis.iter().collect();
+            dv.sort_by(|a, b| b.1.cmp(a.1));
+            let _ = writeln!(md, "| {mv} | {n} | {} | {f} ({}) |", dv.iter().map(|(d, c)| format!("{d} ×{c}")).collect::<Vec<_>>().join(", "), pct_of(*f, *n));
+        }
+        md.push('\n');
+    }
+
+    // ---- landings
+    let mut land: Vec<(String, String, bool, String)> = Vec::new();
+    for (gi, k) in set.iter().enumerate() {
+        let (g, r) = (&games[*k], &reviews[*k]);
+        let s = me_slot(g, me).unwrap();
+        for e in r.exits.iter().filter(|e| e.slot == s) {
+            if let Some(l) = &e.landing {
+                let opts = if l.options.is_empty() { "drift only".to_string() } else { l.options.join(" + ") };
+                land.push((opts, l.outcome.clone(), l.punished, format!("G{} {}", gi + 1, when(r, e.frame))));
+            }
+        }
+    }
+    let _ = writeln!(md, "### Landing (you, coming down over the stage after a hit)\n");
+    let oc = count(land.iter().map(|l| l.1.as_str()));
+    let _ = writeln!(md, "- {} times. Outcome: {}. Landed and hit within 0.75 s: {}.", land.len(), list(&oc, 6), land.iter().filter(|l| l.2).count());
+    let mut om: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for l in &land {
+        let x = om.entry(l.0.as_str()).or_default();
+        x.0 += 1;
+        x.1 += (l.1 == "hit" || l.2) as usize;
+    }
+    let mut ov: Vec<_> = om.into_iter().collect();
+    ov.sort_by(|a, b| b.1 .0.cmp(&a.1 .0));
+    let _ = writeln!(md, "- By what you did on the way down (hit before landing or right after): {}\n", ov.iter().map(|(o, (n, h))| format!("{o} ×{n} (hit {h})")).collect::<Vec<_>>().join(", "));
+
+    // ---- recoveries
+    let _ = writeln!(md, "### Recovery and edgeguards\n");
+    for (mine, label) in [(true, "Your recoveries".to_string()), (false, format!("{opp}'s recoveries"))] {
+        let mut recs = Vec::new();
+        for (gi, k) in set.iter().enumerate() {
+            let (g, r) = (&games[*k], &reviews[*k]);
+            let s = me_slot(g, me).unwrap();
+            for x in r.recoveries.iter().filter(|x| (x.slot == s) == mine && x.started == "launched") {
+                recs.push((gi, *k, x.clone()));
+            }
+        }
+        let oc = count(recs.iter().map(|x| x.2.outcome.as_str()));
+        let hc = count(recs.iter().map(|x| height_class(x.2.edge_y)));
+        let first = count(recs.iter().map(|x| x.2.options.iter().find(|o| o.contains("Special") || *o == "double jump" || *o == "airdodge").map(String::as_str).unwrap_or("none")));
+        let _ = writeln!(md, "**{label}** (after being launched off the stage, {}): outcome {}; height when back at the ledge: {}; first recovery option: {}.\n", recs.len(), list(&oc, 6), list(&hc, 6), list(&first, 6));
+        let mut hitl = Vec::new();
+        for (gi, k, x) in recs.iter().filter(|x| x.2.outcome == "hit" || x.2.outcome == "died") {
+            let r = &reviews[*k];
+            let by = x.hit.map(|h| format!("hit by {} at {}%", r.hits[h].mv, r.hits[h].percent_after)).unwrap_or_else(|| "didn't make it back".into());
+            hitl.push(format!(
+                "- G{} {}: {} — {}, {} ({}){}",
+                gi + 1,
+                when(r, x.end),
+                if x.options.is_empty() { "no recovery option yet".to_string() } else { x.options.join(" → ") },
+                by,
+                height_class(x.edge_y),
+                format!("lowest {:.0}", x.lowest_y),
+                if r.deaths.iter().any(|d| d.slot == x.slot && d.frame >= x.end && d.frame <= x.end + 300) { ", **lost the stock**" } else { "" }
+            ));
+        }
+        if !hitl.is_empty() {
+            let _ = writeln!(md, "Hit or lost while recovering:\n");
+            for l in hitl.iter().take(15) {
+                let _ = writeln!(md, "{l}");
+            }
+            md.push('\n');
+        }
+    }
+    let mut out = Vec::new();
+    for k in set {
+        let (g, r) = (&games[*k], &reviews[*k]);
+        let s = me_slot(g, me).unwrap();
+        out.extend(r.recoveries.iter().filter(|x| x.slot == s && x.started == "went out").map(|x| x.outcome.clone()));
+    }
+    let _ = writeln!(md, "You went off the stage on your own (edgeguard attempts and plain jumps off) {} times: {}.\n", out.len(), list(&count(out.iter().map(String::as_str)), 5));
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut opt = |flag: &str| -> Vec<String> {
@@ -493,6 +751,7 @@ fn main() {
                 n(DiVerdict::Poor)
             );
         }
+        phase_sections(&mut md, set, &games, &reviews, &me, &opp);
         let _ = writeln!(md, "### Fast falls, crouch cancels, SDI (from the game's own effects)\n");
         let _ = writeln!(md, "| Game | Fast falls (you / them) | Your aerial landings fast-fallen | Their aerial landings fast-fallen | Crouch cancels (you / them) | SDI (you / them) |");
         let _ = writeln!(md, "|---|---|---|---|---|---|");

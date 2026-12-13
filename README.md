@@ -144,6 +144,9 @@ deaths, openings, survival DI, techs, ledge options, and missed punishes. See
 [docs/replay-review.md](docs/replay-review.md) for usage and what the data
 can't tell, and [docs/review-knowledge.md](docs/review-knowledge.md) for the
 game knowledge behind it (from [dragdown.wiki](https://dragdown.wiki/wiki/RoA2)).
+How it reads DI, fast falls, crouch cancels, SDI, kill effects and engine
+states follows Sandbert's Space's viewer, as does the enum table added to the
+bundled schemas.
 Reports go in `reviews/`, which is git-ignored because they name other players.
 
 ## Reading results from the game (opt-in)

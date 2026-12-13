@@ -17,6 +17,13 @@ Sources (dragdown.wiki, read 2026-12-12):
 and the character pages for Wrastor, Etalus, Loxodont, Zetterburn, Kragg, Absa,
 Galvan, Clairen. Some pages were only partly readable; gaps are noted.
 
+Rules marked **game (via Sandbert's Space)** come from sillypears'
+[Sandbert's Space](https://sandberts.space) replay viewer
+([source](https://github.com/sillypears/Sandbert-s-Basement), `index.html`,
+`rivals-replay.js`; format notes in
+[replay_docs](https://github.com/sillypears/replay_docs)), which traced them in
+the game's executable. Used with the author's permission.
+
 ## Getting hit
 
 - **Hitpause**: `floor(damage × multiplier)`, clamped 3–24 frames. DI, ASDI and
@@ -43,14 +50,36 @@ Galvan, Clairen. Some pages were only partly readable; gaps are noted.
   for sideways launches (≲ 50° above horizontal), hold **up/in** so it goes
   more vertical; for vertical launches (≳ 65°), hold **left or right** so it
   goes more horizontal. Some ~70° moves are best not DI'd at all.
-- **Measured**: the largest rotation seen in replays is **±18°** (the stick
-  held fully perpendicular). Holding *down* on a 40° launch rotated it to 22°,
-  i.e. flatter and closer to the side blast zone, the worst case.
+- **DI limit and rotation** (game, via Sandbert's Space): DI can rotate a
+  launch by at most **18°**, up to 24° for launches near straight down (within
+  70° of 270°, tapering), **+3° per repeat** of the same attack by the same
+  player (`DuplicateAttackCount`, 0–2). The rotation is `max × sin²(angle
+  between stick and launch)`, toward the stick, at full strength from 90%
+  tilt, and nothing with the stick idle. With DI Assist (a player setting the
+  replay doesn't store), a stick within 23° of perpendicular counts as
+  perpendicular. DI is applied when hitpause ends; the game reads the stick on
+  that frame or the one before. **Measured** in replays: rotations of exactly
+  ±18° and ±21° (one repeat) for full perpendicular DI.
+- **Critical hit** (game, via Sandbert's Space): the purple "Critical Hit
+  Effect" means the launch kills whatever the DI; a "Strong Hit Effect" spark
+  marks a strong hit that can still be survived. A critical hit into the ground
+  can still be teched.
+- **Landing on the DI frame** removes the upward knockback, so the angle can't
+  show the DI.
 - **Combo DI** (general): at low percent, DI away from or out of the
   attacker's follow-up; DI mixups (holding in vs away) make follow-ups harder
   to confirm. Double-stick SDI helps on multi-hits and spikes.
 - Drift DI exists (`DriftDiSetting` in the game state), magnitude not read.
   SDI/ASDI magnitudes weren't on the pages read.
+
+### Fast fall, crouch cancel, SDI, floorhug
+
+The game spawns visual effects for these, and the replay records them
+(`rivalsvfxentity.VfxName`, attached to the fighter by `HostEntityIndex`):
+`Fastfall`, `Crouch Cancel`, `SSDI`, plus the kill effects above (game, via
+Sandbert's Space). A fast fall lasts from its effect until the fighter lands,
+gets hit or jumps. A refused floorhug shows as `StateInts[2] == 2` on the hit
+frame. Crouch cancelling multiplies knockback by 0.8 (wiki).
 
 ## Defense
 
@@ -183,9 +212,12 @@ shield runs into hit 2 (frames 20–22). **Measured** in the 2026-12-12 set.
 |---|---|---|
 | Hit, move, damage | damage rises on the defender; the attacker's attack animation on that frame (or up to 8 frames back) names the move; a hitbox owned by another entity is a projectile, named by the game's attack id or the attacker's last attack | high |
 | Opening | Slippi-style: ends after 45 free frames, a hit back, or a stock | high |
-| Kill / death | defender enters state 9 (dead); the last hit within 5 s is the killing hit, else "no hit (SD)"; blast zone from the last position | high (blast zone: medium) |
-| DI input | left stick on the last frame of hitpause | high |
-| DI effect | knockback angle on the hit frame vs the first frame after hitpause | high |
+| Engine states | `ERivalsCharacterState` names, read from the executable (via Sandbert's Space) | high |
+| Kill / death | defender enters state 9 (`Dead`); the last hit within 5 s is the killing hit, else "no hit (SD)"; blast zone from the last position | high (blast zone: medium) |
+| DI input | the stick on the frame the launch turned, or one or two before, whichever the game's rotation formula explains (as Sandbert's Space) | high |
+| DI effect | knockback angle on the hit frame vs the frame it changes, against the game's limit (±18°, more for spikes and repeats) | high |
+| Lethal hit | the game's critical-hit effect on the hit; such deaths aren't blamed on DI | high |
+| Fast fall / crouch cancel / SDI | the game's own effects attached to the fighter | high |
 | Survival DI verdict | the rule above (≤ 50° up is good, ≥ 65° sideways is good) | medium: ignores stage position and blast-zone shape |
 | Escapable hit | the defender had been free (out of stun) ≥ 3 frames before the next hit of a string | medium: "free" includes tumble, where only some options are fast enough |
 | Missed punish | opponent stuck in landing lag / knockdown / parry stun (measured length), player free, opponent inside the learned reach of a move whose startup (+4 jumpsquat for aerials from the ground) fits, and no hit followed | low–medium: ignores reaction time, what the player was already committed to, and hitbox shape |

@@ -134,6 +134,10 @@ struct RawBuild {
     protocol: String,
     #[serde(default)]
     version: Option<String>,
+    /// Game enums read from the executable by Sandbert's Space
+    /// (`ERivalsCharacterState`, `ERivalsCharacterAttack`, ...).
+    #[serde(default)]
+    enums: HashMap<String, Vec<Option<String>>>,
     profile: RawProfile,
     schema: RawSchema,
 }
@@ -456,6 +460,8 @@ pub struct Build {
     event_turn_flags: HashMap<i64, bool>,
     entity_types: Vec<Node>,
     event_types: Vec<Option<Node>>,
+    /// Enum value names by enum (empty when the schema doesn't carry them).
+    pub(crate) enums: HashMap<String, Vec<String>>,
 }
 
 impl Build {
@@ -470,7 +476,13 @@ impl Build {
             let on = v.as_bool().unwrap_or_else(|| v.as_f64().unwrap_or(0.0) != 0.0);
             etf.insert(k.parse::<i64>().unwrap_or(-1), on);
         }
+        let enums = raw
+            .enums
+            .into_iter()
+            .map(|(k, v)| (k, v.into_iter().map(Option::unwrap_or_default).collect()))
+            .collect();
         Ok(Build {
+            enums,
             protocol: raw.protocol,
             version: raw.version.or(p.version),
             tick_rate: p.config.tick_rate,

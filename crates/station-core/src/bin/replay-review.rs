@@ -99,8 +99,11 @@ fn mmss(ms: f64) -> String {
 
 /// "replay 3:12 / game 2:44": the replay's own time, and the match clock
 /// elapsed since GO.
+/// "replay 3:12 (game 2:44)": the replay's own time, and the match clock's
+/// elapsed time (it starts at gameplay frame 100, as Sandbert's Space).
 fn when(r: &GameReview, frame: usize) -> String {
-    let game = (frame as f64 - r.go_frame as f64) * 1000.0 / 60.0;
+    let gf = r.gameplay_frames[frame];
+    let game = (gf - station_core::replay_review::CLOCK_START_FRAME).max(0) as f64 * 1000.0 / 60.0;
     format!("replay {} (game {})", mmss(r.frame_ms[frame]), mmss(game))
 }
 
@@ -142,13 +145,14 @@ fn bucket(anim: &str, state: i64) -> String {
     match state {
         ST_LANDING_LAG => format!("landing lag ({})", a.trim_start_matches("Landing_Lag_")),
         ST_AIRDODGE => "airdodge".into(),
-        93 => "waveland".into(),
+        ST_WAVELAND => "waveland".into(),
         _ if SHIELD_STATES.contains(&state) => "shield".into(),
         ST_PARRY => "parry (whiffed)".into(),
         ST_TUMBLE => "tumble".into(),
-        ST_LEDGE_HANG | ST_LEDGE_GRAB | 55 | 56 | 57 | 58 => "ledge".into(),
-        65 | 22 | 64 | 79 | 20 => "roll / getup / tech".into(),
-        85 | 23 => "grabbed / thrown".into(),
+        ST_LEDGE_HANG | ST_LEDGE_GRAB | ST_LEDGE_JUMP | ST_LEDGE_JUMP_START | ST_LEDGE_ROLL | ST_LEDGE_STAND => "ledge".into(),
+        _ if DODGE_STATES.contains(&state) => "roll / spot dodge".into(),
+        _ if GETUP_STATES.contains(&state) || TECH_STATES.contains(&state) => "getup / tech".into(),
+        _ if STUN_STATES.contains(&state) => format!("stunned ({})", state_name(state)),
         10 | 11 => "double jump".into(),
         18 | 19 | 46 | 75 | 76 => "jump / jumpsquat".into(),
         7 | 8 | 66 | 67 | 68 | 89 => "dash / run".into(),
@@ -158,6 +162,12 @@ fn bucket(anim: &str, state: i64) -> String {
 }
 
 fn di_word(h: &Hit) -> String {
+    if h.kill_fx.as_deref() == Some("critical") {
+        return "critical hit: lethal launch, DI couldn't save it".into();
+    }
+    if h.landed {
+        return "landed on the DI frame, DI not readable".into();
+    }
     let (v, rot) = survival_di(h);
     let st = h
         .di_stick
@@ -180,8 +190,21 @@ fn di_word(h: &Hit) -> String {
         DiVerdict::Poor => "DI didn't help (wrong way or along the launch)",
         DiVerdict::NotApplicable => "n/a",
     };
+    let used = if rot.abs() < 1.0 {
+        String::new()
+    } else if (rot.abs() - h.max_di).abs() < 1.0 {
+        format!(" (full DI {rot:+.0}° of ±{:.0}°)", h.max_di)
+    } else {
+        format!(" (partial {rot:+.0}° of ±{:.0}°)", h.max_di)
+    };
+    let tags = [(h.crouch_cancel, ", crouch cancelled"), (h.sdi, ", SDI")]
+        .iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, t)| *t)
+        .collect::<String>();
     format!("stick {st}, launch {:.0}°→{}, {verdict}", h.kb_angle, h.kb_angle_after.map(|a| format!("{a:.0}°")).unwrap_or("?".into()))
-        + &if rot.abs() > 0.5 { format!(" ({rot:+.0}°)") } else { String::new() }
+        + &used
+        + &tags
 }
 
 fn main() {
@@ -440,10 +463,49 @@ fn main() {
             for (t, w, h, killed) in &di_rows {
                 let _ = writeln!(md, "- {t} {w}: {} at {}% — {}{}", h.mv, h.percent_after, di_word(h), if *killed { " — **died**" } else { "" });
             }
-            let good = di_rows.iter().filter(|r| survival_di(&r.2).0 == DiVerdict::Good).count();
-            let none = di_rows.iter().filter(|r| survival_di(&r.2).0 == DiVerdict::None).count();
-            let _ = writeln!(md, "\nSurvival DI: {good} good, {none} none, {} wrong way / not useful, of {}.\n", di_rows.len() - good - none, di_rows.len());
+            let judged: Vec<DiVerdict> = di_rows
+                .iter()
+                .filter(|r| r.2.kill_fx.as_deref() != Some("critical"))
+                .map(|r| survival_di(&r.2).0)
+                .filter(|v| *v != DiVerdict::NotApplicable)
+                .collect();
+            let n = |w: DiVerdict| judged.iter().filter(|v| **v == w).count();
+            let crit = di_rows.iter().filter(|r| r.2.kill_fx.as_deref() == Some("critical")).count();
+            let _ = writeln!(
+                md,
+                "\nSurvival DI on the {} that DI could affect: {} good, {} none, {} wrong way / not useful. ({crit} critical hits, which no DI survives, left out.)\n",
+                judged.len(),
+                n(DiVerdict::Good),
+                n(DiVerdict::None),
+                n(DiVerdict::Poor)
+            );
         }
+        let _ = writeln!(md, "### Fast falls, crouch cancels, SDI (from the game's own effects)\n");
+        let _ = writeln!(md, "| Game | Fast falls (you / them) | Your aerial landings fast-fallen | Their aerial landings fast-fallen | Crouch cancels (you / them) | SDI (you / them) |");
+        let _ = writeln!(md, "|---|---|---|---|---|---|");
+        for (gi, k) in set.iter().enumerate() {
+            let (g, r) = (&games[*k], &reviews[*k]);
+            let s = me_slot(g, &me).unwrap();
+            let o = r.stats.keys().copied().find(|x| *x != s).unwrap_or(0);
+            let (a, b) = (&r.stats[&s], &r.stats[&o]);
+            let frac = |x: &station_core::replay_review::PlayerStats| {
+                format!("{}/{}", x.aerial_landings_fast_fallen, x.aerial_landings)
+            };
+            let _ = writeln!(
+                md,
+                "| {} | {} / {} | {} | {} | {} / {} | {} / {} |",
+                gi + 1,
+                a.fast_falls,
+                b.fast_falls,
+                frac(a),
+                frac(b),
+                a.crouch_cancels,
+                b.crouch_cancels,
+                a.sdis,
+                b.sdis
+            );
+        }
+        md.push('\n');
         let _ = writeln!(md, "### Techs and ledge\n");
         let _ = writeln!(md, "- Techs: {} teched, {} missed ({} of the missed techs got followed up within 1 s).", techs.0, techs.1, techs.2);
         for m in &missed_techs {

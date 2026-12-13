@@ -4,8 +4,17 @@
 //!
 //! Everything here is derived from what the replay records; see
 //! `docs/review-knowledge.md` for the game knowledge the rules lean on and
-//! for what is inference rather than measurement. Engine state numbers below
-//! were mapped by watching which animations play in each state.
+//! for what is inference rather than measurement.
+//!
+//! Several pieces follow sillypears' Sandbert's Space replay viewer
+//! (<https://github.com/sillypears/Sandbert-s-Basement>, `index.html` and
+//! `rivals-replay.js`, used with the author's permission): the engine state
+//! names (`ERivalsCharacterState`, read from the game's executable), how a
+//! hit's DI is read (knockback on the hit frame vs. when it changes after
+//! hitpause, the stick on that frame or the one before) and the game's DI
+//! limit and rotation formulas, the clock starting at gameplay frame 100, and
+//! fast falls / crouch cancels / SDI / kill sparks read from the effects the
+//! game spawns.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -15,23 +24,60 @@ use crate::replay_decode::timeline::{CharFrame, Timeline};
 
 // ------------------------------------------------------------------ states
 
-/// Dead / waiting to respawn.
-pub const ST_DEAD: i64 = 9;
-pub const ST_ATTACK: i64 = 2;
+// `ERivalsCharacterState` values (see the module docs).
 pub const ST_AIRDODGE: i64 = 1;
+pub const ST_ATTACK: i64 = 2;
+pub const ST_DEAD: i64 = 9;
+pub const ST_DJUMP: i64 = 10;
+pub const ST_DJUMP_BACK: i64 = 11;
+pub const ST_KNOCKDOWN_START: i64 = 47;
+pub const ST_KNOCKDOWN: i64 = 48;
 pub const ST_LANDING_LAG: i64 = 51;
-pub const ST_KNOCKDOWN: i64 = 47;
-pub const ST_TUMBLE: i64 = 86;
-pub const ST_PARRY: i64 = 59;
-pub const ST_PARRY_STUN: i64 = 61;
 pub const ST_LEDGE_GRAB: i64 = 53;
 pub const ST_LEDGE_HANG: i64 = 54;
-/// Can't act: hitstun (28-34, ends at `HitstunDuration`), flinch, grabbed,
-/// knockdown, parry stun, special stun (85), wall bounce.
-pub const STUN_STATES: &[i64] = &[17, 23, 28, 29, 30, 31, 32, 33, 34, ST_KNOCKDOWN, ST_PARRY_STUN, 85, 90];
-/// Still "being punished": stun plus tumble, getups and techs.
-pub const PUNISHED_STATES: &[i64] = &[17, 23, 28, 29, 30, 31, 32, 33, 34, ST_KNOCKDOWN, ST_PARRY_STUN, 85, 90, ST_TUMBLE, 20, 22, 64, 79];
+pub const ST_LEDGE_JUMP: i64 = 55;
+pub const ST_LEDGE_JUMP_START: i64 = 56;
+pub const ST_LEDGE_ROLL: i64 = 57;
+pub const ST_LEDGE_STAND: i64 = 58;
+pub const ST_PARRY: i64 = 59;
+pub const ST_PARRY_STUN: i64 = 61;
+pub const ST_TUMBLE: i64 = 86;
+pub const ST_WAVELAND: i64 = 93;
+/// Can't act: ceiling bounce, flinch, grabbed, hitstun (27-35, ending at
+/// `HitstunDuration`), knockdown, parry stun, shield break, thrown, wall
+/// bounce.
+pub const STUN_STATES: &[i64] = &[3, 16, 17, 23, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 47, 48, 49, 61, 70, 71, 85, 90];
+/// Getups (neutral, roll forward/back) and techs (ceiling, ground, roll
+/// forward/back, wall).
+pub const GETUP_STATES: &[i64] = &[20, 21, 22];
+pub const TECH_STATES: &[i64] = &[78, 79, 80, 81, 82];
 pub const SHIELD_STATES: &[i64] = &[69, 72, 73, 74];
+/// Rolls and spot dodge.
+pub const DODGE_STATES: &[i64] = &[64, 65, 77];
+
+/// The engine state's name.
+pub fn state_name(s: i64) -> &'static str {
+    const N: [&str; 99] = [
+        "None", "AirDodge", "Attack", "CeilingBounce", "CrouchStart", "Crouch", "CrouchStand", "Dash", "DashStop", "Dead",
+        "DoubleJump", "DoubleJumpBackward", "Fall", "FallStart", "Fidget1", "Fidget2", "FlinchLight", "FlinchHeavy", "FullHop",
+        "FullHopBackward", "GetupNeutral", "GetupRollForward", "GetupRollBackward", "Grabbed", "GrabbedEscape",
+        "GrabbedEscapeJump", "GrabbedHurt", "HitstunBounce", "HitstunBounceLight", "HitstunLand", "HitstunLandLight",
+        "HitstunLight", "HitstunMedium", "HitstunHeavy", "HitstunUp", "HitstunDown", "Idle", "ItemPickup", "ItemThrowForward",
+        "ItemThrowForwardHard", "ItemThrowUp", "ItemThrowUpHard", "ItemThrowDown", "ItemThrowDownHard", "ItemThrowDash",
+        "ItemToss", "JumpSquat", "KnockdownStart", "Knockdown", "KnockdownHurt", "Land", "LandingLag", "LedgeSlip", "LedgeGrab",
+        "LedgeHang", "LedgeJump", "LedgeJumpStart", "LedgeRoll", "LedgeStand", "Parry", "ParryFall", "ParryStun", "PlatDrop",
+        "Respawn", "RollForward", "RollBackward", "Run", "RunStop", "RunTurn", "Shield", "ShieldBreak", "ShieldBreakStun",
+        "ShieldRelease", "ShieldStart", "ShieldStun", "ShortHop", "ShortHopBackward", "SpotDodge", "TechCeiling", "TechGround",
+        "TechRollForward", "TechRollBackward", "TechWall", "Teeter", "TeeterStart", "Thrown", "Tumble", "Walk", "WalkStop",
+        "WalkTurn", "WallBounce", "WallJump", "WallJumpSquat", "WaveLand", "CubedSpinHorizontal", "CubedSpinVertical",
+        "Custom1", "CustomStatus1", "CustomStatus2",
+    ];
+    usize::try_from(s).ok().and_then(|i| N.get(i)).copied().unwrap_or("?")
+}
+
+/// The game's clock starts at this gameplay frame (Sandbert's Space
+/// `CLOCK_START_FRAME`).
+pub const CLOCK_START_FRAME: i64 = 100;
 
 /// An opening ends once the defender has been free this long (as Slippi's
 /// punish definition).
@@ -76,7 +122,11 @@ fn stunned(c: &CharFrame) -> bool {
     c.hitpause > 0 || STUN_STATES.contains(&c.state)
 }
 fn punished(c: &CharFrame) -> bool {
-    c.hitpause > 0 || PUNISHED_STATES.contains(&c.state) || c.state == ST_DEAD
+    stunned(c)
+        || c.state == ST_TUMBLE
+        || c.state == ST_DEAD
+        || GETUP_STATES.contains(&c.state)
+        || TECH_STATES.contains(&c.state)
 }
 
 /// Startup (first active frame) of a character's moves, from dragdown.wiki
@@ -125,8 +175,20 @@ pub struct Hit {
     pub kb_angle: f64,
     /// Knockback angle right after hitpause, i.e. after DI was applied.
     pub kb_angle_after: Option<f64>,
-    /// Left stick held on the last frame of hitpause (DI input).
+    /// Left stick the game read for DI (the frame the launch turned, or the
+    /// one before: whichever explains the rotation).
     pub di_stick: Option<(f64, f64)>,
+    /// The most DI could rotate this launch (degrees), per the game's rule.
+    pub max_di: f64,
+    /// Landed on the DI frame: the upward knockback was removed, so the
+    /// angle doesn't show the DI.
+    pub landed: bool,
+    /// The game showed a crouch-cancel / SDI indicator for this hit.
+    pub crouch_cancel: bool,
+    pub sdi: bool,
+    /// The game's kill effect on this hit: `"spark"` (strong, survivable)
+    /// or `"critical"` (lethal launch).
+    pub kill_fx: Option<String>,
     /// Frames the defender could act right before this hit (0 = true combo
     /// or first hit of an opening is not counted).
     pub defender_free_before: usize,
@@ -225,6 +287,14 @@ pub struct PlayerStats {
     pub techs: usize,
     pub missed_techs: usize,
     pub parries: usize,
+    /// Fast falls (the game's "Fastfall" effect), and how many aerials
+    /// landed (landing lag) had a fast fall since leaving the ground.
+    pub fast_falls: usize,
+    pub aerial_landings: usize,
+    pub aerial_landings_fast_fallen: usize,
+    /// Hits this player crouch-cancelled / SDI'd (the game's indicators).
+    pub crouch_cancels: usize,
+    pub sdis: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -244,6 +314,9 @@ pub struct GameReview {
     /// mapping is `frames[i].ms`.
     pub go_frame: usize,
     pub frame_ms: Vec<f64>,
+    /// `GameplayFrame` per timeline frame (the clock runs from
+    /// [`CLOCK_START_FRAME`]).
+    pub gameplay_frames: Vec<i64>,
 }
 
 // ------------------------------------------------------------------ reach
@@ -435,10 +508,19 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
         let p = ch(i - 1, d).unwrap();
         let x = ch(i, a);
         let mv = if projectile {
-            let by_id = atk_names
-                .get(&(a, c.last_hit_attack))
-                .and_then(|m| m.iter().max_by_key(|(_, n)| **n))
-                .map(|(m, _)| m.clone());
+            // the game's own attack enum names it; else what the attacker
+            // was seen doing when that attack id hit directly
+            let by_id = t
+                .attack_names
+                .get(c.last_hit_attack as usize)
+                .filter(|n| c.last_hit_attack > 0 && !n.is_empty())
+                .cloned()
+                .or_else(|| {
+                    atk_names
+                        .get(&(a, c.last_hit_attack))
+                        .and_then(|m| m.iter().max_by_key(|(_, n)| **n))
+                        .map(|(m, _)| m.clone())
+                });
             // else: the attacker's most recent attack within 4 s
             let recent = || {
                 (0..240)
@@ -465,16 +547,23 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
                 if same_instance {
                     last.damage += c.damage - p.damage;
                     last.percent_after = c.damage;
-                    let (sp, an, aa, di) = kb_info(t, d, i);
-                    last.kb_speed = sp;
-                    last.kb_angle = an;
-                    last.kb_angle_after = aa;
-                    last.di_stick = di;
+                    let k = kb_info(t, d, i);
+                    last.kb_speed = k.speed;
+                    last.kb_angle = k.angle;
+                    last.kb_angle_after = k.after;
+                    last.di_stick = k.stick;
+                    last.max_di = k.max_di;
+                    last.landed = k.landed;
+                    let (cc, sdi, kfx) = hit_effects(t, c.entity, i, k.di_frame);
+                    last.crouch_cancel |= cc;
+                    last.sdi |= sdi;
+                    last.kill_fx = kfx.or(last.kill_fx.take());
                     continue;
                 }
             }
         }
-        let (sp, an, aa, di) = kb_info(t, d, i);
+        let k = kb_info(t, d, i);
+        let (crouch_cancel, sdi, kill_fx) = hit_effects(t, c.entity, i, k.di_frame);
         hits.push(Hit {
             frame: i,
             attacker: a,
@@ -483,10 +572,15 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
             projectile,
             damage: c.damage - p.damage,
             percent_after: c.damage,
-            kb_speed: sp,
-            kb_angle: an,
-            kb_angle_after: aa,
-            di_stick: di,
+            kb_speed: k.speed,
+            kb_angle: k.angle,
+            kb_angle_after: k.after,
+            di_stick: k.stick,
+            max_di: k.max_di,
+            landed: k.landed,
+            crouch_cancel,
+            sdi,
+            kill_fx,
             defender_free_before: free_run[d][i - 1],
             defender_was: short_anim(&p.anim).to_string(),
             defender_state: p.state,
@@ -589,22 +683,23 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
         for i in go_frame.max(1)..n {
             let (Some(p), Some(c)) = (ch(i - 1, s), ch(i, s)) else { continue };
             let got_hit_within = |w: usize| hits.iter().any(|h| h.defender == s && h.frame > i && h.frame <= i + w);
-            let tech = matches!(c.state, 79 | 64);
-            if (c.state == ST_KNOCKDOWN || tech) && p.state != c.state && !matches!(p.state, 47 | 79 | 64) {
+            let tech = TECH_STATES.contains(&c.state);
+            let down = |x: i64| matches!(x, ST_KNOCKDOWN_START | ST_KNOCKDOWN | 49) || TECH_STATES.contains(&x);
+            if (c.state == ST_KNOCKDOWN_START || tech) && !down(p.state) {
                 knockdowns.push(Knockdown { slot: s, frame: i, teched: tech, followed_up: got_hit_within(60) });
             }
             if matches!(p.state, ST_LEDGE_HANG | ST_LEDGE_GRAB) && !matches!(c.state, ST_LEDGE_HANG | ST_LEDGE_GRAB) {
                 let option = match c.state {
-                    55 | 56 => "jump".to_string(),
-                    57 => "roll".to_string(),
-                    58 => "getup".to_string(),
+                    ST_LEDGE_JUMP | ST_LEDGE_JUMP_START => "jump".to_string(),
+                    ST_LEDGE_ROLL => "roll".to_string(),
+                    ST_LEDGE_STAND => "getup".to_string(),
                     ST_ATTACK => attack_name(&c.anim)
                         .or_else(|| ch((i + 1).min(n - 1), s).and_then(|x| attack_name(&x.anim)))
                         .map(|m| m.to_string())
                         .unwrap_or_else(|| "attack".into()),
                     ST_DEAD => continue,
                     _ if stunned(c) => "hit on ledge".into(),
-                    _ if (i..(i + 12).min(n)).any(|j| ch(j, s).is_some_and(|x| matches!(x.state, 10 | 11))) => {
+                    _ if (i..(i + 12).min(n)).any(|j| ch(j, s).is_some_and(|x| matches!(x.state, ST_DJUMP | ST_DJUMP_BACK))) => {
                         "drop + double jump".to_string()
                     }
                     _ => "drop".to_string(),
@@ -635,8 +730,12 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
                     let start = oc.state != op.state || oc.state_timer < op.state_timer;
                     // how long they actually stayed stuck (measured, not
                     // assumed: whiff lag etc. are already in it)
-                    let window = if start && matches!(oc.state, ST_LANDING_LAG | ST_KNOCKDOWN | ST_PARRY_STUN) {
-                        (i..n).take_while(|&j| ch(j, o).is_some_and(|x| x.state == oc.state)).count() as i64
+                    let stuck = |x: i64| match oc.state {
+                        ST_KNOCKDOWN_START | ST_KNOCKDOWN => matches!(x, ST_KNOCKDOWN_START | ST_KNOCKDOWN),
+                        _ => x == oc.state,
+                    };
+                    let window = if start && matches!(oc.state, ST_LANDING_LAG | ST_KNOCKDOWN_START | ST_PARRY_STUN) {
+                        (i..n).take_while(|&j| ch(j, o).is_some_and(|x| stuck(x.state))).count() as i64
                     } else {
                         0
                     };
@@ -656,7 +755,7 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
                             frame: i,
                             window,
                             opponent_was: match oc.state {
-                                ST_KNOCKDOWN => "missed tech".to_string(),
+                                ST_KNOCKDOWN_START => "missed tech".to_string(),
                                 ST_PARRY_STUN => "parried".to_string(),
                                 _ => ch((i + 2).min(n - 1), o).map(|x| short_anim(&x.anim).to_string()).unwrap_or_default(),
                             },
@@ -723,6 +822,9 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
     // ---- stats
     let mut stats: BTreeMap<usize, PlayerStats> = slots.iter().map(|s| (*s, PlayerStats::default())).collect();
     for h in &hits {
+        let d = stats.get_mut(&h.defender).unwrap();
+        d.crouch_cancels += h.crouch_cancel as usize;
+        d.sdis += h.sdi as usize;
         stats.get_mut(&h.attacker).unwrap().damage_dealt += h.damage;
         stats.get_mut(&h.attacker).unwrap().hits += 1;
         stats.get_mut(&h.defender).unwrap().damage_taken += h.damage;
@@ -763,7 +865,24 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
                 }
             }
         }
+        // effects attached to this fighter
+        let ent: std::collections::HashSet<i64> = (0..n).filter_map(|i| ch(i, s).map(|c| c.entity)).collect();
+        let ff: Vec<usize> = t.effects.iter().filter(|e| e.name == "Fastfall" && ent.contains(&e.host)).map(|e| e.frame).collect();
+        let mut landings = (0, 0);
+        for i in 1..n {
+            let (Some(p), Some(c)) = (ch(i - 1, s), ch(i, s)) else { continue };
+            if c.state == ST_LANDING_LAG && p.state != ST_LANDING_LAG {
+                let air_from = (0..i).rev().find(|&j| ch(j, s).is_none_or(|x| x.grounded)).unwrap_or(0);
+                landings.0 += 1;
+                if ff.iter().any(|&f| f > air_from && f <= i) {
+                    landings.1 += 1;
+                }
+            }
+        }
         let st = stats.get_mut(&s).unwrap();
+        st.fast_falls = ff.len();
+        st.aerial_landings = landings.0;
+        st.aerial_landings_fast_fallen = landings.1;
         st.parries = parries;
         st.damage_per_opening = if st.openings > 0 { st.damage_dealt as f64 / st.openings as f64 } else { 0.0 };
         st.openings_per_kill = (st.kills > 0).then(|| st.openings as f64 / st.kills as f64);
@@ -783,6 +902,7 @@ pub fn analyze(t: &Timeline, reach: Option<&Reach>) -> GameReview {
         stats,
         go_frame,
         frame_ms: t.frames.iter().map(|f| f.ms).collect(),
+        gameplay_frames: t.frames.iter().map(|f| f.gameplay_frame).collect(),
     }
 }
 
@@ -804,26 +924,102 @@ fn fitting_moves(reach: &Reach, character: &str, moves: &[String], rel: (f64, f6
     v.into_iter().map(|(_, m)| m).collect()
 }
 
-/// Knockback (speed, angle) as set by the hit at `i`, the angle after
-/// hitpause (DI applied), and the stick on hitpause's last frame.
-fn kb_info(t: &Timeline, d: usize, i: usize) -> (f64, f64, Option<f64>, Option<(f64, f64)>) {
-    let c = t.frames[i].chars[d].as_ref().unwrap();
-    let kb = (c.kbx, c.kby);
-    let mut j = i;
-    while j + 1 < t.frames.len() {
-        match t.frames[j + 1].chars[d].as_ref() {
-            Some(x) if x.hitpause > 0 => j += 1,
-            _ => break,
+/// The game's indicators around a hit on `entity` landing at frame `i`
+/// and launching at `e`: crouch cancel, SDI, and the kill effect (which can
+/// show a few frames before the damage does).
+fn hit_effects(t: &Timeline, entity: i64, i: usize, e: usize) -> (bool, bool, Option<String>) {
+    let near = |name: &str, a: usize, b: usize| {
+        t.effects.iter().any(|x| x.host == entity && x.name == name && x.frame >= a && x.frame <= b)
+    };
+    let (a, b) = (i.saturating_sub(8), e.max(i) + 2);
+    let kill = if near("Critical Hit Effect", a, b) {
+        Some("critical".to_string())
+    } else if near("Strong Hit Effect", a, b) {
+        Some("spark".to_string())
+    } else {
+        None
+    };
+    (near("Crouch Cancel", a, b), near("SSDI", a, b), kill)
+}
+
+struct KbInfo {
+    speed: f64,
+    angle: f64,
+    after: Option<f64>,
+    stick: Option<(f64, f64)>,
+    max_di: f64,
+    landed: bool,
+    /// Frame the launch turned (DI applied).
+    di_frame: usize,
+}
+
+fn ang_norm(a: f64) -> f64 {
+    ((a + 180.0) % 360.0 + 360.0) % 360.0 - 180.0
+}
+
+/// The most DI can rotate a launch at `a0` degrees, from the game's
+/// executable via Sandbert's Space (`maxDI`): 18 degrees, up to 24 for
+/// launches near straight down, +3 per repeat of the same attack (0-2).
+pub fn max_di(a0: f64, dup: i64) -> f64 {
+    let v = ang_norm(270.0 - a0).abs().clamp(70.0, 90.0);
+    18.0 + (6.0 - (v - 70.0) * 0.3) + 3.0 * dup.clamp(0, 2) as f64
+}
+
+/// The rotation the game applies for a stick (Sandbert's Space `diShift`,
+/// without DI Assist): the stick's share is sin² of its angle to the launch,
+/// full at 90% tilt.
+pub fn di_shift(a0: f64, stick: (f64, f64), m: f64) -> f64 {
+    let mag = ((stick.0 * stick.0 + stick.1 * stick.1).sqrt() * 1.11111).clamp(0.0, 1.0);
+    if mag == 0.0 {
+        return 0.0;
+    }
+    let s = stick.1.atan2(stick.0).to_degrees();
+    let dd = ang_norm(a0 - s);
+    let s2 = dd.to_radians().sin().powi(2);
+    mag * m * if dd < 0.0 { s2 } else { -s2 }
+}
+
+/// Knockback as the hit at `i` set it, and the DI read: the launch angle
+/// on the frame it next changes (when hitpause ends), and the stick on that
+/// frame or the one or two before, whichever explains the rotation (as
+/// Sandbert's Space `computeHits`).
+fn kb_info(t: &Timeline, d: usize, i: usize) -> KbInfo {
+    let get = |k: usize| t.frames.get(k).and_then(|f| f.chars[d].as_ref());
+    let c = get(i).unwrap();
+    let pre = (c.kbx, c.kby);
+    let a0 = angle(pre);
+    let mut e = None;
+    for k in i + 1..(i + 90).min(t.frames.len()) {
+        let Some(x) = get(k) else { break };
+        if x.damage != c.damage {
+            break;
+        }
+        if (x.kbx - pre.0).abs() > 1e-3 || (x.kby - pre.1).abs() > 1e-3 {
+            e = Some(k);
+            break;
         }
     }
-    let stick = t.frames[j].chars[d].as_ref().map(|x| x.stick);
-    let after = t
-        .frames
-        .get(j + 1)
-        .and_then(|f| f.chars[d].as_ref())
-        .filter(|x| speed((x.kbx, x.kby)) > 1.0)
-        .map(|x| angle((x.kbx, x.kby)));
-    (speed(kb), angle(kb), after, stick)
+    let mut out = KbInfo { speed: speed(pre), angle: a0, after: None, stick: None, max_di: 18.0, landed: false, di_frame: i };
+    let Some(e) = e else { return out };
+    let (Some(x), Some(xp)) = (get(e), get(e - 1)) else { return out };
+    out.di_frame = e;
+    out.max_di = max_di(a0, xp.dup_attack);
+    out.landed = !xp.grounded && x.grounded && pre.1 > 0.0 && x.kby.abs() < 1e-3;
+    if speed((x.kbx, x.kby)) > 1.0 {
+        out.after = Some(angle((x.kbx, x.kby)));
+    }
+    let want = out.after.map(|a1| ang_norm(a1 - a0)).unwrap_or(0.0);
+    let mut best = f64::INFINITY;
+    for k in [e - 1, e, e.saturating_sub(2)] {
+        if let Some(y) = get(k) {
+            let err = (di_shift(a0, y.stick, out.max_di) - want).abs();
+            if err < best - 1e-6 {
+                best = err;
+                out.stick = Some(y.stick);
+            }
+        }
+    }
+    out
 }
 
 // ------------------------------------------------------------------ DI
@@ -845,6 +1041,9 @@ pub enum DiVerdict {
 /// toward horizontal; in between, any rotation counts. An inference from the knockback rotation the replay
 /// shows, not the game's own judgement.
 pub fn survival_di(h: &Hit) -> (DiVerdict, f64) {
+    if h.landed {
+        return (DiVerdict::NotApplicable, 0.0);
+    }
     let Some(st) = h.di_stick else { return (DiVerdict::NotApplicable, 0.0) };
     let Some(after) = h.kb_angle_after else { return (DiVerdict::NotApplicable, 0.0) };
     let mut rot = after - h.kb_angle;
@@ -913,6 +1112,7 @@ mod tests {
             landing_lag: 0,
             entity: 0,
             last_hit_host: -1,
+            dup_attack: 0,
         }
     }
 
@@ -934,6 +1134,8 @@ mod tests {
                     Frame { ms: i as f64 * 1000.0 / 60.0, gameplay_frame: i as i64, chars: vec![Some(a), Some(b)] }
                 })
                 .collect(),
+            effects: Vec::new(),
+            attack_names: Vec::new(),
             broken_chunks: 0,
         }
     }
@@ -1076,6 +1278,62 @@ mod tests {
     }
 
     #[test]
+    fn di_limits_and_rotation() {
+        // 18 degrees for most launches, 24 straight down, +3 per repeat
+        assert!((max_di(45.0, 0) - 18.0).abs() < 1e-9);
+        assert!((max_di(270.0, 0) - 24.0).abs() < 1e-9);
+        assert!((max_di(45.0, 2) - 24.0).abs() < 1e-9);
+        assert!((max_di(45.0, 7) - 24.0).abs() < 1e-9, "repeats cap at 2");
+        // full perpendicular stick rotates by the max, toward the stick
+        assert!((di_shift(0.0, (0.0, 1.0), 18.0) - 18.0).abs() < 1e-9);
+        assert!((di_shift(0.0, (0.0, -1.0), 18.0) + 18.0).abs() < 1e-9);
+        // along the launch: nothing; neutral: nothing
+        assert!(di_shift(0.0, (1.0, 0.0), 18.0).abs() < 1e-9);
+        assert_eq!(di_shift(30.0, (0.0, 0.0), 18.0), 0.0);
+        // half tilt: half the share
+        assert!((di_shift(0.0, (0.0, 0.45), 18.0) - 9.0).abs() < 1e-3);
+    }
+
+    /// Crouch cancels and fast falls come from the game's own effects.
+    #[test]
+    fn effects_become_events() {
+        use crate::replay_decode::timeline::Effect;
+        let mut t = timeline(200, |i| {
+            let a = cf(0.0, 0.0, 0, 7, "Dash");
+            let mut b = cf(80.0, 0.0, 0, 7, "Dash");
+            b.last_hit_by = 0;
+            b.last_hit_host = 5;
+            if i >= 20 {
+                b.damage = 8;
+            }
+            if (20..23).contains(&i) {
+                b.kbx = 5.0;
+                b.kby = 5.0;
+                b.hitpause = 23 - i as i64;
+            }
+            // fleet jumps at 100, lands an aerial at 140
+            let mut a = a;
+            if (100..140).contains(&i) {
+                a.grounded = false;
+                a.state = 12;
+            }
+            if (140..150).contains(&i) {
+                a.state = ST_LANDING_LAG;
+            }
+            (a, b)
+        });
+        t.effects = vec![
+            Effect { frame: 21, name: "Crouch Cancel".into(), host: 6, xy: None },
+            Effect { frame: 120, name: "Fastfall".into(), host: 5, xy: None },
+        ];
+        let r = analyze(&t, None);
+        assert!(r.hits[0].crouch_cancel);
+        assert_eq!(r.stats[&1].crouch_cancels, 1);
+        assert_eq!(r.stats[&0].fast_falls, 1);
+        assert_eq!((r.stats[&0].aerial_landings, r.stats[&0].aerial_landings_fast_fallen), (1, 1));
+    }
+
+    #[test]
     fn di_verdicts() {
         let mut h = Hit {
             frame: 0,
@@ -1089,6 +1347,11 @@ mod tests {
             kb_angle: 30.0,
             kb_angle_after: Some(40.0),
             di_stick: Some((-0.7, 0.7)),
+            max_di: 18.0,
+            landed: false,
+            crouch_cancel: false,
+            sdi: false,
+            kill_fx: None,
             defender_free_before: 0,
             defender_was: String::new(),
             defender_state: 7,

@@ -186,6 +186,23 @@ pub struct CharFrame {
     /// projectile or other article).
     pub entity: i64,
     pub last_hit_host: i64,
+    /// `HitData.DuplicateAttackCount`: repeats of the same attack, which
+    /// raise the DI limit (Sandbert's Space `maxDI`).
+    pub dup_attack: i64,
+}
+
+/// A visual effect the game spawned: Sandbert's Space reads fast falls,
+/// crouch cancels, SDI and kill sparks from these (`rivalsvfxentity`).
+#[derive(Debug, Clone, Serialize)]
+pub struct Effect {
+    /// Frame index it first appeared on.
+    pub frame: usize,
+    /// `VfxName`, e.g. `"Fastfall"`, `"Crouch Cancel"`, `"SSDI"`,
+    /// `"Strong Hit Effect"` (kill spark), `"Critical Hit Effect"`.
+    pub name: String,
+    /// The entity it's attached to (a fighter's `entity`).
+    pub host: i64,
+    pub xy: Option<(f64, f64)>,
 }
 
 /// The whole game, every frame of every fighter.
@@ -197,6 +214,11 @@ pub struct Timeline {
     /// Fighters by slot: (slot, character, tag).
     pub fighters: Vec<Fighter>,
     pub frames: Vec<Frame>,
+    /// Effects, in order of appearance.
+    pub effects: Vec<Effect>,
+    /// `ERivalsCharacterAttack` names by value (`HitData.Attack`), when the
+    /// build carries the enum.
+    pub attack_names: Vec<String>,
     /// Chunks that stopped early on a record the decoder couldn't follow.
     pub broken_chunks: usize,
 }
@@ -286,6 +308,7 @@ fn char_frame(v: &V, stocks: Option<i64>, entity: i64) -> CharFrame {
         landing_lag: i(v.get("MovementData").and_then(|m| m.get("LandingLagDuration"))),
         entity,
         last_hit_host: lh.and_then(|l| l.get("LastHitboxHostEntityIndex")).and_then(V::int).unwrap_or(-1),
+        dup_attack: i(hd.and_then(|h| h.get("DuplicateAttackCount"))).max(0),
     }
 }
 
@@ -308,9 +331,12 @@ fn build_timeline(rpl: &Container, b: &Build) -> R<Timeline> {
     let is_char = char_types(b);
     let gs_ty = names.iter().position(|n| n == "rivalsgamestateentity");
     let pl_ty = names.iter().position(|n| n == "rivalsplayerentity");
+    let fx_ty = names.iter().position(|n| n == "rivalsvfxentity");
     let keep: Vec<bool> = (0..names.len())
-        .map(|t| is_char[t] || Some(t) == gs_ty || Some(t) == pl_ty)
+        .map(|t| is_char[t] || Some(t) == gs_ty || Some(t) == pl_ty || Some(t) == fx_ty)
         .collect();
+    let mut effects: Vec<Effect> = Vec::new();
+    let mut live_fx: HashMap<usize, String> = HashMap::new();
     let max_slots = b.max_players;
     let mut frames = Vec::new();
     let mut chars: BTreeMap<i64, String> = BTreeMap::new();
@@ -332,6 +358,23 @@ fn build_timeline(rpl: &Container, b: &Build) -> R<Timeline> {
                     if let Some(s) = v.get("CurrentStageData").and_then(V::str) {
                         stage = s.rsplit(['.', '/']).next().unwrap_or(s).to_string();
                     }
+                }
+            } else if Some(*ty) == fx_ty {
+                // a new effect: an entity index we haven't seen showing this name
+                let name = v.get("VfxName").and_then(V::str).unwrap_or("");
+                if !name.is_empty() && live_fx.get(idx).map(String::as_str) != Some(name) {
+                    let pos = if u16 >= 0 { v.get("_SimulatedOrSpectatedPosition") } else { v.get("_NeitherSimulatedNorSpectatedPosition") };
+                    let xy = match pos {
+                        Some(V::A(a)) if a.len() == 3 => Some((f(a.first()), f(a.get(2)))),
+                        _ => None,
+                    };
+                    effects.push(Effect {
+                        frame: frames.len(),
+                        name: name.to_string(),
+                        host: v.get("HostEntityIndex").and_then(V::int).unwrap_or(-1),
+                        xy,
+                    });
+                    live_fx.insert(*idx, name.to_string());
                 }
             } else if Some(*ty) == pl_ty && u16 >= 0 {
                 if let Some(s) = v.get("StocksRemaining").and_then(V::int) {
@@ -358,6 +401,7 @@ fn build_timeline(rpl: &Container, b: &Build) -> R<Timeline> {
             chars.entry(u16).or_insert_with(|| names[*ty].clone());
             cs[u16 as usize] = Some(char_frame(v, stocks.get(&u16).copied(), *idx as i64));
         }
+        live_fx.retain(|idx, _| states.get(idx).is_some_and(|(ty, _)| Some(*ty) == fx_ty));
         frames.push(Frame { ms, gameplay_frame, chars: cs });
     })?;
     if frames.is_empty() {
@@ -378,6 +422,8 @@ fn build_timeline(rpl: &Container, b: &Build) -> R<Timeline> {
         tick_rate: b.tick_rate,
         fighters,
         frames,
+        effects,
+        attack_names: b.enums.get("ERivalsCharacterAttack").cloned().unwrap_or_default(),
         broken_chunks: broken,
     })
 }

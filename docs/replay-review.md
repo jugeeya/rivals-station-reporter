@@ -45,6 +45,16 @@ Per fighter, per frame (60 Hz), straight from the game's own netcode state:
   counts, airdodge, double jumps used, stamina and character-specific fields
 - game state: stage, gameplay frame, match end, rule set (incl. DI/drift-DI
   settings), the player match stats the game keeps (KOs, damage, parries…)
+- the visual effects the game spawned (`rivalsvfxentity`), which is how fast
+  falls, crouch cancels, SDI and the kill spark / critical-hit flash are read
+
+Much of how to read these comes from sillypears' Sandbert's Space viewer
+([source](https://github.com/sillypears/Sandbert-s-Basement), format notes in
+[replay_docs](https://github.com/sillypears/replay_docs)), used with
+permission: the state and attack enum names (read from the game's executable
+and now included in the bundled schemas), the DI read and the game's DI
+limit/rotation formulas, the clock starting at gameplay frame 100, and the
+effect names above.
 
 ## What it can't tell us
 
@@ -60,15 +70,17 @@ Per fighter, per frame (60 Hz), straight from the game's own netcode state:
   rollback / delay each player actually saw, and `Ping` is only a number.
 - **Exact replay-player timestamps.** Times are given as replay time (from the
   start of the file, which includes loading and the intro) and game time
-  (since GO). Which one the in-game replay scrubber shows hasn't been checked
+  (the match clock's elapsed time, from gameplay frame 100). Which one the in-game replay scrubber shows hasn't been checked
   against the game.
 - **Projectiles by name.** A hit from an arrow or a reflected shot is labelled
-  `<move> (projectile)` from the attack id or the attacker's last attack; the
-  article entities themselves aren't decoded yet.
+  `<move> (projectile)` from the game's attack id; the article entities
+  themselves (and reflected-projectile ownership) aren't decoded yet.
 - **Older replays.** Only game builds whose schema is bundled or on Sandbert's
   Space decode (1.7.5–1.8.1 at the time of writing); replays from before 1.7.5
   can't be read.
-- **Engine states are mapped by observation.** State numbers (9 dead, 28–34
-  hitstun, 47 knockdown, 51 landing lag, 53/54 ledge, 59 parry, 61 parry stun,
-  86 tumble, …) were matched to the animations that play in them; an
-  unobserved state may be misfiled.
+- **Button presses as such.** The replay holds the game's input history
+  (buttons held, the last six stick positions), not the raw controller stream:
+  replay_docs found the raw per-frame input blobs aren't saved in `.rpl` files.
+  DI and fast falls are read from state and effects, which is reliable; exact
+  input timing (e.g. how early a tech was pressed) is not.
+- **DI Assist** is a player setting the replay doesn't store.

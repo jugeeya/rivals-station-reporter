@@ -149,6 +149,8 @@ states follows Sandbert's Space's viewer, as does the enum table added to the
 bundled schemas.
 `tools/clips/render-clips.mjs` renders each moment a review cites as a GIF,
 using Sandbert's Space itself as the renderer in a local headless Chrome.
+`tools/clips/bundle-review.mjs` packs an HTML review, its clips and its data
+into one file to pass around.
 Reports go in `reviews/`, which is git-ignored because they name other players.
 
 ## Reading results from the game (opt-in)

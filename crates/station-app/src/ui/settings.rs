@@ -41,6 +41,7 @@ pub enum Msg {
     RestartNow,
     ForgetTag(String),
     TagForgotten(Result<(), String>),
+    LiveReader(bool),
     OverlayTag(String),
     OverlayShowRecord(bool),
     OverlayShowSet(bool),
@@ -99,6 +100,7 @@ pub struct State {
     err: String,
     update: UpdateFlow,
     learned: Vec<(String, String)>,
+    live_reader: bool,
     overlay_tag: String,
     overlay_show_record: bool,
     overlay_show_set: bool,
@@ -144,6 +146,7 @@ impl State {
             err: String::new(),
             update: UpdateFlow::Idle,
             learned: commands::learned_tags(engine),
+            live_reader: cfg.live_reader,
             overlay_tag: cfg.overlay_tag.clone(),
             overlay_show_record: cfg.overlay_show_record,
             overlay_show_set: cfg.overlay_show_set,
@@ -289,6 +292,7 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
                 overlay_show_record: s.overlay_show_record,
                 overlay_show_set: s.overlay_show_set,
                 overlay_scale: s.overlay_scale,
+                live_reader: s.live_reader,
             };
             let engine = app.engine.clone();
             return Task::perform(
@@ -342,6 +346,7 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
             Ok(()) => s.learned = commands::learned_tags(&app.engine),
             Err(e) => s.err = e,
         },
+        Msg::LiveReader(v) => s.live_reader = v,
         Msg::OverlayTag(v) => {
             s.overlay_tag = if v == OVERLAY_AUTO { String::new() } else { v };
             s.refresh_preview(&app.engine);
@@ -477,6 +482,20 @@ pub fn view<'a>(_app: &'a App, s: &'a State) -> Element<'a, Message> {
                 field("Poll (s)", ti("2", &s.poll, Msg::Poll).into()),
             ]
             .spacing(10),
+        );
+        col = col.push(
+            checkbox(s.live_reader)
+                .label("Read results from the game while it runs")
+                .text_size(13)
+                .size(16)
+                .on_toggle(|v| Message::Settings(Msg::LiveReader(v))),
+        );
+        col = col.push(
+            text(
+                "Online games' replays arrive late or never, so the opponent and set score can lag by minutes. With this on, the app reads both players and the result from the game's memory the moment a game ends. Read-only: it never changes or injects anything into the game, and Rivals 2 has no anti-cheat today. Off: results come from the save and replays, as before.",
+            )
+            .size(11)
+            .color(theme::TEXT_MUTED),
         );
         col = col.push(overlay_section(s));
     }

@@ -5,6 +5,7 @@
 //! * [`stats`]       — stat diffing, game results, character table, replays
 //! * [`set_machine`] — groups games into sets, writes current/live/set files
 //! * [`matching`]    — set/entrant matching (port of broker/worker.js logic)
+//! * [`live_reader`]  — opt-in: game results read from the running game's memory
 //! * [`replay_decode`] — game results read out of `.rpl` replays (Sandbert's Space port)
 //! * [`startgg`]     — token-authed start.gg client (operator only)
 //! * [`hub`]         — LAN hub state machine + `/matchlogger/*` HTTP server
@@ -20,6 +21,7 @@
 pub mod discovery;
 pub mod forwarder;
 pub mod hub;
+pub mod live_reader;
 pub mod matching;
 pub mod replay_decode;
 pub mod save;

@@ -52,6 +52,10 @@ pub struct Config {
     pub overlay_show_set: bool,
     /// Stream overlay size; a `?scale=` on the file URL overrides it.
     pub overlay_scale: f64,
+    /// Opt-in: read each game's result from the running game's memory
+    /// (read-only), so online games don't wait on their late replays. See
+    /// `station_core::live_reader`.
+    pub live_reader: bool,
 }
 
 impl Default for Config {
@@ -74,6 +78,7 @@ impl Default for Config {
             overlay_show_record: true,
             overlay_show_set: true,
             overlay_scale: 1.0,
+            live_reader: false,
         }
     }
 }

@@ -23,3 +23,13 @@ socket2 = "0.6"
 # Bundled replay schemas are gzipped (see replay_decode.rs); already in the
 # dependency tree.
 flate2 = "1"
+
+# Live reader (live_reader.rs): read-only access to the game process.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }

@@ -28,7 +28,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
-use crate::replay_decode::{BuildStore, DecodeError, DecodedReplay};
+use crate::live_reader::{LiveGame, LiveLog, LiveReader};
+use crate::replay_decode::{BuildStore, DecodeError, DecodedPlayer, DecodedReplay};
 use crate::stats::{char_from_entity, char_full, iso_of, stamp_of, GameResult, Replay, SidePlayer};
 use crate::{now_sec, stats};
 
@@ -646,6 +647,9 @@ impl SetMachine {
         if let Some(agrees) = replay_agrees {
             record["replayAgrees"] = json!(agrees);
         }
+        if decoded.is_some_and(|d| d.protocol == LIVE_SOURCE) {
+            record["liveRead"] = json!(true);
+        }
         if set.first_match_start_iso.is_none() {
             set.first_match_start_iso = Some(iso_of(end_epoch));
         }
@@ -1036,6 +1040,57 @@ pub struct StatsProducer {
     unmatched: Option<Unmatched>,
     /// Replay schemas, for reading each game's own result out of its replay.
     builds: BuildStore,
+    /// Opt-in: results read from the running game (see `live_reader`).
+    live: Option<LiveReader>,
+}
+
+/// `DecodedReplay::protocol` of a game read live rather than from a replay.
+const LIVE_SOURCE: &str = "live";
+
+/// A live-read game as the replay-shaped record `record_game` takes: the
+/// same tags, names, characters, winner and set state a decoded replay gives.
+fn live_replay(g: &LiveGame) -> Replay {
+    let players = g
+        .players
+        .iter()
+        .enumerate()
+        .map(|(i, p)| DecodedPlayer {
+            slot: p.entity_index.map(|e| e - 1).filter(|s| *s >= 0).unwrap_or(i as i64),
+            character: Some(char_full(&p.char_code)),
+            tag: Some(p.tag.clone()).filter(|t| !t.is_empty()),
+            online_name: Some(p.display_name.clone()).filter(|t| !t.is_empty()),
+            rank: Some(if p.won { 0 } else { 1 }),
+            won: Some(p.won),
+            stocks: None,
+            set_wins: Some(p.wins),
+            set_history: Vec::new(),
+        })
+        .collect();
+    Replay {
+        iso: iso_of(g.at),
+        epoch: g.at,
+        game: g.players.iter().map(|p| p.games as i64).max().unwrap_or(1),
+        players: Vec::new(),
+        decoded: Some(DecodedReplay {
+            protocol: LIVE_SOURCE.into(),
+            game_version: None,
+            match_type: if g.online() { 2 } else { 1 },
+            finished: true,
+            tourney: g.tourney,
+            wins_required: if g.tourney == Some(true) { g.wins_required } else { None },
+            players,
+        }),
+    }
+}
+
+/// The live game matches the save's result: every tag the save names is in
+/// it, with the same result.
+fn live_fits(g: &LiveGame, result: &GameResult) -> bool {
+    let side = |tag: &str| g.players.iter().find(|p| p.tag == tag).map(|p| p.won);
+    let named = result.winners.len() + result.losers.len();
+    named > 0
+        && result.winners.iter().all(|p| side(&p.tag) == Some(true))
+        && result.losers.iter().all(|p| side(&p.tag) == Some(false))
 }
 
 /// A game `PENDING_TIMEOUT_S` forced through with no replay. The last game
@@ -1099,6 +1154,7 @@ impl StatsProducer {
             pending,
             unmatched: None,
             builds: BuildStore::new(Some(out_dir.join("replay-builds")), true),
+            live: None,
         };
         p.baseline = p.read();
         if let Some(base) = &p.baseline {
@@ -1116,6 +1172,22 @@ impl StatsProducer {
             ));
         }
         Ok(p)
+    }
+
+    /// Start reading results from the running game (opt-in). Each game the
+    /// save reports is then recorded as soon as its live result is in,
+    /// instead of waiting for its replay.
+    pub fn start_live_reader(&mut self, log: LiveLog) {
+        self.live = Some(LiveReader::start(log));
+    }
+
+    /// A reader fed by hand (tests).
+    pub fn set_live_reader(&mut self, r: LiveReader) {
+        self.live = Some(r);
+    }
+
+    pub fn live_status(&self) -> Option<String> {
+        self.live.as_ref().map(|l| l.status())
     }
 
     /// True once the save has been read successfully at least once.
@@ -1198,6 +1270,16 @@ impl StatsProducer {
     /// on disk, or — only when `force` — without one. Returns whether it was
     /// recorded (i.e. whether the caller can stop holding it).
     fn try_record_pending(&mut self, pending: &PendingGame, force: bool) -> bool {
+        // The live result (both players, winner, set state) is in the moment
+        // the game ends, ~3 s before the save; no need to wait for a replay.
+        let live = self
+            .live
+            .as_ref()
+            .and_then(|l| l.take_near(pending.at, Self::REPLAY_WINDOW_S, |g| live_fits(g, &pending.result)));
+        if let Some(g) = live {
+            self.machine.record_game(&pending.result, Some(&live_replay(&g)), pending.at);
+            return true;
+        }
         if let Some((mut replay, name)) = self.newest_replay_near(pending.at) {
             if self.decode_into(&mut replay, &name).is_err() && !force {
                 return false; // still being written; next poll
@@ -2786,6 +2868,85 @@ mod tests {
         assert!(!m.has_open_set(), "2-1 in a known Bo3 should close the set");
         let t = m.tallies()["JUGZ!"];
         assert_eq!((t.game_wins, t.game_losses, t.set_wins, t.set_losses), (2, 1, 1, 0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// With the live reader on, an online game is recorded from it at once:
+    /// opponent, game number and set state, no replay needed.
+    #[test]
+    fn a_live_result_records_the_game_without_waiting_for_the_replay() {
+        use crate::live_reader::{LiveGame, LivePlayer, LiveReader};
+        let dir = tmp_dir("live_read");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        let reader = LiveReader::manual();
+        let lp = |tag: &str, name: &str, ch: &str, e: i64, won: bool, wins: i64| LivePlayer {
+            tag: tag.into(),
+            display_name: name.into(),
+            steam_id: String::new(),
+            char_code: ch.into(),
+            entity_index: Some(e),
+            is_cpu: false,
+            won,
+            wins,
+            games: 3,
+        };
+        reader.push(LiveGame {
+            at: now_sec() - 3,
+            players: vec![lp("opptag", "Opp Account", "Bur", 1, false, 1), lp("JUGZ!", "jugeeya", "Fle", 2, true, 2)],
+            tourney: Some(true),
+            wins_required: Some(2),
+        });
+        p.set_live_reader(reader);
+        let pending = PendingGame { result: ranked(true), at: now_sec(), detected_at: std::time::Instant::now() };
+        assert!(p.try_record_pending(&pending, false), "recorded without a replay");
+        // the set was decided in-game (2 wins of 2): closed at once
+        assert!(!p.machine.has_open_set());
+        let set_file = std::fs::read_dir(dir.join("out").join("sets"))
+            .unwrap()
+            .flatten()
+            .find(|e| e.file_name().to_string_lossy().starts_with("set_"))
+            .unwrap()
+            .path();
+        let set: Value = serde_json::from_str(&std::fs::read_to_string(set_file).unwrap()).unwrap();
+        let g = &set["matches"][0];
+        assert_eq!(g["gameNumber"], 3);
+        assert_eq!(g["liveRead"], true);
+        let names: Vec<&str> = g["players"].as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"OppAccount"), "{names:?}");
+        assert_eq!(set["winsRequired"], 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A live result that disagrees with the save is not used.
+    #[test]
+    fn a_live_result_that_disagrees_with_the_save_is_ignored() {
+        use crate::live_reader::{LiveGame, LivePlayer, LiveReader};
+        let dir = tmp_dir("live_disagree");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        let reader = LiveReader::manual();
+        reader.push(LiveGame {
+            at: now_sec(),
+            players: vec![LivePlayer {
+                tag: "JUGZ!".into(),
+                display_name: String::new(),
+                steam_id: String::new(),
+                char_code: "Fle".into(),
+                entity_index: None,
+                is_cpu: false,
+                won: false,
+                wins: 0,
+                games: 1,
+            }],
+            tourney: None,
+            wins_required: None,
+        });
+        p.set_live_reader(reader);
+        let pending = PendingGame { result: ranked(true), at: now_sec(), detected_at: std::time::Instant::now() };
+        assert!(!p.try_record_pending(&pending, false), "still waits for the replay");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

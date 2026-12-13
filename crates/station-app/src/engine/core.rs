@@ -635,8 +635,12 @@ fn build(inner: &Arc<EngineInner>) -> Built {
                 snap_inner.emit_state();
             })),
         ) {
-            Ok(p) => {
+            Ok(mut p) => {
                 inner.armed.store(p.armed(), Ordering::Relaxed);
+                if cfg.live_reader {
+                    let live_log = inner.clone();
+                    p.start_live_reader(Box::new(move |m| live_log.log_line(m)));
+                }
                 producer = Some(p);
             }
             Err(e) => inner.log_line(&format!("stats setup error: {e}")),

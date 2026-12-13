@@ -135,6 +135,20 @@ Sandbert's Space when a replay needs it (cached in the out dir's
 `replay-builds/`). Until a build's schema is published, its games are
 recorded from the save and replay name alone, as before.
 
+## Reading results from the game (opt-in)
+
+Online replays often land minutes late or never, so the opponent and set
+score can lag. **Settings → Read results from the game while it runs** makes
+the station read both players, the winner and the set score straight from
+Rivals 2's memory the moment a game ends. It is read-only: it never writes
+to, attaches to or injects into the game. It finds the game's data by name
+through Unreal's reflection tables, so ordinary game patches don't break it;
+if an engine update does, it logs that and the station falls back to the
+save and replays. The save still decides who won; a live result that
+disagrees with it is ignored.
+
+To watch it on its own: `cargo run --release -p station-core --example live_watch`.
+
 ## Auto-report
 
 On by default (Settings, operator only). A set that finishes reports itself

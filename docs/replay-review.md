@@ -80,10 +80,10 @@ node tools/clips/render-clips.mjs --site ~/src/sandberts-space \
 ### One file to pass around
 
 ```bash
-node tools/clips/bundle-review.mjs reviews/2026-12-12-vs-besthamster/index.html
+node tools/clips/bundle-review.mjs reviews/2026-12-12-vs-OPPONENT/index.html
 ```
 
-writes `reviews/2026-12-12-vs-besthamster.html`, a single page with nothing
+writes `reviews/2026-12-12-vs-OPPONENT.html`, a single page with nothing
 beside it to keep. Each GIF becomes a looping H.264 video inside the page
 (about a sixth of the size, with controls to pause and scrub), and links to
 local Markdown files such as `data.md` become a section at the end of the

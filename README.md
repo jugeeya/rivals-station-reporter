@@ -165,7 +165,18 @@ if an engine update does, it logs that and the station falls back to the
 save and replays. The save still decides who won; a live result that
 disagrees with it is ignored.
 
-To watch it on its own: `cargo run --release -p station-core --example live_watch`.
+With it on, the stream overlay also shows the game in progress: openings,
+neutral wins, damage per opening, openings per kill and damage dealt for both
+players, you on the left, updated about once a second (the last game's stay
+up between games). The fighters are sampled every frame into the same
+timeline a replay decodes to, and the replay review's own analysis runs on
+it, so the numbers match `replay-review`'s for the same game. Online games
+roll back; frames the game re-simulates replace what was recorded. Turn it
+off under Settings → Stream overlay, or with `?hide=stats` on the file URL.
+
+To watch it on its own: `cargo run --release -p station-core --example live_watch`
+(prints each result and the live stats). `ue_explore` lists the game's
+classes and fields (`classes`, `props`, `find`, `dump`, `watch`).
 
 ## Auto-report
 

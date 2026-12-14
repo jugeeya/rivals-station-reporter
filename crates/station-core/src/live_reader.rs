@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::now_sec;
+use crate::replay_decode::timeline::{CharFrame, Frame, Timeline};
 
 // ------------------------------------------------------------------ results
 
@@ -697,6 +698,12 @@ struct Attached {
     component_class: Option<u64>,
     cache: Vec<u64>,
     cache_at: Option<Instant>,
+    /// In-game frame sampling (None if this build's fighters weren't found).
+    sampler: Option<FrameSampler>,
+    /// From the last snapshot: (player entity object, entity index, tag), and
+    /// the game state entity.
+    players: Vec<(u64, i64, String)>,
+    game_obj: Option<u64>,
 }
 
 impl Attached {
@@ -715,7 +722,18 @@ impl Attached {
         let player_class = class_of("RivalsPlayerEntity").ok_or("player entity class not found")?;
         let game_class = class_of("RivalsGameStateEntity").ok_or("game state class not found")?;
         let component_class = class_of("RivalsEntityComponent");
-        Ok(Attached { ue, player_class, game_class, component_class, cache: Vec::new(), cache_at: None })
+        let sampler = FrameSampler::new(&ue, game_class, player_class);
+        Ok(Attached {
+            ue,
+            player_class,
+            game_class,
+            component_class,
+            cache: Vec::new(),
+            cache_at: None,
+            sampler,
+            players: Vec::new(),
+            game_obj: None,
+        })
     }
 
     fn alive(&self) -> bool {
@@ -724,7 +742,10 @@ impl Attached {
 
     fn snapshot(&mut self) -> (Vec<PlayerSnap>, GameSnap) {
         let ue = &self.ue;
-        if self.cache_at.is_none_or(|t| t.elapsed() > Duration::from_secs(3)) {
+        // (not mid-game: the scan would stall frame sampling, and the
+        // entities don't change until the map does)
+        let stale = self.cache.iter().any(|&o| !ue.alive(o)) || self.cache.is_empty();
+        if self.cache_at.is_none_or(|t| t.elapsed() > Duration::from_secs(3)) && (!self.in_game() || stale) {
             let classes = [Some(self.player_class), Some(self.game_class), self.component_class];
             self.cache = ue
                 .objects()
@@ -752,9 +773,10 @@ impl Attached {
             v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string()
         };
         let i = |v: &serde_json::Map<String, serde_json::Value>, k: &str| v.get(k).and_then(|x| x.as_i64());
-        let players = of(self.player_class)
-            .into_iter()
-            .map(|o| {
+        let player_objs = of(self.player_class);
+        let players: Vec<PlayerSnap> = player_objs
+            .iter()
+            .map(|&o| {
                 let v = ue.fields(o, PLAYER_FIELDS);
                 PlayerSnap {
                     entity_index: entity_index.get(&o).copied(),
@@ -777,16 +799,569 @@ impl Attached {
             })
             .collect();
         // duplicates while a map loads: the one furthest along
-        let game = of(self.game_class)
+        let game_best = of(self.game_class)
             .into_iter()
-            .map(|o| ue.fields(o, GAME_FIELDS))
-            .max_by_key(|v| i(v, "CurrentSessionState").unwrap_or(0))
-            .map(|v| GameSnap {
+            .map(|o| (o, ue.fields(o, GAME_FIELDS)))
+            .max_by_key(|(_, v)| i(v, "CurrentSessionState").unwrap_or(0));
+        let game_obj = game_best.as_ref().map(|(o, _)| *o);
+        let game = game_best
+            .map(|(_, v)| GameSnap {
                 tourney: i(&v, "TourneyModeEnabled").map(|x| x != 0),
                 wins_required: i(&v, "WinsRequired"),
             })
             .unwrap_or_default();
+        self.players = player_objs
+            .iter()
+            .zip(&players)
+            .filter_map(|(&o, p)| Some((o, p.entity_index?, p.tag.clone())))
+            .collect();
+        self.game_obj = game_obj;
         (players, game)
+    }
+
+    /// Sample the fighters if a game is on (see [`FrameSampler`]).
+    fn sample(&mut self) -> Option<LiveStats> {
+        let s = self.sampler.as_mut()?;
+        s.poll(&self.ue, self.game_obj, &self.players)
+    }
+
+    fn in_game(&self) -> bool {
+        self.sampler.as_ref().is_some_and(|s| s.timeline.is_some())
+    }
+}
+
+// ------------------------------------------------------------------ live frames (in-game stats)
+//
+// While a game is on, the fighters' own entities are sampled every gameplay
+// frame into the same `Timeline` a replay decodes to (the replay is a record
+// of these very entities), and `replay_review::analyze` runs over it every
+// second: openings, neutral wins and damage per opening mean exactly what the
+// replay review means by them.
+
+/// How a field's bytes read.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    I32,
+    U8,
+    F32,
+    Vec2,
+    Vec3,
+    SoftPath,
+}
+
+/// A field resolved to its offset from the start of the object.
+#[derive(Clone, Copy, Debug)]
+struct Leaf {
+    off: u64,
+    kind: Kind,
+    /// Element size, for fixed arrays (`JoystickHistory`).
+    stride: u64,
+}
+
+impl<P: Proc> Ue<P> {
+    fn struct_of(&self, p: &Prop) -> u64 {
+        self.m.u64(p.ptr + PROP_STRUCT_OR_INNER)
+    }
+    /// `"HitData.LastHitboxData.LastHitboxPlayerIndex"` from struct `st`,
+    /// SnapNet `Value` / `EntityIndex` wrappers unwrapped.
+    fn leaf(&self, st: u64, path: &str) -> Option<Leaf> {
+        let segs: Vec<&str> = path.split('.').collect();
+        let (mut cur, mut off) = (st, 0u64);
+        for (k, seg) in segs.iter().enumerate() {
+            let p = self.props(cur).into_iter().find(|f| f.name == *seg)?;
+            off += p.offset;
+            if k + 1 < segs.len() {
+                if p.class != "StructProperty" {
+                    return None;
+                }
+                cur = self.struct_of(&p);
+                continue;
+            }
+            let stride = self.m.i32(p.ptr + PROP_ELEMENT_SIZE).max(0) as u64;
+            let (o, kind) = self.value_kind(&p, 0)?;
+            return Some(Leaf { off: off + o, kind, stride });
+        }
+        None
+    }
+    fn value_kind(&self, p: &Prop, depth: u32) -> Option<(u64, Kind)> {
+        match p.class.as_str() {
+            "IntProperty" => Some((0, Kind::I32)),
+            "BoolProperty" | "ByteProperty" | "EnumProperty" => Some((0, Kind::U8)),
+            "FloatProperty" => Some((0, Kind::F32)),
+            "StructProperty" if depth < 3 => {
+                let st = self.struct_of(p);
+                match self.obj_name(st).as_str() {
+                    "Vector2D" => Some((0, Kind::Vec2)),
+                    "Vector" => Some((0, Kind::Vec3)),
+                    "SoftObjectPath" => Some((0, Kind::SoftPath)),
+                    s if s.starts_with("SnapNetProperty") => {
+                        let fields = self.props(st);
+                        let v = fields
+                            .iter()
+                            .find(|f| f.name == "EntityIndex")
+                            .or_else(|| fields.iter().find(|f| f.name == "Value"))?;
+                        let (o, k) = self.value_kind(v, depth + 1)?;
+                        Some((v.offset + o, k))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+    fn class_named(&self, all: &[u64], n: &str) -> Option<u64> {
+        all.iter().copied().find(|&o| self.obj_name(o) == n && self.obj_name(self.m.u64(o + OBJ_CLASS)) == "Class")
+    }
+}
+
+/// An object's bytes, read once per frame.
+struct Buf(Vec<u8>);
+
+impl Buf {
+    fn at<const N: usize>(&self, o: u64) -> [u8; N] {
+        let o = o as usize;
+        self.0.get(o..o + N).and_then(|s| s.try_into().ok()).unwrap_or([0; N])
+    }
+    fn i(&self, l: Option<Leaf>) -> i64 {
+        self.i_at(l, 0)
+    }
+    fn i_at(&self, l: Option<Leaf>, idx: u64) -> i64 {
+        let Some(l) = l else { return 0 };
+        let o = l.off + idx * l.stride;
+        match l.kind {
+            Kind::I32 => i32::from_le_bytes(self.at(o)) as i64,
+            Kind::U8 => self.at::<1>(o)[0] as i64,
+            Kind::F32 => f32::from_le_bytes(self.at(o)) as i64,
+            _ => 0,
+        }
+    }
+    fn opt_i(&self, l: Option<Leaf>) -> Option<i64> {
+        l.map(|_| self.i(l))
+    }
+    fn f(&self, l: Option<Leaf>) -> f64 {
+        match l {
+            Some(Leaf { kind: Kind::F32, off, .. }) => f32::from_le_bytes(self.at(off)) as f64,
+            _ => self.i(l) as f64,
+        }
+    }
+    fn v2_at(&self, l: Option<Leaf>, idx: u64) -> (f64, f64) {
+        let Some(l) = l else { return (0.0, 0.0) };
+        let o = l.off + idx * l.stride;
+        (f64::from_le_bytes(self.at(o)), f64::from_le_bytes(self.at(o + 8)))
+    }
+    fn v2(&self, l: Option<Leaf>) -> (f64, f64) {
+        self.v2_at(l, 0)
+    }
+    fn u64(&self, o: u64) -> u64 {
+        u64::from_le_bytes(self.at(o))
+    }
+}
+
+/// Every field a [`CharFrame`] is built from, on the character entity.
+struct CharLayout {
+    size: u64,
+    root: Option<u64>,
+    component: Option<u64>,
+    rel_loc: Option<Leaf>,
+    entity_index: Option<Leaf>,
+    player_entity: Option<Leaf>,
+    velocity: Option<Leaf>,
+    knockback: Option<Leaf>,
+    damage: Option<Leaf>,
+    state: Option<Leaf>,
+    state_timer: Option<Leaf>,
+    anim: Option<Leaf>,
+    window: Option<Leaf>,
+    window_timer: Option<Leaf>,
+    grounded: Option<Leaf>,
+    facing: Option<Leaf>,
+    hitstun: Option<Leaf>,
+    hitpause: Option<Leaf>,
+    di_angle: Option<Leaf>,
+    last_hit_by: Option<Leaf>,
+    last_hit_damage: Option<Leaf>,
+    last_hit_attack: Option<Leaf>,
+    last_hit_host: Option<Leaf>,
+    dup_attack: Option<Leaf>,
+    shield_hp: Option<Leaf>,
+    intangible: Option<Leaf>,
+    invulnerable: Option<Leaf>,
+    inputs_down: Option<Leaf>,
+    joy_index: Option<Leaf>,
+    joy_history: Option<Leaf>,
+    landing_lag: Option<Leaf>,
+}
+
+impl CharLayout {
+    fn resolve<P: Proc>(ue: &Ue<P>, all: &[u64], char_class: u64) -> Option<CharLayout> {
+        let l = |p: &str| ue.leaf(char_class, p);
+        let obj = |n: &str| ue.props(char_class).into_iter().find(|f| f.name == n).map(|f| f.offset);
+        let scene = ue.class_named(all, "SceneComponent");
+        let snap_comp = ue.class_named(all, "SnapNetEntityComponent");
+        let mut c = CharLayout {
+            size: 0,
+            root: obj("RootSceneComponent"),
+            component: obj("entityComponent"),
+            rel_loc: scene.and_then(|s| ue.leaf(s, "RelativeLocation")),
+            entity_index: snap_comp.and_then(|s| ue.leaf(s, "EntityIndex")),
+            player_entity: l("PlayerEntityIndex"),
+            velocity: l("Velocity"),
+            knockback: l("KnockbackVelocity"),
+            damage: l("HitData.Damage"),
+            state: l("State"),
+            state_timer: l("StateTimer"),
+            anim: l("FrameStartAnimation"),
+            window: l("Window"),
+            window_timer: l("WindowTimer"),
+            grounded: l("bGrounded"),
+            facing: l("FacingDirection"),
+            hitstun: l("HitData.HitstunDuration"),
+            hitpause: l("HitpauseRemaining"),
+            di_angle: l("HitpauseJoystickAngle"),
+            last_hit_by: l("HitData.LastHitboxData.LastHitboxPlayerIndex"),
+            last_hit_damage: l("HitData.LastHitboxData.LastHitboxDamage"),
+            last_hit_attack: l("HitData.Attack"),
+            last_hit_host: l("HitData.LastHitboxData.LastHitboxHostEntityIndex"),
+            dup_attack: l("HitData.DuplicateAttackCount"),
+            shield_hp: l("ShieldHP"),
+            intangible: l("IntangibilityFrames"),
+            invulnerable: l("InvulnerabilityFrames"),
+            inputs_down: l("InputHistory.InputsDown"),
+            joy_index: l("InputHistory.LatestJoystickIndex"),
+            joy_history: l("InputHistory.JoystickHistory"),
+            landing_lag: l("MovementData.LandingLagDuration"),
+        };
+        // the essentials; the rest read as 0 if a patch renamed them
+        c.damage?;
+        c.state?;
+        c.player_entity?;
+        let leaves = [
+            c.velocity, c.knockback, c.damage, c.state, c.state_timer, c.anim, c.window, c.window_timer, c.grounded,
+            c.facing, c.hitstun, c.hitpause, c.di_angle, c.last_hit_by, c.last_hit_damage, c.last_hit_attack,
+            c.last_hit_host, c.dup_attack, c.shield_hp, c.intangible, c.invulnerable, c.inputs_down, c.joy_index,
+            c.landing_lag, c.player_entity,
+        ];
+        let mut end = leaves.iter().flatten().map(|l| l.off + 0x20).max().unwrap_or(0);
+        if let Some(j) = c.joy_history {
+            end = end.max(j.off + j.stride * 8);
+        }
+        for o in [c.root, c.component].into_iter().flatten() {
+            end = end.max(o + 8);
+        }
+        c.size = end;
+        Some(c)
+    }
+
+    fn frame<P: Proc>(&self, ue: &Ue<P>, o: u64, stocks: Option<i64>) -> Option<(i64, CharFrame)> {
+        let b = Buf(ue.m.bytes(o, self.size as usize)?);
+        let (x, y) = match (self.root, self.rel_loc) {
+            (Some(r), Some(l)) => {
+                let rc = b.u64(r);
+                let v = ue.m.bytes(rc + l.off, 24).unwrap_or_default();
+                let d = |k: usize| v.get(k..k + 8).map_or(0.0, |s| f64::from_le_bytes(s.try_into().unwrap()));
+                (d(0), d(16)) // UE X across the stage, Z up
+            }
+            _ => (0.0, 0.0),
+        };
+        let entity = match (self.component, self.entity_index) {
+            (Some(c), Some(l)) => ue.m.i32(b.u64(c) + l.off) as i64,
+            _ => -1,
+        };
+        let anim = match self.anim {
+            Some(l) if l.kind == Kind::SoftPath => {
+                let (pk, an) = (u32::from_le_bytes(b.at(l.off)), u32::from_le_bytes(b.at(l.off + 8)));
+                if pk == 0 && an == 0 {
+                    String::new()
+                } else {
+                    format!("{}.{}", ue.name(pk), ue.name(an))
+                }
+            }
+            _ => String::new(),
+        };
+        let (vx, vy) = b.v2(self.velocity);
+        let (kbx, kby) = b.v2(self.knockback);
+        let ji = b.i(self.joy_index).clamp(0, 7) as u64;
+        Some((
+            b.i(self.player_entity),
+            CharFrame {
+                x,
+                y,
+                vx,
+                vy,
+                kbx,
+                kby,
+                damage: b.i(self.damage),
+                stocks,
+                state: b.i(self.state),
+                state_timer: b.i(self.state_timer),
+                anim,
+                window: b.i(self.window),
+                window_timer: b.i(self.window_timer),
+                grounded: b.i(self.grounded) != 0,
+                facing: b.i(self.facing),
+                hitstun: b.i(self.hitstun),
+                hitpause: b.i(self.hitpause),
+                di_angle: b.opt_i(self.di_angle).unwrap_or(-1),
+                last_hit_by: b.opt_i(self.last_hit_by).unwrap_or(-1),
+                last_hit_damage: b.i(self.last_hit_damage),
+                last_hit_attack: b.i(self.last_hit_attack),
+                shield_hp: b.f(self.shield_hp),
+                intangible: b.i(self.intangible),
+                invulnerable: b.i(self.invulnerable),
+                inputs_down: b.i(self.inputs_down),
+                stick: b.v2_at(self.joy_history, ji),
+                landing_lag: b.i(self.landing_lag),
+                entity,
+                last_hit_host: b.opt_i(self.last_hit_host).unwrap_or(-1),
+                dup_attack: b.i(self.dup_attack).max(0),
+            },
+        ))
+    }
+}
+
+/// One player's numbers for the current game, for the stream overlay.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct LivePlayerStats {
+    pub slot: i64,
+    pub tag: String,
+    pub character: String,
+    pub percent: i64,
+    pub stocks: Option<i64>,
+    pub openings: usize,
+    /// Openings that started from neutral.
+    pub neutral_wins: usize,
+    pub damage_dealt: i64,
+    pub damage_per_opening: f64,
+    pub openings_per_kill: Option<f64>,
+    pub kills: usize,
+    pub hits: usize,
+}
+
+/// The game in progress (or the one that just ended), for the overlay.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct LiveStats {
+    /// A game is being played right now.
+    pub in_game: bool,
+    pub gameplay_frame: i64,
+    pub players: Vec<LivePlayerStats>,
+}
+
+impl LiveStats {
+    pub fn from_timeline(t: &Timeline, tags: &HashMap<i64, String>, in_game: bool) -> LiveStats {
+        let r = crate::replay_review::analyze(t, None);
+        let last = t.frames.last();
+        let players = t
+            .fighters
+            .iter()
+            .map(|f| {
+                let s = r.stats.get(&(f.slot as usize)).cloned().unwrap_or_default();
+                let cur = last.and_then(|fr| fr.chars.get(f.slot as usize)).and_then(|c| c.as_ref());
+                LivePlayerStats {
+                    slot: f.slot,
+                    tag: tags.get(&f.slot).cloned().unwrap_or_default(),
+                    character: f.character.clone(),
+                    percent: cur.map_or(0, |c| c.damage),
+                    stocks: cur.and_then(|c| c.stocks),
+                    openings: s.openings,
+                    neutral_wins: r
+                        .openings
+                        .iter()
+                        .filter(|o| o.attacker == f.slot as usize && o.phase == "neutral")
+                        .count(),
+                    damage_dealt: s.damage_dealt,
+                    damage_per_opening: s.damage_per_opening,
+                    openings_per_kill: s.openings_per_kill,
+                    kills: s.kills,
+                    hits: s.hits,
+                }
+            })
+            .collect();
+        LiveStats { in_game, gameplay_frame: last.map_or(-1, |f| f.gameplay_frame), players }
+    }
+}
+
+/// `"Fleet_C"` / `"BP_Fleet_C"` -> `"fleet"`, as the replay names fighters.
+fn fighter_name(class: &str) -> String {
+    class.trim_end_matches("_C").trim_start_matches("BP_").to_lowercase()
+}
+
+/// The furthest back (frames) a rollback is taken to go; past that the
+/// counter restarting means a new game.
+const ROLLBACK_MAX: i64 = 600;
+
+/// Samples the fighters every gameplay frame while a game is on.
+struct FrameSampler {
+    layout: CharLayout,
+    char_classes: HashMap<u64, bool>,
+    char_base: u64,
+    stocks: Option<Leaf>,
+    player_comp: HashMap<u64, i64>,
+    gameplay_frame: Option<Leaf>,
+    session_state: Option<Leaf>,
+    chars: Vec<u64>,
+    chars_at: Option<Instant>,
+    timeline: Option<Timeline>,
+    tags: HashMap<i64, String>,
+    last_gf: i64,
+    analyzed_at: Option<Instant>,
+}
+
+impl FrameSampler {
+    fn new<P: Proc>(ue: &Ue<P>, game_class: u64, player_class: u64) -> Option<FrameSampler> {
+        let all = ue.objects();
+        let char_base = ue.class_named(&all, "RivalsCharacterEntity")?;
+        Some(FrameSampler {
+            layout: CharLayout::resolve(ue, &all, char_base)?,
+            char_classes: HashMap::new(),
+            char_base,
+            stocks: ue.leaf(player_class, "StocksRemaining"),
+            player_comp: HashMap::new(),
+            gameplay_frame: ue.leaf(game_class, "GameplaySession.GameplayFrame"),
+            session_state: ue.leaf(game_class, "CurrentSessionState"),
+            chars: Vec::new(),
+            chars_at: None,
+            timeline: None,
+            tags: HashMap::new(),
+            last_gf: -1,
+            analyzed_at: None,
+        })
+    }
+
+    fn is_char<P: Proc>(&mut self, ue: &Ue<P>, class: u64) -> bool {
+        if let Some(&b) = self.char_classes.get(&class) {
+            return b;
+        }
+        let mut s = class;
+        let mut n = 0;
+        let mut yes = false;
+        while s != 0 && n < 16 {
+            if s == self.char_base {
+                yes = true;
+                break;
+            }
+            s = ue.m.u64(s + STRUCT_SUPER);
+            n += 1;
+        }
+        self.char_classes.insert(class, yes);
+        yes
+    }
+
+    fn refresh_chars<P: Proc>(&mut self, ue: &Ue<P>) {
+        let all = ue.objects();
+        let mut out = Vec::new();
+        for o in all {
+            let c = ue.m.u64(o + OBJ_CLASS);
+            if self.is_char(ue, c) && !ue.obj_name(o).starts_with("Default__") {
+                out.push(o);
+            }
+        }
+        self.chars = out;
+        self.chars_at = Some(Instant::now());
+    }
+
+    /// One poll: `Some(stats)` when there's something new to show.
+    fn poll<P: Proc>(
+        &mut self,
+        ue: &Ue<P>,
+        game: Option<u64>,
+        players: &[(u64, i64, String)],
+    ) -> Option<LiveStats> {
+        let read = |g: u64| {
+            let gb = Buf(ue.m.bytes(g, (self.gameplay_frame?.off.max(self.session_state?.off) + 8) as usize)?);
+            Some((gb.i(self.session_state), gb.i(self.gameplay_frame)))
+        };
+        let (state, gf) = game.filter(|&g| ue.alive(g)).and_then(read).unwrap_or((0, -1));
+        if state != 4 {
+            // a game just ended: one last pass, then the overlay goes back
+            self.last_gf = -1;
+            let t = self.timeline.take()?;
+            // research aid: RSR_LIVE_DEBUG=<dir> saves each game's live
+            // timeline there, to compare with the replay's
+            if let Some(dir) = std::env::var_os("RSR_LIVE_DEBUG") {
+                let path = std::path::Path::new(&dir).join(format!("live-timeline-{}.json", now_sec()));
+                let _ = std::fs::write(path, serde_json::to_vec(&t).unwrap_or_default());
+            }
+            return Some(LiveStats::from_timeline(&t, &self.tags, false));
+        }
+        if gf == self.last_gf {
+            return None;
+        }
+        // Online games roll back: the frame counter steps back a few frames
+        // and the game re-simulates them faster than we can sample. Frames
+        // seen again replace what was recorded (see the push below); ones
+        // re-simulated unseen keep the earlier, predicted copy rather than
+        // leaving a hole. Only a big jump back is a new game (normally the
+        // results screen in between has already closed the last one).
+        if (gf < self.last_gf && self.last_gf - gf > ROLLBACK_MAX) || self.timeline.is_none() {
+            self.timeline = Some(Timeline {
+                protocol: "live".into(),
+                stage: String::new(),
+                tick_rate: 60,
+                fighters: Vec::new(),
+                frames: Vec::new(),
+                effects: Vec::new(),
+                attack_names: Vec::new(),
+                broken_chunks: 0,
+            });
+            self.chars_at = None;
+        }
+        self.last_gf = gf;
+        // A full object scan takes a few hundred ms (frames go unsampled
+        // meanwhile), so only when a fighter is missing or gone, at most
+        // once a second.
+        let need = self.chars.is_empty()
+            || self.timeline.as_ref().is_some_and(|t| t.fighters.len() < 2)
+            || self.chars.iter().any(|&o| !ue.alive(o));
+        if self.chars_at.is_none() || (need && self.chars_at.is_none_or(|t| t.elapsed() > Duration::from_secs(1))) {
+            self.refresh_chars(ue);
+            self.player_comp = players.iter().map(|(o, e, _)| (*o, *e)).collect();
+            self.tags = players.iter().map(|(_, e, t)| (e - 1, t.clone())).collect();
+        }
+        let stocks: HashMap<i64, Option<i64>> = players
+            .iter()
+            .map(|(o, e, _)| (e - 1, self.stocks.map(|l| ue.m.i32(o + l.off) as i64)))
+            .collect();
+        let mut cs: Vec<Option<CharFrame>> = vec![None; 4];
+        let mut by_slot: Vec<(i64, i64, CharFrame, u64)> = Vec::new();
+        for &o in &self.chars {
+            if !ue.alive(o) {
+                continue;
+            }
+            if let Some((pe, cf)) = self.layout.frame(ue, o, None) {
+                if pe >= 1 {
+                    by_slot.push((pe - 1, cf.entity, cf, o));
+                }
+            }
+        }
+        // the lowest entity index per slot is the fighter (others are clones)
+        by_slot.sort_by_key(|(s, e, _, _)| (*s, *e));
+        let t = self.timeline.as_mut()?;
+        for (slot, _, mut cf, o) in by_slot {
+            let Some(cell) = cs.get_mut(slot as usize) else { continue };
+            if cell.is_some() {
+                continue;
+            }
+            cf.stocks = stocks.get(&slot).copied().flatten();
+            if !t.fighters.iter().any(|f| f.slot == slot) {
+                t.fighters.push(crate::replay_decode::timeline::Fighter {
+                    slot,
+                    character: fighter_name(&ue.obj_name(ue.m.u64(o + OBJ_CLASS))),
+                    tag: self.tags.get(&slot).cloned(),
+                    online_name: None,
+                });
+            }
+            *cell = Some(cf);
+        }
+        let frame = Frame { ms: gf as f64 * 1000.0 / 60.0, gameplay_frame: gf, chars: cs };
+        match t.frames.binary_search_by_key(&gf, |f| f.gameplay_frame) {
+            Ok(i) => t.frames[i] = frame,
+            Err(i) => t.frames.insert(i, frame),
+        }
+        if self.analyzed_at.is_none_or(|a| a.elapsed() > Duration::from_secs(1)) {
+            self.analyzed_at = Some(Instant::now());
+            return Some(LiveStats::from_timeline(t, &self.tags, true));
+        }
+        None
     }
 }
 
@@ -798,6 +1373,7 @@ pub type LiveLog = Box<dyn Fn(&str) + Send + Sync>;
 /// queue up for [`LiveReader::take_near`]. Stops when dropped.
 pub struct LiveReader {
     games: Arc<Mutex<VecDeque<LiveGame>>>,
+    stats: Arc<Mutex<Option<LiveStats>>>,
     status: Arc<Mutex<String>>,
     stop: Arc<AtomicBool>,
 }
@@ -809,18 +1385,20 @@ impl LiveReader {
         let games = Arc::new(Mutex::new(VecDeque::new()));
         let status = Arc::new(Mutex::new("waiting for Rivals 2".to_string()));
         let stop = Arc::new(AtomicBool::new(false));
-        let (g, st, sp) = (games.clone(), status.clone(), stop.clone());
+        let stats = Arc::new(Mutex::new(None));
+        let (g, st, sp, ls) = (games.clone(), status.clone(), stop.clone(), stats.clone());
         std::thread::Builder::new()
             .name("live-reader".into())
-            .spawn(move || run(g, st, sp, log))
+            .spawn(move || run(g, st, sp, ls, log))
             .ok();
-        Self { games, status, stop }
+        Self { games, stats, status, stop }
     }
 
     /// A reader fed by hand (tests).
     pub fn manual() -> Self {
         Self {
             games: Arc::new(Mutex::new(VecDeque::new())),
+            stats: Arc::new(Mutex::new(None)),
             status: Arc::new(Mutex::new("manual".into())),
             stop: Arc::new(AtomicBool::new(true)),
         }
@@ -828,6 +1406,16 @@ impl LiveReader {
 
     pub fn push(&self, g: LiveGame) {
         self.games.lock().unwrap().push_back(g);
+    }
+
+    /// The current game's stats (in_game), or the last game's once it ended.
+    pub fn stats(&self) -> Option<LiveStats> {
+        self.stats.lock().unwrap().clone()
+    }
+
+    /// Set the stats by hand (tests).
+    pub fn set_stats(&self, s: Option<LiveStats>) {
+        *self.stats.lock().unwrap() = s;
     }
 
     pub fn status(&self) -> String {
@@ -855,7 +1443,16 @@ impl Drop for LiveReader {
     }
 }
 
-fn run(games: Arc<Mutex<VecDeque<LiveGame>>>, status: Arc<Mutex<String>>, stop: Arc<AtomicBool>, log: LiveLog) {
+/// Between polls while a game is on: about four samples per 60 Hz frame.
+const FRAME_POLL: Duration = Duration::from_millis(4);
+
+fn run(
+    games: Arc<Mutex<VecDeque<LiveGame>>>,
+    status: Arc<Mutex<String>>,
+    stop: Arc<AtomicBool>,
+    stats: Arc<Mutex<Option<LiveStats>>>,
+    log: LiveLog,
+) {
     let set_status = |s: &str| *status.lock().unwrap() = s.to_string();
     let mut last_err = String::new();
     let mut fails = 0u32;
@@ -882,7 +1479,16 @@ fn run(games: Arc<Mutex<VecDeque<LiveGame>>>, status: Arc<Mutex<String>>, stop: 
         log("live reader: attached to Rivals 2");
         set_status("reading Rivals 2");
         let mut tracker = Tracker::default();
+        let mut next_snap = Instant::now();
         while !stop.load(Ordering::Relaxed) && att.alive() {
+            if let Some(s) = att.sample() {
+                *stats.lock().unwrap() = Some(s);
+            }
+            if Instant::now() < next_snap {
+                std::thread::sleep(if att.in_game() { FRAME_POLL } else { next_snap - Instant::now() });
+                continue;
+            }
+            next_snap = Instant::now() + LiveReader::POLL;
             let (players, game) = att.snapshot();
             if let Some(g) = tracker.observe(&players, &game, Instant::now()) {
                 let w = g.players.iter().find(|p| p.won);
@@ -897,7 +1503,6 @@ fn run(games: Arc<Mutex<VecDeque<LiveGame>>>, status: Arc<Mutex<String>>, stop: 
                 ));
                 games.lock().unwrap().push_back(g);
             }
-            sleep_unless(&stop, LiveReader::POLL);
         }
         set_status("waiting for Rivals 2");
     }

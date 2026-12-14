@@ -9,36 +9,60 @@
   background is transparent). It re-reads overlay-data.js next to it every
   second, so nothing needs refreshing. What it shows is set in the app's
   Settings > Stream overlay; on the file URL, ?hide=set / ?hide=record
-  (comma-separate both) and ?scale=1.5 override those. Safe to delete: the
-  app rewrites it.
+  / ?hide=stats (comma-separate several) and ?scale=1.5 override those.
+  Safe to delete: the app rewrites it.
+
+  Layout: one line of session numbers (games, record, the live set score),
+  and under it the current game's stats, you on the left; between games the
+  last game's stay up.
 -->
 <style>
-  :root { --ink: #f4f3ff; --dim: #a9a7c9; --accent: #818cf8; --live: #34d399; --panel: rgba(17, 16, 40, .86); }
+  :root { --ink: #f4f3ff; --dim: #a9a7c9; --accent: #818cf8; --live: #34d399; --panel: rgba(17, 16, 40, .86); --edge: rgba(129, 140, 248, .45); }
   html, body { margin: 0; background: transparent; overflow: hidden; }
   body { font-family: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif; color: var(--ink); }
-  #wrap { position: fixed; top: 96px; right: 24px; transform-origin: top right; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  .chip { display: flex; align-items: baseline; gap: 12px; padding: 10px 20px; background: var(--panel); border: 1px solid rgba(129, 140, 248, .45); border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
-  .label { font-size: 15px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
-  .count { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-  .count.bump { animation: bump .5s ease-out; }
-  @keyframes bump { 0% { transform: scale(1.35); color: var(--accent); } 100% { transform: scale(1); } }
-  .set { display: none; align-items: center; gap: 10px; padding: 6px 16px; background: var(--panel); border-radius: 10px; font-size: 20px; font-weight: 600; max-width: 560px; }
-  .set.on { display: flex; }
-  .set .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live); flex: none; }
-  .set .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .set .score { font-variant-numeric: tabular-nums; color: var(--accent); }
-  .rec { display: none; align-items: baseline; gap: 18px; padding: 6px 16px; background: var(--panel); border-radius: 10px; font-size: 20px; font-weight: 600; }
-  .rec.on { display: flex; }
-  .rec .k { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); margin-right: 6px; }
-  .rec .pct { color: var(--accent); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  #wrap { position: fixed; top: 96px; right: 24px; transform-origin: top right; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 360px; }
   #wrap.stale { opacity: .35; }
+  .k { font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* session line */
+  .line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 8px 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; font-size: 20px; font-weight: 700; }
+  .line .part { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+  .line .part.off { display: none; }
+  .line .pct { color: var(--accent); font-size: 15px; }
+  .line .bump { animation: bump .5s ease-out; display: inline-block; }
+  @keyframes bump { 0% { transform: scale(1.35); color: var(--accent); } 100% { transform: scale(1); } }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live); align-self: center; }
+
+  /* stats */
+  .stats { padding: 10px 16px 8px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); transition: opacity .35s ease; }
+  .stats.off { display: none; }
+  .stats.last { opacity: .8; }
+  .stats table { border-collapse: collapse; width: 100%; }
+  .stats th { padding: 0 0 6px; font-weight: 600; }
+  .stats th.l { text-align: left; } .stats th.r { text-align: right; } .stats th.c { text-align: center; }
+  .stats th .who { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+  .stats th .who.me { color: var(--ink); }
+  .stats th .who.opp { color: var(--dim); }
+  .stats th .state { display: inline-flex; align-items: center; gap: 6px; }
+  .stats td { padding: 2px 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stats td.k { text-align: center; padding: 2px 14px; white-space: nowrap; font-size: 12px; font-weight: 600; }
+  .stats td.a { text-align: left; } .stats td.b { text-align: right; }
+  .stats td.up { color: var(--accent); }
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div class="chip"><span class="label" id="label">Games this session</span><span class="count" id="count">0</span></div>
-  <div class="rec" id="rec"><span><span class="k">Games</span><span id="gRec"></span><span class="pct" id="gPct"></span></span><span><span class="k">Sets</span><span id="sRec"></span><span class="pct" id="sPct"></span></span></div>
-  <div class="set" id="set"><span class="dot"></span><span class="name" id="p1"></span><span class="score" id="score"></span><span class="name" id="p2"></span></div>
+  <div class="line" id="line">
+    <span class="part"><span class="num" id="games">0</span><span class="k" id="gamesLabel">games</span></span>
+    <span class="part" id="rec"><span class="k">W-L</span><span class="num" id="gRec"></span><span class="pct num" id="gPct"></span></span>
+    <span class="part" id="sets"><span class="k">Sets</span><span class="num" id="sRec"></span></span>
+    <span class="part off" id="set"><span class="dot"></span><span class="k">Set</span><span class="num" id="score"></span></span>
+  </div>
+  <div class="stats off" id="stats"><table>
+    <thead><tr><th class="l"><span class="who me" id="ca"></span></th><th class="c"><span class="k state" id="state"></span></th><th class="r"><span class="who opp" id="cb"></span></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
 </div>
 <script>
 (function () {
@@ -47,52 +71,77 @@
   // URL options win over the app's settings (sent as d.display)
   var qScale = parseFloat(q.get('scale'));
   var qHide = q.has('hide') ? (q.get('hide') || '').split(',') : null;
-  var recEl = document.getElementById('rec');
-  function pct(w, l) { return w + l > 0 ? Math.round(100 * w / (w + l)) + '%' : '-'; }
-  var countEl = document.getElementById('count');
-  var setEl = document.getElementById('set');
+  function $(id) { return document.getElementById(id); }
+  function pct(w, l) { return w + l > 0 ? Math.round(100 * w / (w + l)) + '%' : ''; }
+  function esc(s) { var e = document.createElement('span'); e.textContent = s == null ? '' : String(s); return e.innerHTML; }
   var last = null;
+
+  var ROWS = [
+    ['Openings', 'openings', true],
+    ['Neutral wins', 'neutralWins', true],
+    ['Dmg / opening', 'damagePerOpening', true],
+    ['Openings / kill', 'openingsPerKill', false],
+    ['Damage', 'damageDealt', true],
+  ];
 
   function render(d) {
     if (!d) return;
     var disp = d.display || {};
-    var hideSet = qHide ? qHide.indexOf('set') >= 0 : disp.showSet === false;
-    var hideRec = qHide ? qHide.indexOf('record') >= 0 : disp.showRecord === false;
+    var hidden = function (k, flag) { return qHide ? qHide.indexOf(k) >= 0 : disp[flag] === false; };
     var scale = qScale > 0 ? qScale : (Number(disp.scale) > 0 ? Number(disp.scale) : 1);
     wrap.style.transform = scale === 1 ? '' : 'scale(' + scale + ')';
+
+    // session line
     var n = Number(d.sessionGames) || 0;
-    if (last !== null && n !== last) {
-      countEl.classList.remove('bump');
-      void countEl.offsetWidth;
-      countEl.classList.add('bump');
-    }
+    var gEl = $('games');
+    if (last !== null && n !== last) { gEl.classList.remove('bump'); void gEl.offsetWidth; gEl.classList.add('bump'); }
     last = n;
-    countEl.textContent = String(n);
-    document.getElementById('label').textContent = n === 1 ? 'Game this session' : 'Games this session';
-
-    var r = d.record;
-    if (r && !hideRec) {
-      document.getElementById('gRec').textContent = r.gameWins + '-' + r.gameLosses;
-      document.getElementById('gPct').textContent = pct(r.gameWins, r.gameLosses);
-      document.getElementById('sRec').textContent = r.setWins + '-' + r.setLosses;
-      document.getElementById('sPct').textContent = pct(r.setWins, r.setLosses);
-      recEl.classList.add('on');
-    } else {
-      recEl.classList.remove('on');
+    gEl.textContent = String(n);
+    $('gamesLabel').textContent = n === 1 ? 'game' : 'games';
+    var r = d.record, showRec = r && !hidden('record', 'showRecord');
+    $('rec').classList.toggle('off', !showRec);
+    $('sets').classList.toggle('off', !showRec || !(r.setWins + r.setLosses));
+    if (showRec) {
+      $('gRec').textContent = r.gameWins + '-' + r.gameLosses;
+      $('gPct').textContent = pct(r.gameWins, r.gameLosses);
+      $('sRec').textContent = r.setWins + '-' + r.setLosses;
     }
 
-    var live = d.live;
-    if (live && !hideSet && live.players && live.players.length === 2) {
-      document.getElementById('p1').textContent = live.players[0].tag;
-      document.getElementById('p2').textContent = live.players[1].tag;
-      document.getElementById('score').textContent = live.players[0].wins + ' - ' + live.players[1].wins;
-      setEl.classList.add('on');
-    } else {
-      setEl.classList.remove('on');
-    }
+    // live set score, you first (matched by the record's tag)
+    var live = d.live, me = r && r.tag;
+    var sp = live && live.players && live.players.length === 2 ? live.players.slice() : null;
+    if (sp && me && sp[1].tag === me && sp[0].tag !== me) sp.reverse();
+    var showSet = sp && !hidden('set', 'showSet');
+    $('set').classList.toggle('off', !showSet);
+    if (showSet) $('score').textContent = sp[0].wins + '-' + sp[1].wins;
+
+    // stats: the game in progress, else the last one
+    var g = d.game;
+    var showStats = g && g.players && g.players.length === 2 && !hidden('stats', 'showStats');
+    $('stats').classList.toggle('off', !showStats);
+    if (showStats) renderGame(g);
+
     // The app rewrites this every tick; a long silence means it was closed.
     var age = Date.now() / 1000 - (Number(d.updatedAt) || 0);
     wrap.classList.toggle('stale', age > 30);
+  }
+
+  function renderGame(g) {
+    var a = g.players[0], b = g.players[1];
+    $('ca').textContent = a.character || 'you';
+    $('cb').textContent = b.character || '';
+    $('state').innerHTML = g.inGame ? '<span class="dot"></span>Live' : 'Last game';
+    $('stats').classList.toggle('last', !g.inGame);
+    var html = '';
+    ROWS.forEach(function (row) {
+      var va = a[row[1]], vb = b[row[1]];
+      var na = typeof va === 'number', nb = typeof vb === 'number';
+      // the better side: higher, or lower for openings per kill
+      var aUp = na && nb && (row[2] ? va > vb : va < vb), bUp = na && nb && (row[2] ? vb > va : vb < va);
+      html += '<tr><td class="a' + (aUp ? ' up' : '') + '">' + (na ? esc(va) : '-') + '</td><td class="k">' + row[0] +
+        '</td><td class="b' + (bUp ? ' up' : '') + '">' + (nb ? esc(vb) : '-') + '</td></tr>';
+    });
+    $('rows').innerHTML = html;
   }
 
   function load() {

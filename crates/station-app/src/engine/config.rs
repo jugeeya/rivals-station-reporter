@@ -50,6 +50,8 @@ pub struct Config {
     /// Stream overlay lines; a `?hide=` on the file URL overrides these.
     pub overlay_show_record: bool,
     pub overlay_show_set: bool,
+    /// Switch to the current game's stats while one is on (live reader only).
+    pub overlay_show_stats: bool,
     /// Stream overlay size; a `?scale=` on the file URL overrides it.
     pub overlay_scale: f64,
     /// Opt-in: read each game's result from the running game's memory
@@ -77,6 +79,7 @@ impl Default for Config {
             overlay_tag: String::new(),
             overlay_show_record: true,
             overlay_show_set: true,
+            overlay_show_stats: true,
             overlay_scale: 1.0,
             live_reader: false,
         }

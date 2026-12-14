@@ -157,6 +157,7 @@ impl EngineInner {
         &self,
         live_count: u64,
         live_tallies: &HashMap<String, Tally>,
+        stats: Option<&station_core::live_reader::LiveStats>,
         last: &mut Option<(String, i64)>,
     ) {
         let cfg = self.cfg.lock().unwrap().clone();
@@ -172,6 +173,7 @@ impl EngineInner {
             &snap,
             cfg.station,
             &overlay::Prefs::from_config(&cfg),
+            stats,
         );
         *self.overlay_inputs.lock().unwrap() = (games, tallies);
         let first = last.is_none();
@@ -467,7 +469,7 @@ impl EngineInner {
         let (games, tallies) = self.overlay_inputs.lock().unwrap().clone();
         let cfg = self.cfg.lock().unwrap().clone();
         let snap = self.snapshot.lock().unwrap().clone();
-        overlay::data_body(games, &tallies, &snap, cfg.station, prefs)
+        overlay::data_body(games, &tallies, &snap, cfg.station, prefs, None)
     }
 
     /// `overlay.html`, for OBS.
@@ -849,6 +851,7 @@ pub fn start(config_dir: PathBuf) -> Engine {
                 loop_inner.write_overlay(
                     p.machine.games_recorded(),
                     p.machine.tallies(),
+                    p.live_stats().as_ref(),
                     &mut overlay_last,
                 );
             }
@@ -861,7 +864,12 @@ pub fn start(config_dir: PathBuf) -> Engine {
             // non-finite value, and a hand-edited config.json (`"poll": 1e300`)
             // must not be able to kill this thread — the window would stay up
             // while watching/forwarding silently stopped forever.
-            let poll = loop_inner.cfg.lock().unwrap().poll.max(0.5).min(60.0);
+            let poll = {
+                let cfg = loop_inner.cfg.lock().unwrap();
+                // the overlay's in-game stats refresh each pass
+                let cap = if cfg.live_reader && cfg.overlay_show_stats { 0.5 } else { 60.0 };
+                cfg.poll.max(0.5).min(cap)
+            };
             // Parks for one poll interval OR until request_rebuild pokes the
             // wake channel — a settings save takes effect in milliseconds
             // instead of "whenever the sleep ends". A closed channel can't

@@ -45,6 +45,7 @@ pub enum Msg {
     OverlayTag(String),
     OverlayShowRecord(bool),
     OverlayShowSet(bool),
+    OverlayShowStats(bool),
     OverlayScale(String),
     CopyOverlayPath,
     OpenOverlay,
@@ -104,6 +105,7 @@ pub struct State {
     overlay_tag: String,
     overlay_show_record: bool,
     overlay_show_set: bool,
+    overlay_show_stats: bool,
     overlay_scale: f64,
     overlay_tags: Vec<String>,
     overlay_path: String,
@@ -117,6 +119,7 @@ impl State {
             me: Some(self.overlay_tag.clone()).filter(|t| !t.is_empty()),
             show_record: self.overlay_show_record,
             show_set: self.overlay_show_set,
+            show_stats: self.overlay_show_stats,
             scale: self.overlay_scale,
         }
     }
@@ -150,6 +153,7 @@ impl State {
             overlay_tag: cfg.overlay_tag.clone(),
             overlay_show_record: cfg.overlay_show_record,
             overlay_show_set: cfg.overlay_show_set,
+            overlay_show_stats: cfg.overlay_show_stats,
             overlay_scale: if cfg.overlay_scale > 0.0 { cfg.overlay_scale } else { 1.0 },
             overlay_tags: engine.overlay_tag_options(),
             overlay_path: engine.overlay_path().to_string_lossy().into_owned(),
@@ -291,6 +295,7 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
                 overlay_tag: s.overlay_tag.trim().to_string(),
                 overlay_show_record: s.overlay_show_record,
                 overlay_show_set: s.overlay_show_set,
+                overlay_show_stats: s.overlay_show_stats,
                 overlay_scale: s.overlay_scale,
                 live_reader: s.live_reader,
             };
@@ -359,6 +364,7 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
             s.overlay_show_set = v;
             s.refresh_preview(&app.engine);
         }
+        Msg::OverlayShowStats(v) => s.overlay_show_stats = v,
         Msg::OverlayScale(v) => {
             if let Some((_, x)) = OVERLAY_SCALES.iter().find(|(l, _)| *l == v) {
                 s.overlay_scale = *x;
@@ -492,7 +498,7 @@ pub fn view<'a>(_app: &'a App, s: &'a State) -> Element<'a, Message> {
         );
         col = col.push(
             text(
-                "Online games' replays arrive late or never, so the opponent and set score can lag by minutes. With this on, the app reads both players and the result from the game's memory the moment a game ends. Read-only: it never changes or injects anything into the game, and Rivals 2 has no anti-cheat today. Off: results come from the save and replays, as before.",
+                "Online games' replays arrive late or never, so the opponent and set score can lag by minutes. With this on, the app reads both players and the result from the game's memory the moment a game ends, and can show the game in progress (percent, openings, neutral wins) on the stream overlay. Read-only: it never changes or injects anything into the game, and Rivals 2 has no anti-cheat today. Off: results come from the save and replays, as before.",
             )
             .size(11)
             .color(theme::TEXT_MUTED),
@@ -698,6 +704,11 @@ fn overlay_section(s: &State) -> Element<'_, Message> {
                     .text_size(13)
                     .size(16)
                     .on_toggle(|v| Message::Settings(Msg::OverlayShowSet(v))),
+                checkbox(s.overlay_show_stats && s.live_reader)
+                    .label("In-game stats while a game is on")
+                    .text_size(13)
+                    .size(16)
+                    .on_toggle_maybe(s.live_reader.then_some(|v| Message::Settings(Msg::OverlayShowStats(v)))),
             ]
             .spacing(6),
             Space::new().width(Length::Fill),

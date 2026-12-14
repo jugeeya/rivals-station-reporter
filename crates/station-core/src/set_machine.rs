@@ -1186,6 +1186,11 @@ impl StatsProducer {
         self.live = Some(r);
     }
 
+    /// The game in progress (or just ended), when the live reader is on.
+    pub fn live_stats(&self) -> Option<crate::live_reader::LiveStats> {
+        self.live.as_ref().and_then(|l| l.stats())
+    }
+
     pub fn live_status(&self) -> Option<String> {
         self.live.as_ref().map(|l| l.status())
     }

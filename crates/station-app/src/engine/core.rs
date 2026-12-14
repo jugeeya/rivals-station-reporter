@@ -175,7 +175,16 @@ impl EngineInner {
             &overlay::Prefs::from_config(&cfg),
             stats,
         );
-        *self.overlay_inputs.lock().unwrap() = (games, tallies);
+        {
+            let mut inputs = self.overlay_inputs.lock().unwrap();
+            if inputs.0 != games || inputs.1 != tallies {
+                // keep the count across an app restart (see `load_session`)
+                if let Err(e) = overlay::save_session(&self.config_dir, games, &tallies) {
+                    self.log_line(&format!("could not save the overlay session: {e}"));
+                }
+            }
+            *inputs = (games, tallies);
+        }
         let first = last.is_none();
         match overlay::write(&self.out_dir(&cfg), &body, last) {
             Ok(()) => {
@@ -762,6 +771,14 @@ pub fn start(config_dir: PathBuf) -> Engine {
         dev_status: Mutex::new(None),
         dev_hub_snapshot: Mutex::new(None),
     });
+
+    // A restart mid-stream picks the session count back up.
+    if let Some((games, tallies)) = overlay::load_session(&inner.config_dir, station_core::now_sec()) {
+        inner.session_games_base.store(games, Ordering::Relaxed);
+        *inner.overlay_inputs.lock().unwrap() = (games, tallies.clone());
+        *inner.session_tallies_base.lock().unwrap() = tallies;
+        inner.log_line(&format!("stream overlay: resuming this session's count ({games} games)"));
+    }
 
     // Background refresher — its own thread, its own schedule, never the
     // engine loop below (see `TagDb::spawn_refresh`).

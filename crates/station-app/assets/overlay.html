@@ -144,10 +144,20 @@
     $('rows').innerHTML = html;
   }
 
+  var page = null;
   function load() {
     var s = document.createElement('script');
     s.src = 'overlay-data.js?t=' + Date.now();
-    s.onload = function () { render(window.RSR_OVERLAY); s.remove(); };
+    s.onload = function () {
+      var d = window.RSR_OVERLAY;
+      s.remove();
+      // the app shipped a new page: load it (OBS never reloads on its own)
+      if (d && d.page) {
+        if (page === null) page = d.page;
+        else if (d.page !== page) { location.reload(); return; }
+      }
+      render(d);
+    };
     s.onerror = function () { s.remove(); };
     document.head.appendChild(s);
   }

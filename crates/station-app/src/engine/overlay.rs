@@ -46,16 +46,65 @@ impl Prefs {
 }
 
 /// The tag whose record the overlay shows: the chosen one, or else the tag
-/// with the most games (the streamer is in every one; opponents rotate).
+/// with the most games (the streamer is in every one; opponents rotate). A
+/// tie is no guess at all: early in a session the streamer and their first
+/// opponent have the same games, and showing the opponent's record is worse
+/// than showing none.
 pub fn record_tag(tallies: &HashMap<String, Tally>, prefs: &Prefs) -> Option<String> {
     if let Some(me) = &prefs.me {
         return Some(me.clone());
     }
-    tallies
+    let most = tallies.values().map(Tally::games).max().filter(|&g| g > 0)?;
+    let mut top = tallies.iter().filter(|(_, t)| t.games() == most);
+    let (tag, _) = top.next()?;
+    top.next().is_none().then(|| tag.clone())
+}
+
+/// A fingerprint of the page, sent in the data file: a page that sees it
+/// change reloads itself, so an app update reaches an OBS source that is
+/// left open (OBS never reloads a local page on its own).
+fn page_id() -> String {
+    // FNV-1a: stable across builds, unlike `DefaultHasher`
+    let h = OVERLAY_HTML
+        .bytes()
+        .fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
+    format!("{h:016x}")
+}
+
+/// The session's count, kept on disk so an app restart mid-stream doesn't
+/// zero the overlay. A restart more than [`SESSION_GAP_S`] after the last
+/// change starts a new session.
+pub const SESSION_FILE: &str = "overlay-session.json";
+pub const SESSION_GAP_S: i64 = 3 * 3600;
+
+pub fn save_session(dir: &Path, games: u64, tallies: &HashMap<String, Tally>) -> std::io::Result<()> {
+    let tallies: serde_json::Map<String, Value> = tallies
         .iter()
-        .filter(|(_, t)| t.games() > 0)
-        .max_by(|(an, a), (bn, b)| a.games().cmp(&b.games()).then_with(|| bn.cmp(an)))
-        .map(|(tag, _)| tag.clone())
+        .map(|(tag, t)| (tag.clone(), json!([t.game_wins, t.game_losses, t.set_wins, t.set_losses])))
+        .collect();
+    let body = json!({ "t": station_core::now_sec(), "games": games, "tallies": tallies });
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!("{SESSION_FILE}.tmp"));
+    std::fs::write(&tmp, body.to_string())?;
+    std::fs::rename(&tmp, dir.join(SESSION_FILE))
+}
+
+/// The saved session, if it changed within [`SESSION_GAP_S`] of `now`.
+pub fn load_session(dir: &Path, now: i64) -> Option<(u64, HashMap<String, Tally>)> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(dir.join(SESSION_FILE)).ok()?).ok()?;
+    if now - v["t"].as_i64()? > SESSION_GAP_S {
+        return None;
+    }
+    let n = |a: &Value, i: usize| a[i].as_u64().unwrap_or(0);
+    let tallies = v["tallies"]
+        .as_object()?
+        .iter()
+        .map(|(tag, a)| {
+            let t = Tally { game_wins: n(a, 0), game_losses: n(a, 1), set_wins: n(a, 2), set_losses: n(a, 3) };
+            (tag.clone(), t)
+        })
+        .collect();
+    Some((v["games"].as_u64()?, tallies))
 }
 
 const OVERLAY_HTML: &str = include_str!("../../assets/overlay.html");
@@ -116,6 +165,7 @@ pub fn data_body(
     });
     json!({
         "sessionGames": session_games,
+        "page": page_id(),
         "station": station,
         "record": record,
         "live": live,
@@ -188,6 +238,31 @@ mod tests {
         assert_eq!(b["record"]["gameWins"], 3);
         assert_eq!(b["record"]["setWins"], 1);
         assert!(data_body(0, &HashMap::new(), &json!({}), 1, &Prefs::default(), None)["record"].is_null());
+    }
+
+    #[test]
+    fn a_tie_for_most_games_is_no_guess() {
+        let mut t = HashMap::new();
+        t.insert("JUGZ!".to_string(), Tally { game_wins: 1, game_losses: 2, set_wins: 0, set_losses: 1 });
+        t.insert("ZED".to_string(), Tally { game_wins: 2, game_losses: 1, set_wins: 1, set_losses: 0 });
+        assert!(data_body(3, &t, &json!({"live": null}), 1, &Prefs::default(), None)["record"].is_null());
+        t.insert("ROB".to_string(), Tally { game_wins: 0, game_losses: 2, set_wins: 0, set_losses: 1 });
+        t.get_mut("JUGZ!").unwrap().game_wins += 2;
+        assert_eq!(data_body(5, &t, &json!({"live": null}), 1, &Prefs::default(), None)["record"]["tag"], "JUGZ!");
+    }
+
+    #[test]
+    fn the_session_survives_a_restart_within_the_gap() {
+        let dir = std::env::temp_dir().join(format!("rsr-session-{}", std::process::id()));
+        let mut t = HashMap::new();
+        t.insert("JUGZ!".to_string(), Tally { game_wins: 4, game_losses: 2, set_wins: 2, set_losses: 1 });
+        save_session(&dir, 6, &t).unwrap();
+        let now = station_core::now_sec();
+        let (games, back) = load_session(&dir, now + 60).unwrap();
+        assert_eq!(games, 6);
+        assert_eq!(back, t);
+        assert!(load_session(&dir, now + SESSION_GAP_S + 60).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

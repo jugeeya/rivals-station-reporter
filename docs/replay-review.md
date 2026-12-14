@@ -92,6 +92,50 @@ puts the GIFs in as they are instead, `--crf` sets video quality (default 23,
 lower is better) and `--out` names the file. It warns about any link still
 pointing at a local file. It names other players, so think before sharing it.
 
+## Across games: punishes and shield (`--punish`)
+
+```bash
+replay-review --punish --me jugeeya --history reviews/punish-history.jsonl \
+    --out reviews/<date>-punish-shield/data.md --clips reviews/<date>-punish-shield/clips.json REPLAYS_DIR
+```
+
+writes one report over every game given (only the games where `--me`
+played their most-played character), instead of one per set. It measures
+frame data from the replays themselves (`station_core::punish_review`):
+
+- **Startup** of every move: the `StateTimer` its hits, shield hits and grabs
+  connect on, plus one (the earliest value seen on at least 5% of them).
+  For Fleet this matches dragdown's numbers on every move but D-strong
+  (17 measured, 16 listed).
+- **Reach**: the 90th percentile of horizontal distance, and the 5th–95th
+  of height, when a move connected on its first three active frames.
+- **Last active frame** (the latest `StateTimer` its hits connect on), so a
+  move with a late hitbox isn't called punishable when that hitbox would
+  hit the shield-dropper.
+- **Jumpsquat** (`JumpSquat` state length), run and air speed.
+
+On that it reports:
+
+- **Your moves on his shield**: advantage measured per instance (the frame he
+  left shieldstun minus the frame you could act), how often one of his
+  out-of-shield options (grab, or jump + aerial at his measured speeds) came
+  out first and reached, and how often he actually punished. For aerials:
+  advantage by how many frames you were still airborne after the hit, by
+  fast fall, and by spacing. Then what you did next, and what he did.
+- **His moves on your shield**: the same from your side: when you had a true
+  punish, whether you took it before he could act, hit him late, or let him
+  go, and what you did instead.
+- **Your hits**: advantage on hit (end of his hitstun minus your first free
+  frame) by move and percent, true follow-up rates and with what. When
+  there was none, which moves would have connected before he could act from
+  where you stood, and with a dash or drift first. Hits into knockdown are
+  left out as tech chases.
+- **Since the last run**: `--history FILE` appends the headline numbers as a
+  JSON line and compares with the last run over a different date range.
+
+The citations work with `render-clips` like a set review's; each game counts
+as its own set (`S<k>-G1`), so figures use `G1 replay m:ss (game m:ss)`.
+
 ## What the replay data holds
 
 Per fighter, per frame (60 Hz), straight from the game's own netcode state:

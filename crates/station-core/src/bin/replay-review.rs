@@ -4,7 +4,7 @@
 //! cargo run --release -p station-core --bin replay-review -- \
 //!     [--me TAG_OR_NAME] [--from 2026-12-12_17-27] [--to 2026-12-12_17-36] \
 //!     [--calibrate DIR_OR_FILE]... [--out report.md] [--json data.json] \
-//!     [--clips clips.json] DIR_OR_FILE...
+//!     [--clips clips.json] [--punish [--history FILE]] DIR_OR_FILE...
 //! ```
 //!
 //! Folders are scanned for `.rpl` files; `--from`/`--to` filter by the
@@ -13,6 +13,9 @@
 //! adds more replays (not reported on) to learn move reach from.
 //! `--clips` writes every moment the report cites (file, frame, timestamps)
 //! for `tools/clips/render-clips.mjs`, which renders them as GIFs.
+//! `--punish` writes one report across all the games instead, on punishes and
+//! shield play (see `bin/replay_review/punish.rs`); `--history` keeps its
+//! headline numbers between runs.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -22,6 +25,9 @@ use std::path::{Path, PathBuf};
 use station_core::replay_decode::timeline::Timeline;
 use station_core::replay_decode::{BuildStore, DecodedReplay};
 use station_core::replay_review::{analyze, survival_di, DiVerdict, GameReview, Hit, Reach, TUMBLE_SPEED};
+
+#[path = "replay_review/punish.rs"]
+mod punish;
 
 struct Game {
     path: PathBuf,
@@ -496,12 +502,63 @@ fn main() {
     let out = opt("--out").pop();
     let json = opt("--json").pop();
     let clips = opt("--clips").pop();
+    let history = opt("--history").pop();
+    let punish_mode = args.iter().position(|a| a == "--punish").map(|i| args.remove(i)).is_some();
     if args.is_empty() {
         eprintln!("usage: replay-review [--me NAME] [--from TS] [--to TS] [--calibrate PATH]... [--out FILE] [--json FILE] [--clips FILE] PATH...");
         std::process::exit(2);
     }
     let store = BuildStore::new(std::env::var_os("RIVALS_SCHEMA_CACHE").map(PathBuf::from), true);
     let paths = collect(&args, from.as_deref(), to.as_deref());
+    if punish_mode {
+        let Some(me) = me else {
+            eprintln!("--punish needs --me");
+            std::process::exit(2);
+        };
+        let cpaths: Vec<PathBuf> = collect(&calib, None, None).into_iter().filter(|p| !paths.contains(p)).collect();
+        eprintln!("measuring frame data on {} replays…", paths.len() + cpaths.len());
+        let fd = punish::learn(&store, &[paths.clone(), cpaths].concat());
+        eprintln!("analysing {} replays…", paths.len());
+        let gs = punish::games(&store, &paths, &fd, &me);
+        let mut md = String::new();
+        punish::report(&mut md, &gs, &fd, &me, history.as_deref());
+        match out {
+            Some(p) => {
+                std::fs::write(&p, &md).expect("write report");
+                eprintln!("wrote {p}");
+            }
+            None => print!("{md}"),
+        }
+        if let Some(p) = json {
+            let v: Vec<_> = gs
+                .iter()
+                .map(|g| serde_json::json!({"file": g.name, "me": g.me, "opponent": g.opp, "opponent_character": g.opp_char, "shield_hits": g.shields, "hits": g.hits}))
+                .collect();
+            std::fs::write(Path::new(&p), serde_json::to_string(&v).unwrap()).expect("write json");
+        }
+        if let Some(p) = clips {
+            // each game is its own "set" here: S<k>-G1
+            let id: HashMap<usize, usize> = gs.iter().enumerate().map(|(k, g)| (g.review.frame_ms.as_ptr() as usize, k)).collect();
+            let mut seen = std::collections::HashSet::new();
+            let v: Vec<_> = CITED.with(|c| {
+                c.borrow()
+                    .iter()
+                    .filter_map(|(rid, frame, gf, replay, game)| {
+                        let k = *id.get(rid)?;
+                        seen.insert((k, *frame)).then(|| {
+                            serde_json::json!({
+                                "set": k + 1, "game": 1, "file": gs[k].name, "path": gs[k].path, "frame": frame,
+                                "gameplay_frame": gf, "replay": replay, "game_time": game,
+                            })
+                        })
+                    })
+                    .collect()
+            });
+            std::fs::write(Path::new(&p), serde_json::to_string_pretty(&v).unwrap()).expect("write clips");
+            eprintln!("wrote {} cited moments to {p}", v.len());
+        }
+        return;
+    }
     eprintln!("decoding {} replays…", paths.len());
     let games = load(&store, &paths);
     if games.is_empty() {

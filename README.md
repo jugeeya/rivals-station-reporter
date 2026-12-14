@@ -151,6 +151,9 @@ bundled schemas.
 using Sandbert's Space itself as the renderer in a local headless Chrome.
 `tools/clips/bundle-review.mjs` packs an HTML review, its clips and its data
 into one file to pass around.
+`replay-review --punish` writes one report across many games on punishes and
+shield play (frame advantage on shield and on hit, out-of-shield punishes,
+follow-ups that fit), from frame data it measures in the replays.
 Reports go in `reviews/`, which is git-ignored because they name other players.
 
 ## Reading results from the game (opt-in)

@@ -24,6 +24,7 @@ pub mod hub;
 pub mod live_reader;
 pub mod matching;
 pub mod replay_decode;
+pub mod punish_review;
 pub mod replay_review;
 pub mod save;
 pub mod set_machine;

@@ -342,6 +342,29 @@ A short opening at a percent where more was possible. Ask why it ended:
 A short opening is only a finding when the replay shows a follow-up was on
 the table. "Little damage followed" alone doesn't prove more was possible.
 
+`replay-review --punish` measures this: for every hit, the frames between
+my first free frame and the end of his hitstun, and which of my moves would
+have connected in that window from where I stood (or after a dash or
+drift), using startup and reach measured from the replays.
+
+### Shield: frame advantage as played
+
+The "on shield" number in a frame data table is the best case: the hit on
+the last frame before landing. In replays it's measured per instance: the
+frame the defender leaves shieldstun minus the frame the attacker can act.
+In 117 of my games N-air on shield was −5 at best and −13 at the median,
+because every frame still airborne after the hit adds a frame of
+disadvantage (−7 when hitting 0–1 frames above the ground, −26 at 16+).
+Whether that's punishable depends on the defender's fastest out-of-shield
+option that reaches: everyone's grab is 7 frames, and jump + aerial is
+jumpsquat (4) plus the aerial's startup. Spacing matters as much as the
+number: my N-air on shield from under 60 cm was punishable 85 times in 95,
+and from 180 cm or more 4 in 42.
+
+Out of shield, a "true punish" is one that lands before the attacker can
+act. Hitting them afterwards still happens when they don't move, but it
+depends on their mistake: that's a late punish.
+
 ### DI mixups
 
 Combo DI goes *out* and survival DI goes *up*. In the middle percents a hit

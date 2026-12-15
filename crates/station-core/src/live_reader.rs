@@ -225,8 +225,28 @@ mod sys {
         let f = File::open(format!("/proc/{pid}/mem")).ok()?;
         let m = maps(pid);
         let exe: Vec<_> = m.iter().filter(|x| x.3.ends_with(EXE)).collect();
-        let image = (exe.first()?.0, exe.iter().map(|x| x.1).max()?);
+        let base = exe.first()?.0;
+        let mapped_end = exe.iter().map(|x| x.1).max()?;
+        // Wine may map only the headers from the file and the sections as
+        // anonymous memory (seen from the Dec 2026 build on), so the extent
+        // comes from the PE header's SizeOfImage when that's larger.
+        let image = (base, mapped_end.max(base + pe_image_size(&f, base).unwrap_or(0)));
         Some(P { f, pid, image })
+    }
+
+    /// `SizeOfImage` from the PE optional header at `base`.
+    fn pe_image_size(f: &File, base: u64) -> Option<u64> {
+        let mut h = [0u8; 0x400];
+        f.read_exact_at(&mut h, base).ok()?;
+        if &h[..2] != b"MZ" {
+            return None;
+        }
+        let pe = u32::from_le_bytes(h[0x3c..0x40].try_into().ok()?) as usize;
+        if pe + 0x54 > h.len() || &h[pe..pe + 4] != b"PE\0\0" {
+            return None;
+        }
+        let size = u32::from_le_bytes(h[pe + 0x50..pe + 0x54].try_into().ok()?) as u64;
+        (size <= 1 << 31).then_some(size)
     }
 
     impl P {

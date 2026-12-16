@@ -1,0 +1,605 @@
+{
+ "GroundedAnimation": "AN_Sla_Tether_Grab",
+ "Groundedness": 0,
+ "RootedType": "ERootedType::ForceRooted",
+ "Windows": [
+  {
+   "StringTableKey": "Startup",
+   "WindowLengthFrames": 11,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 0,
+   "AnimationLengthFrames": 10,
+   "NextWindowStringTableKey": "Active",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Active",
+   "WindowLengthFrames": 9,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 10,
+   "AnimationLengthFrames": 9,
+   "NextWindowStringTableKey": "Whiff Recovery",
+   "WindowCancels": [
+    {
+     "WindowCancelType": "ERivalsWindowCancelType::OnGrab",
+     "bIgnoreRightStick": false,
+     "WindowCancelFrame": 0,
+     "WindowCancelLengthFrames": 9999,
+     "PostCancelWindowStringTableKey": "Reel In Player",
+     "WindowCancelPrerequisite": 0,
+     "NegatePrerequisite": false,
+     "CancellableWhenParried": true,
+     "bPreseveWindowTimer": false,
+     "CancelIntoAttack": 0,
+     "bConsumeCancelInput": true
+    }
+   ],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Startup Dash",
+   "WindowLengthFrames": 13,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 100,
+   "AnimationLengthFrames": 11,
+   "NextWindowStringTableKey": "Active Dash",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Active Dash",
+   "WindowLengthFrames": 9,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 111,
+   "AnimationLengthFrames": 9,
+   "NextWindowStringTableKey": "Whiff Recovery",
+   "WindowCancels": [
+    {
+     "WindowCancelType": "ERivalsWindowCancelType::OnGrab",
+     "bIgnoreRightStick": false,
+     "WindowCancelFrame": 0,
+     "WindowCancelLengthFrames": 9999,
+     "PostCancelWindowStringTableKey": "Reel In Player",
+     "WindowCancelPrerequisite": 0,
+     "NegatePrerequisite": false,
+     "CancellableWhenParried": true,
+     "bPreseveWindowTimer": false,
+     "CancelIntoAttack": 0,
+     "bConsumeCancelInput": true
+    }
+   ],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Startup Pivot",
+   "WindowLengthFrames": 13,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 150,
+   "AnimationLengthFrames": 12,
+   "NextWindowStringTableKey": "Active Pivot",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Active Pivot",
+   "WindowLengthFrames": 9,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 162,
+   "AnimationLengthFrames": 9,
+   "NextWindowStringTableKey": "Whiff Recovery",
+   "WindowCancels": [
+    {
+     "WindowCancelType": "ERivalsWindowCancelType::OnGrab",
+     "bIgnoreRightStick": false,
+     "WindowCancelFrame": 0,
+     "WindowCancelLengthFrames": 9999,
+     "PostCancelWindowStringTableKey": "Reel In Player",
+     "WindowCancelPrerequisite": 0,
+     "NegatePrerequisite": false,
+     "CancellableWhenParried": true,
+     "bPreseveWindowTimer": false,
+     "CancelIntoAttack": 0,
+     "bConsumeCancelInput": true
+    }
+   ],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Whiff Recovery",
+   "WindowLengthFrames": 53,
+   "IasaFrame": 38,
+   "AnimationStartFrame": 20,
+   "AnimationLengthFrames": 53,
+   "NextWindowStringTableKey": "",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Reel In Player",
+   "WindowLengthFrames": 10,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 80,
+   "AnimationLengthFrames": 10,
+   "NextWindowStringTableKey": "",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": -1,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  }
+ ],
+ "HitboxAttributes": [
+  {
+   "Name": "Hand",
+   "BoneName": "Wrist_R",
+   "OffsetBoneName": "",
+   "Offset": {},
+   "bClampToGameplayPlane": true,
+   "InitialInterpolationMode": 0,
+   "InitialInterpolationBoneName": "",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": {},
+   "UseCurrentFrameForInterpolation": false,
+   "Radius": 50.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": "ERivalsHitboxHitResponse::Grab",
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  },
+  {
+   "Name": "Hook",
+   "BoneName": "Grab_M",
+   "OffsetBoneName": "",
+   "Offset": {},
+   "bClampToGameplayPlane": false,
+   "InitialInterpolationMode": 0,
+   "InitialInterpolationBoneName": "",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": {},
+   "UseCurrentFrameForInterpolation": false,
+   "Radius": 50.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": "ERivalsHitboxHitResponse::Grab",
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  }
+ ],
+ "ArticleCreationData": [
+  {
+   "ArticleData": "ART_Sla_PirateHook_C",
+   "CreationWindowStringTableKey": "Active",
+   "CreationWindowFrame": 0,
+   "InitialOffsetFromOwner": [
+    85.0,
+    90.0
+   ],
+   "InitialFacingMultiplier": 1,
+   "ArticleInitialWindowStringTableKey": "Active"
+  },
+  {
+   "ArticleData": "ART_Sla_PirateHook_C",
+   "CreationWindowStringTableKey": "Active Dash",
+   "CreationWindowFrame": 0,
+   "InitialOffsetFromOwner": [
+    85.0,
+    90.0
+   ],
+   "InitialFacingMultiplier": 1,
+   "ArticleInitialWindowStringTableKey": "Active"
+  },
+  {
+   "ArticleData": "ART_Sla_PirateHook_C",
+   "CreationWindowStringTableKey": "Active Pivot",
+   "CreationWindowFrame": 0,
+   "InitialOffsetFromOwner": [
+    85.0,
+    90.0
+   ],
+   "InitialFacingMultiplier": 1,
+   "ArticleInitialWindowStringTableKey": "Active"
+  }
+ ],
+ "ThrowData": {
+  "ThrowReleaseData": [
+   {
+    "ReleaseOffset": {},
+    "ReleaseWindowStringTableKey": "",
+    "ThrowKnockbackData": {
+     "Damage": 0,
+     "BaseKnockback": 0,
+     "KnockbackScaling": 0,
+     "KnockbackAngle": 0,
+     "HitstunMultiplier": 1.0,
+     "bTechable": true,
+     "ForceTumble": false,
+     "DriftDiMultiplier": 1.0,
+     "HitstunAnimationStateOverride": 0
+    },
+    "ArticleThrowVelocity": {}
+   }
+  ],
+  "ThrownAnimationData": [
+   {
+    "AnimStartWindowStringTableKey": "Reel In Player",
+    "AnimStartWindowFrame": 0,
+    "ThrownAnimation": "EThrownAnimationType::PulledForward",
+    "CustomThrownAnimationName": ""
+   }
+  ]
+ },
+ "SFXCreationData": [
+  {
+   "SoundName": "Pirate Hook Active",
+   "CreationWindowStringTableKey": "Startup",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  },
+  {
+   "SoundName": "Pirate Hook Active",
+   "CreationWindowStringTableKey": "Startup Dash",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  },
+  {
+   "SoundName": "Pirate Hook Active",
+   "CreationWindowStringTableKey": "Startup Pivot",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  }
+ ]
+}

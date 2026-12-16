@@ -1,0 +1,426 @@
+{
+ "GroundedAnimation": "AN_Kra_Dash_Attack",
+ "Groundedness": 0,
+ "LandingLagFrames": 7,
+ "RootedType": "ERootedType::Rooted",
+ "Windows": [
+  {
+   "StringTableKey": "Startup",
+   "WindowLengthFrames": 9,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 0,
+   "AnimationLengthFrames": 7,
+   "NextWindowStringTableKey": "Active",
+   "WindowCancels": [],
+   "VelocityData": [
+    {
+     "Velocity": [
+      22.0,
+      0.0
+     ],
+     "HorizontalVelocityType": "ERivalsVelocityType::SetVelocity",
+     "VerticalVelocityType": 0,
+     "ApplyVelocityOnWindowFrame": 6,
+     "ApplyVelocityUntilFrame": 9999,
+     "VelocityModifiers": []
+    }
+   ],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Active",
+   "WindowLengthFrames": 6,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 7,
+   "AnimationLengthFrames": 8,
+   "NextWindowStringTableKey": "Recovery",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": 0.25,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [
+    {
+     "HitboxName": "Early Front",
+     "StartFrame": 0,
+     "LengthInFrames": 2
+    },
+    {
+     "HitboxName": "Early Back",
+     "StartFrame": 0,
+     "LengthInFrames": 2
+    },
+    {
+     "HitboxName": "Late Front",
+     "StartFrame": 2,
+     "LengthInFrames": 6
+    },
+    {
+     "HitboxName": "Late Back",
+     "StartFrame": 2,
+     "LengthInFrames": 6
+    }
+   ],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Recovery",
+   "WindowLengthFrames": 33,
+   "IasaFrame": 28,
+   "AnimationStartFrame": 15,
+   "AnimationLengthFrames": 31,
+   "NextWindowStringTableKey": "",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": 1.4199999570846558,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  }
+ ],
+ "HitboxAttributes": [
+  {
+   "Name": "Early Front",
+   "BoneName": "Horn2_M",
+   "OffsetBoneName": "",
+   "Offset": [
+    0.0,
+    -30.0,
+    -5.0
+   ],
+   "bClampToGameplayPlane": true,
+   "InitialInterpolationMode": 0,
+   "InitialInterpolationBoneName": "",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": {},
+   "UseCurrentFrameForInterpolation": false,
+   "Radius": 50.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Dattack KB",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  },
+  {
+   "Name": "Early Back",
+   "BoneName": "Head_M",
+   "OffsetBoneName": "",
+   "Offset": {},
+   "bClampToGameplayPlane": true,
+   "InitialInterpolationMode": 0,
+   "InitialInterpolationBoneName": "",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": {},
+   "UseCurrentFrameForInterpolation": false,
+   "Radius": 75.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Dattack KB",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  },
+  {
+   "Name": "Late Front",
+   "BoneName": "Horn2_M",
+   "OffsetBoneName": "",
+   "Offset": [
+    0.0,
+    -30.0,
+    -5.0
+   ],
+   "bClampToGameplayPlane": true,
+   "InitialInterpolationMode": "EHitboxInitialInterpolationMode::Auto",
+   "InitialInterpolationBoneName": "",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": {},
+   "UseCurrentFrameForInterpolation": false,
+   "Radius": 45.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Dattack KB",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  },
+  {
+   "Name": "Late Back",
+   "BoneName": "Head_M",
+   "OffsetBoneName": "",
+   "Offset": {},
+   "bClampToGameplayPlane": true,
+   "InitialInterpolationMode": "EHitboxInitialInterpolationMode::Auto",
+   "InitialInterpolationBoneName": "",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": {},
+   "UseCurrentFrameForInterpolation": false,
+   "Radius": 60.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Dattack KB",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  }
+ ],
+ "HitboxOnHitProperties": [
+  {
+   "Name": "Dattack KB",
+   "Damage": 8,
+   "BaseKnockback": 6.0,
+   "KnockbackScaling": 0.44999998807907104,
+   "KnockbackAngle": 45,
+   "HitEffectName": "Hit Rock Medium",
+   "HitSoundName": "Hit Rock Medium",
+   "AdvancedOnHitProperties": {
+    "SpecialEffect": 0,
+    "HitpauseMultiplier": 0.75,
+    "ExtraHitpauseForOpponent": 0,
+    "HitpauseMovementType": 0,
+    "HitpauseMovementOffsetFromHost": {},
+    "HitpauseMovementStrength": 0.5,
+    "SDIMultiplier": 1.0,
+    "ASDIMultiplier": -1.0,
+    "bCanReverse": false,
+    "bReverseBasedOnHorizontalSpeed": false,
+    "bReverseBasedOnPreviousLocation": false,
+    "bForceFlinch": false,
+    "GroundTechable": true,
+    "bIgnoresWeight": false,
+    "bPreventGroundBounce": false,
+    "bAutoFloorhuggable": false,
+    "ProjectileInteraction": 0,
+    "bForceKnockbackInKnockdown": false,
+    "bPreserveFacing": false,
+    "KnockbackAngleMode": 0,
+    "HitstunMultiplier": 1.0,
+    "HitfallHitstunMultiplier": 1.0,
+    "ParryReaction": 0,
+    "GrabPartnerInteraction": 0,
+    "ExtraShieldStun": 0,
+    "ShieldDamageMultiplier": 1.0,
+    "ShieldPushbackMultiplier": 1.0,
+    "ShieldHitpauseMultiplier": 1.0,
+    "FullChargeKnockbackMultiplier": 1.2999999523162842,
+    "FullChargeDamageMultiplier": 1.600000023841858,
+    "DriftDiMultiplier": 1.0,
+    "FinalBaseKnockback": 0,
+    "ForceTumble": false,
+    "AppliesKnockbackArmor": true,
+    "IgnoreKnockbackArmor": false,
+    "IgnoreSuperArmor": false,
+    "IgnoreInvincibility": false,
+    "PreventChaingrabsOnHit": false,
+    "bIsWindbox": false,
+    "bReflectProjectiles": false,
+    "ReflectEffectName": "",
+    "ReflectSoundName": "",
+    "HitstunAnimationStateOverride": 0
+   }
+  }
+ ],
+ "ThrowData": {
+  "ThrowReleaseData": [
+   {
+    "ReleaseOffset": {},
+    "ReleaseWindowStringTableKey": "Recovery",
+    "ThrowKnockbackData": {
+     "Damage": 0,
+     "BaseKnockback": 0,
+     "KnockbackScaling": 0,
+     "KnockbackAngle": 0,
+     "HitstunMultiplier": 1.0,
+     "bTechable": true,
+     "ForceTumble": false,
+     "DriftDiMultiplier": 1.0,
+     "HitstunAnimationStateOverride": 0
+    },
+    "ArticleThrowVelocity": {}
+   }
+  ]
+ },
+ "SFXCreationData": [
+  {
+   "SoundName": "Rock Swipe Medium",
+   "CreationWindowStringTableKey": "Startup",
+   "CreationWindowFrame": -2,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  },
+  {
+   "SoundName": "Effort Medium",
+   "CreationWindowStringTableKey": "Startup",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": true,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  }
+ ],
+ "MeshEffectData": [
+  {
+   "MeshEffectName": "SwipeHorn",
+   "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Swipe/Animation/AN_Kra_Swipe_DAttack.AN_Kra_Swipe_DAttack",
+   "MeshEffectAerialAnimation": "None.None",
+   "IncludedSkins": [
+    "All"
+   ],
+   "ExcludedSkins": [],
+   "Condition": 0,
+   "NegateCondition": false
+  }
+ ],
+ "VFXCreationData": [
+  {
+   "CreationWindowStringTableKey": "Startup",
+   "CreationWindowFrame": -2,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "Dash Dust",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": 0,
+   "NegateOtherCondition": false,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": {},
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  }
+ ]
+}

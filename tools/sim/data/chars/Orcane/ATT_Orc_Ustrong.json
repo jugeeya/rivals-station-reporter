@@ -1,0 +1,1416 @@
+{
+ "GroundedAnimation": "AN_Orc_UStrong",
+ "Groundedness": 0,
+ "LandingLagFrames": 7,
+ "RootedType": "ERootedType::Rooted",
+ "Windows": [
+  {
+   "StringTableKey": "Pre-Charge",
+   "WindowLengthFrames": 6,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 0,
+   "AnimationLengthFrames": 6,
+   "NextWindowStringTableKey": "Charge",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": 0.41999998688697815,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Charge",
+   "WindowLengthFrames": 60,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 6,
+   "AnimationLengthFrames": 60,
+   "NextWindowStringTableKey": "Post-Charge",
+   "WindowCancels": [
+    {
+     "WindowCancelType": "ERivalsWindowCancelType::StrongReleased",
+     "bIgnoreRightStick": false,
+     "WindowCancelFrame": 0,
+     "WindowCancelLengthFrames": 9999,
+     "PostCancelWindowStringTableKey": "Post-Charge",
+     "WindowCancelPrerequisite": 0,
+     "NegatePrerequisite": false,
+     "CancellableWhenParried": true,
+     "bPreseveWindowTimer": false,
+     "CancelIntoAttack": 0,
+     "bConsumeCancelInput": true
+    }
+   ],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": 0.41999998688697815,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Post-Charge",
+   "WindowLengthFrames": 13,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 66,
+   "AnimationLengthFrames": 13,
+   "NextWindowStringTableKey": "Active",
+   "WindowCancels": [
+    {
+     "WindowCancelType": "ERivalsWindowCancelType::StateInt0",
+     "bIgnoreRightStick": false,
+     "WindowCancelFrame": 13,
+     "WindowCancelLengthFrames": 9999,
+     "PostCancelWindowStringTableKey": "Empowered Active",
+     "WindowCancelPrerequisite": 0,
+     "NegatePrerequisite": false,
+     "CancellableWhenParried": true,
+     "bPreseveWindowTimer": false,
+     "CancelIntoAttack": 0,
+     "bConsumeCancelInput": true
+    }
+   ],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": 0.14000000059604645,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Active",
+   "WindowLengthFrames": 8,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 79,
+   "AnimationLengthFrames": 8,
+   "NextWindowStringTableKey": "Recovery",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [
+    {
+     "HitboxName": "Normal Early",
+     "StartFrame": 0,
+     "LengthInFrames": 3
+    },
+    {
+     "HitboxName": "Normal Late",
+     "StartFrame": 3,
+     "LengthInFrames": 5
+    }
+   ],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Recovery",
+   "WindowLengthFrames": 43,
+   "IasaFrame": 27,
+   "AnimationStartFrame": 88,
+   "AnimationLengthFrames": 43,
+   "NextWindowStringTableKey": "",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Empowered Active",
+   "WindowLengthFrames": 8,
+   "IasaFrame": -1,
+   "AnimationStartFrame": 140,
+   "AnimationLengthFrames": 8,
+   "NextWindowStringTableKey": "Empowered Recovery",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [
+    {
+     "HitboxName": "Puddle Early",
+     "StartFrame": 0,
+     "LengthInFrames": 3
+    },
+    {
+     "HitboxName": "Puddle Late",
+     "StartFrame": 3,
+     "LengthInFrames": 5
+    }
+   ],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  },
+  {
+   "StringTableKey": "Empowered Recovery",
+   "WindowLengthFrames": 49,
+   "IasaFrame": 35,
+   "AnimationStartFrame": 148,
+   "AnimationLengthFrames": 49,
+   "NextWindowStringTableKey": "",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  }
+ ],
+ "HitboxAttributes": [
+  {
+   "Name": "Normal Early",
+   "BoneName": "Root",
+   "OffsetBoneName": "",
+   "Offset": [
+    0.0,
+    0.0,
+    220.0
+   ],
+   "bClampToGameplayPlane": false,
+   "InitialInterpolationMode": "EHitboxInitialInterpolationMode::ManualPermanent",
+   "InitialInterpolationBoneName": "Root",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": [
+    0.0,
+    0.0,
+    80.0
+   ],
+   "UseCurrentFrameForInterpolation": true,
+   "Radius": 60.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Normal Sweet",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  },
+  {
+   "Name": "Normal Late",
+   "BoneName": "Root",
+   "OffsetBoneName": "",
+   "Offset": [
+    0.0,
+    0.0,
+    220.0
+   ],
+   "bClampToGameplayPlane": false,
+   "InitialInterpolationMode": "EHitboxInitialInterpolationMode::ManualPermanent",
+   "InitialInterpolationBoneName": "Root",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": [
+    0.0,
+    0.0,
+    80.0
+   ],
+   "UseCurrentFrameForInterpolation": true,
+   "Radius": 40.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Normal Sour",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  },
+  {
+   "Name": "Puddle Early",
+   "BoneName": "Root",
+   "OffsetBoneName": "",
+   "Offset": [
+    0.0,
+    0.0,
+    450.0
+   ],
+   "bClampToGameplayPlane": false,
+   "InitialInterpolationMode": "EHitboxInitialInterpolationMode::ManualPermanent",
+   "InitialInterpolationBoneName": "Root",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": [
+    0.0,
+    0.0,
+    80.0
+   ],
+   "UseCurrentFrameForInterpolation": true,
+   "Radius": 60.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Puddle Sweet",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  },
+  {
+   "Name": "Puddle Late",
+   "BoneName": "Root",
+   "OffsetBoneName": "",
+   "Offset": [
+    0.0,
+    0.0,
+    450.0
+   ],
+   "bClampToGameplayPlane": false,
+   "InitialInterpolationMode": "EHitboxInitialInterpolationMode::ManualPermanent",
+   "InitialInterpolationBoneName": "Root",
+   "InitialInterpolationOffsetBoneName": "",
+   "InitialInterpolationOffset": [
+    0.0,
+    0.0,
+    80.0
+   ],
+   "UseCurrentFrameForInterpolation": true,
+   "Radius": 40.0,
+   "CanRehitAfterXFrames": 0,
+   "HitResponse": 0,
+   "CanHitgrabKnockedDownOpponents": false,
+   "CanGrabArticles": false,
+   "OnHitPropertiesName": "Puddle Sour",
+   "Groundedness": "ERivalsCharacterStateCategory::GroundOrAir",
+   "bNeverHitTeammates": false
+  }
+ ],
+ "HitboxOnHitProperties": [
+  {
+   "Name": "Normal Sweet",
+   "Damage": 10,
+   "BaseKnockback": 9.0,
+   "KnockbackScaling": 1.149999976158142,
+   "KnockbackAngle": 90,
+   "HitEffectName": "Hit Water Heavy",
+   "HitSoundName": "Hit Water Heavy",
+   "AdvancedOnHitProperties": {
+    "SpecialEffect": 0,
+    "HitpauseMultiplier": 1.0,
+    "ExtraHitpauseForOpponent": 0,
+    "HitpauseMovementType": 0,
+    "HitpauseMovementOffsetFromHost": {},
+    "HitpauseMovementStrength": 0.5,
+    "SDIMultiplier": 1.0,
+    "ASDIMultiplier": -1.0,
+    "bCanReverse": true,
+    "bReverseBasedOnHorizontalSpeed": false,
+    "bReverseBasedOnPreviousLocation": false,
+    "bForceFlinch": false,
+    "GroundTechable": true,
+    "bIgnoresWeight": false,
+    "bPreventGroundBounce": false,
+    "bAutoFloorhuggable": false,
+    "ProjectileInteraction": 0,
+    "bForceKnockbackInKnockdown": false,
+    "bPreserveFacing": false,
+    "KnockbackAngleMode": 0,
+    "HitstunMultiplier": 1.0,
+    "HitfallHitstunMultiplier": 1.0,
+    "ParryReaction": 0,
+    "GrabPartnerInteraction": 0,
+    "ExtraShieldStun": 0,
+    "ShieldDamageMultiplier": 1.0,
+    "ShieldPushbackMultiplier": 1.0,
+    "ShieldHitpauseMultiplier": 1.0,
+    "FullChargeKnockbackMultiplier": 1.2999999523162842,
+    "FullChargeDamageMultiplier": 1.600000023841858,
+    "DriftDiMultiplier": 1.0,
+    "FinalBaseKnockback": 0,
+    "ForceTumble": false,
+    "AppliesKnockbackArmor": true,
+    "IgnoreKnockbackArmor": false,
+    "IgnoreSuperArmor": false,
+    "IgnoreInvincibility": false,
+    "PreventChaingrabsOnHit": false,
+    "bIsWindbox": false,
+    "bReflectProjectiles": false,
+    "ReflectEffectName": "",
+    "ReflectSoundName": "",
+    "HitstunAnimationStateOverride": 0
+   }
+  },
+  {
+   "Name": "Normal Sour",
+   "Damage": 8,
+   "BaseKnockback": 8.0,
+   "KnockbackScaling": 1.0,
+   "KnockbackAngle": 90,
+   "HitEffectName": "Hit Water Medium",
+   "HitSoundName": "Hit Water Medium",
+   "AdvancedOnHitProperties": {
+    "SpecialEffect": 0,
+    "HitpauseMultiplier": 1.0,
+    "ExtraHitpauseForOpponent": 0,
+    "HitpauseMovementType": 0,
+    "HitpauseMovementOffsetFromHost": {},
+    "HitpauseMovementStrength": 0.5,
+    "SDIMultiplier": 1.0,
+    "ASDIMultiplier": -1.0,
+    "bCanReverse": true,
+    "bReverseBasedOnHorizontalSpeed": false,
+    "bReverseBasedOnPreviousLocation": false,
+    "bForceFlinch": false,
+    "GroundTechable": true,
+    "bIgnoresWeight": false,
+    "bPreventGroundBounce": false,
+    "bAutoFloorhuggable": false,
+    "ProjectileInteraction": 0,
+    "bForceKnockbackInKnockdown": false,
+    "bPreserveFacing": false,
+    "KnockbackAngleMode": 0,
+    "HitstunMultiplier": 1.0,
+    "HitfallHitstunMultiplier": 1.0,
+    "ParryReaction": 0,
+    "GrabPartnerInteraction": 0,
+    "ExtraShieldStun": 0,
+    "ShieldDamageMultiplier": 1.0,
+    "ShieldPushbackMultiplier": 1.0,
+    "ShieldHitpauseMultiplier": 1.0,
+    "FullChargeKnockbackMultiplier": 1.2999999523162842,
+    "FullChargeDamageMultiplier": 1.600000023841858,
+    "DriftDiMultiplier": 1.0,
+    "FinalBaseKnockback": 0,
+    "ForceTumble": false,
+    "AppliesKnockbackArmor": true,
+    "IgnoreKnockbackArmor": false,
+    "IgnoreSuperArmor": false,
+    "IgnoreInvincibility": false,
+    "PreventChaingrabsOnHit": false,
+    "bIsWindbox": false,
+    "bReflectProjectiles": false,
+    "ReflectEffectName": "",
+    "ReflectSoundName": "",
+    "HitstunAnimationStateOverride": 0
+   }
+  },
+  {
+   "Name": "Puddle Sweet",
+   "Damage": 15,
+   "BaseKnockback": 9.0,
+   "KnockbackScaling": 1.149999976158142,
+   "KnockbackAngle": 90,
+   "HitEffectName": "Hit Water Heavy",
+   "HitSoundName": "Hit Water Heavy",
+   "AdvancedOnHitProperties": {
+    "SpecialEffect": 0,
+    "HitpauseMultiplier": 0.800000011920929,
+    "ExtraHitpauseForOpponent": 0,
+    "HitpauseMovementType": 0,
+    "HitpauseMovementOffsetFromHost": {},
+    "HitpauseMovementStrength": 0.5,
+    "SDIMultiplier": 1.0,
+    "ASDIMultiplier": -1.0,
+    "bCanReverse": true,
+    "bReverseBasedOnHorizontalSpeed": false,
+    "bReverseBasedOnPreviousLocation": false,
+    "bForceFlinch": false,
+    "GroundTechable": true,
+    "bIgnoresWeight": false,
+    "bPreventGroundBounce": false,
+    "bAutoFloorhuggable": false,
+    "ProjectileInteraction": 0,
+    "bForceKnockbackInKnockdown": false,
+    "bPreserveFacing": false,
+    "KnockbackAngleMode": 0,
+    "HitstunMultiplier": 1.0,
+    "HitfallHitstunMultiplier": 1.0,
+    "ParryReaction": 0,
+    "GrabPartnerInteraction": 0,
+    "ExtraShieldStun": 0,
+    "ShieldDamageMultiplier": 1.0,
+    "ShieldPushbackMultiplier": 1.0,
+    "ShieldHitpauseMultiplier": 1.0,
+    "FullChargeKnockbackMultiplier": 1.2999999523162842,
+    "FullChargeDamageMultiplier": 1.600000023841858,
+    "DriftDiMultiplier": 1.0,
+    "FinalBaseKnockback": 0,
+    "ForceTumble": false,
+    "AppliesKnockbackArmor": true,
+    "IgnoreKnockbackArmor": false,
+    "IgnoreSuperArmor": false,
+    "IgnoreInvincibility": false,
+    "PreventChaingrabsOnHit": false,
+    "bIsWindbox": false,
+    "bReflectProjectiles": false,
+    "ReflectEffectName": "",
+    "ReflectSoundName": "",
+    "HitstunAnimationStateOverride": 0
+   }
+  },
+  {
+   "Name": "Puddle Sour",
+   "Damage": 12,
+   "BaseKnockback": 8.0,
+   "KnockbackScaling": 1.0,
+   "KnockbackAngle": 90,
+   "HitEffectName": "Hit Water Medium",
+   "HitSoundName": "Hit Water Medium",
+   "AdvancedOnHitProperties": {
+    "SpecialEffect": 0,
+    "HitpauseMultiplier": 0.75,
+    "ExtraHitpauseForOpponent": 0,
+    "HitpauseMovementType": 0,
+    "HitpauseMovementOffsetFromHost": {},
+    "HitpauseMovementStrength": 0.5,
+    "SDIMultiplier": 1.0,
+    "ASDIMultiplier": -1.0,
+    "bCanReverse": true,
+    "bReverseBasedOnHorizontalSpeed": false,
+    "bReverseBasedOnPreviousLocation": false,
+    "bForceFlinch": false,
+    "GroundTechable": true,
+    "bIgnoresWeight": false,
+    "bPreventGroundBounce": false,
+    "bAutoFloorhuggable": false,
+    "ProjectileInteraction": 0,
+    "bForceKnockbackInKnockdown": false,
+    "bPreserveFacing": false,
+    "KnockbackAngleMode": 0,
+    "HitstunMultiplier": 1.0,
+    "HitfallHitstunMultiplier": 1.0,
+    "ParryReaction": 0,
+    "GrabPartnerInteraction": 0,
+    "ExtraShieldStun": 0,
+    "ShieldDamageMultiplier": 1.0,
+    "ShieldPushbackMultiplier": 1.0,
+    "ShieldHitpauseMultiplier": 1.0,
+    "FullChargeKnockbackMultiplier": 1.2999999523162842,
+    "FullChargeDamageMultiplier": 1.600000023841858,
+    "DriftDiMultiplier": 1.0,
+    "FinalBaseKnockback": 0,
+    "ForceTumble": false,
+    "AppliesKnockbackArmor": true,
+    "IgnoreKnockbackArmor": false,
+    "IgnoreSuperArmor": false,
+    "IgnoreInvincibility": false,
+    "PreventChaingrabsOnHit": false,
+    "bIsWindbox": false,
+    "bReflectProjectiles": false,
+    "ReflectEffectName": "",
+    "ReflectSoundName": "",
+    "HitstunAnimationStateOverride": 0
+   }
+  }
+ ],
+ "ThrowData": {
+  "ThrowReleaseData": [
+   {
+    "ReleaseOffset": {},
+    "ReleaseWindowStringTableKey": "Empowered Recovery",
+    "ThrowKnockbackData": {
+     "Damage": 0,
+     "BaseKnockback": 0,
+     "KnockbackScaling": 0,
+     "KnockbackAngle": 0,
+     "HitstunMultiplier": 1.0,
+     "bTechable": true,
+     "ForceTumble": false,
+     "DriftDiMultiplier": 1.0,
+     "HitstunAnimationStateOverride": 0
+    },
+    "ArticleThrowVelocity": {}
+   }
+  ]
+ },
+ "SFXCreationData": [
+  {
+   "SoundName": "Water Spout",
+   "CreationWindowStringTableKey": "Active",
+   "CreationWindowFrame": -2,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  },
+  {
+   "SoundName": "Charging Water Spout",
+   "CreationWindowStringTableKey": "Charge",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": true,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [
+    "Post-Charge"
+   ],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  },
+  {
+   "SoundName": "Water Spout Empowered",
+   "CreationWindowStringTableKey": "Empowered Active",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  },
+  {
+   "SoundName": "UStrong VO",
+   "CreationWindowStringTableKey": "Post-Charge",
+   "CreationWindowFrame": -1,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": true,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  },
+  {
+   "SoundName": "Heavy Effort Charging VO",
+   "CreationWindowStringTableKey": "Charge",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": true,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [
+    "Post-Charge"
+   ],
+   "bIsVoiceLine": true,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  }
+ ],
+ "MeshEffectData": [
+  {
+   "MeshEffectName": "Absorb",
+   "MeshEffectAnimation": "/Game/Characters/Orcane/Skins/Default/PuddleAbsorb/AN_Orc_PuddleAbsorb_UStrong.AN_Orc_PuddleAbsorb_UStrong",
+   "MeshEffectAerialAnimation": "/Game/Characters/Orcane/Skins/Default/PuddleAbsorb/AN_Orc_PuddleAbsorb_UStrong.AN_Orc_PuddleAbsorb_UStrong",
+   "IncludedSkins": [
+    "All"
+   ],
+   "ExcludedSkins": [],
+   "Condition": "ERivalsVfxCreationCondition::CharacterSpecific1",
+   "NegateCondition": false
+  }
+ ],
+ "VFXCreationData": [
+  {
+   "CreationWindowStringTableKey": "Post-Charge",
+   "CreationWindowFrame": 12,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "Pump",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": 0,
+   "NegateOtherCondition": false,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": [
+     0.0,
+     90.0,
+     0.0
+    ],
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  },
+  {
+   "CreationWindowStringTableKey": "Charge",
+   "CreationWindowFrame": 0,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "Charge",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": "ERivalsVfxCreationCondition::CharacterSpecific1",
+   "NegateOtherCondition": true,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": {},
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  },
+  {
+   "CreationWindowStringTableKey": "Empowered Active",
+   "CreationWindowFrame": 0,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "PumpStrong",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": 0,
+   "NegateOtherCondition": false,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": [
+     0.0,
+     90.0,
+     0.0
+    ],
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  },
+  {
+   "CreationWindowStringTableKey": "Charge",
+   "CreationWindowFrame": 0,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "ChargeStrong",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": "ERivalsVfxCreationCondition::CharacterSpecific1",
+   "NegateOtherCondition": false,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": {},
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  }
+ ],
+ "VfxDefinitions": [
+  [
+   "Pump",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/StrongHits/BP_Orc_UStrong_Laser_VFX.BP_Orc_UStrong_Laser_VFX_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "Pump_Retro"
+     ],
+     [
+      "Plushie",
+      "Pump_Plushie"
+     ],
+     [
+      "LowPoly",
+      "Pump_Retro"
+     ],
+     [
+      "PoolParty",
+      "Pump_PoolParty"
+     ],
+     [
+      "LastStock",
+      "Pump_LastStock"
+     ],
+     [
+      "Goo",
+      "Pump_Goo"
+     ]
+    ]
+   }
+  ],
+  [
+   "PumpStrong",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/StrongHits/BP_Orc_UStrong_Laser_PowerUp_VFX.BP_Orc_UStrong_Laser_PowerUp_VFX_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "PumpStrong_Retro"
+     ],
+     [
+      "Plushie",
+      "PumpStrong_Plushie"
+     ],
+     [
+      "LowPoly",
+      "PumpStrong_Retro"
+     ],
+     [
+      "PoolParty",
+      "PumpStrong_PoolParty"
+     ],
+     [
+      "LastStock",
+      "PumpStrong_LastStock"
+     ],
+     [
+      "Goo",
+      "PumpStrong_Goo"
+     ]
+    ]
+   }
+  ],
+  [
+   "Charge",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/StrongHits/BP_Orc_UStrong_Charge_VFX.BP_Orc_UStrong_Charge_VFX_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "Charge_Retro"
+     ],
+     [
+      "Genesis",
+      "Charge_Genisis"
+     ],
+     [
+      "LowPoly",
+      "Charge_Retro"
+     ],
+     [
+      "Goo",
+      "Charge_Goo"
+     ]
+    ]
+   }
+  ],
+  [
+   "ChargeStrong",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/StrongHits/BP_Orc_UStrong_Charge_Strong_VFX.BP_Orc_UStrong_Charge_Strong_VFX_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "ChargeStrong_Retro"
+     ],
+     [
+      "Genesis",
+      "ChargeStrong_Genesis"
+     ],
+     [
+      "LowPoly",
+      "ChargeStrong_Retro"
+     ],
+     [
+      "Goo",
+      "ChargeStrong_Goo"
+     ]
+    ]
+   }
+  ],
+  [
+   "Pump_Retro",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Retro/StrongHits/BP_Orc_UStrong_Laser_VFX_Retro.BP_Orc_UStrong_Laser_VFX_Retro_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "PumpStrong_Retro",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Retro/StrongHits/BP_Orc_UStrong_Laser_PowerUp_VFX_Retro.BP_Orc_UStrong_Laser_PowerUp_VFX_Retro_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Charge_Retro",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Retro/StrongHits/BP_Orc_UStrong_Charge_VFX_Retro.BP_Orc_UStrong_Charge_VFX_Retro_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "ChargeStrong_Retro",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Retro/StrongHits/BP_Orc_UStrong_Charge_Strong_VFX_Retro.BP_Orc_UStrong_Charge_Strong_VFX_Retro_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Charge_Genisis",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Genesis/StrongHits/BP_Orc_UStrong_Charge_VFX_Genesis.BP_Orc_UStrong_Charge_VFX_Genesis_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "ChargeStrong_Genesis",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Genesis/StrongHits/BP_Orc_UStrong_Charge_Strong_VFX_Genesis.BP_Orc_UStrong_Charge_Strong_VFX_Genesis_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Pump_Plushie",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Plushie/StrongHits/BP_Orc_UStrong_Laser_VFX_Plushie.BP_Orc_UStrong_Laser_VFX_Plushie_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "PumpStrong_Plushie",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Plushie/StrongHits/BP_Orc_UStrong_Laser_PowerUp_VFX_Plushie.BP_Orc_UStrong_Laser_PowerUp_VFX_Plushie_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Pump_PoolParty",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/PoolParty/StrongHits/BP_Orc_UStrong_Laser_VFX_PoolParty.BP_Orc_UStrong_Laser_VFX_PoolParty_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "PumpStrong_PoolParty",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/PoolParty/StrongHits/BP_Orc_UStrong_Laser_PowerUp_VFX_PoolParty.BP_Orc_UStrong_Laser_PowerUp_VFX_PoolParty_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Pump_LastStock",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/LastStock/StrongHits/BP_Orc_UStrong_Laser_VFX_LastStock.BP_Orc_UStrong_Laser_VFX_LastStock_C",
+    "EffectDuration": 100,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "PumpStrong_LastStock",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/LastStock/StrongHits/BP_Orc_UStrong_Laser_PowerUp_VFX_LastStock.BP_Orc_UStrong_Laser_PowerUp_VFX_LastStock_C",
+    "EffectDuration": 100,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Pump_Goo",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Goo/StrongHits/BP_Orc_UStrong_Laser_VFX_Goo.BP_Orc_UStrong_Laser_VFX_Goo_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "PumpStrong_Goo",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Goo/StrongHits/BP_Orc_UStrong_Laser_PowerUp_VFX_Goo.BP_Orc_UStrong_Laser_PowerUp_VFX_Goo_C",
+    "EffectDuration": 30,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 19,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": true,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnStateChange",
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Charge_Goo",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Goo/StrongHits/BP_Orc_UStrong_Charge_VFX_Goo.BP_Orc_UStrong_Charge_VFX_Goo_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "ChargeStrong_Goo",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Goo/StrongHits/BP_Orc_UStrong_Charge_Strong_VFX_Goo.BP_Orc_UStrong_Charge_Strong_VFX_Goo_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "DorsalFinFront_M",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": true,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": "ERivalsVfxHostLinkage::DestroyOnWindowTransition",
+    "DestroyOnWindow": [
+     3
+    ],
+    "SkinOverrideNames": []
+   }
+  ]
+ ]
+}

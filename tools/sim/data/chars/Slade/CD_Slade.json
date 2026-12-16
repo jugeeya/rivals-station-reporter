@@ -1,0 +1,1037 @@
+{
+ "RivalClass": "Slade",
+ "RivalsGimmickHudClass": "WBP_Sla_CoinGimmick_C",
+ "RivalsOverheadGimmickHudClass": "WBP_Sla_OverheadCoinGimmick_C",
+ "HurtboxesSkeletalMesh": "/Game/Characters/Slade/Skins/Default/SK_Sla_Default.SK_Sla_Default",
+ "HurtboxesPhysicsAsset": "HB_Sla",
+ "HurtboxDefinitions": [
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  }
+ ],
+ "AnimationsDirectory": {
+  "Path": "/Game/Characters/Slade/Animation"
+ },
+ "AnimationsPrefix": "AN_Sla_",
+ "StateAnimations": [
+  [
+   "ERivalsCharacterState::AirDodge",
+   "AN_Sla_AirDodge"
+  ],
+  [
+   "ERivalsCharacterState::CeilingBounce",
+   "AN_Sla_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Sla_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Sla_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Sla_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_Sla_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Sla_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Sla_DJump"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Sla_Fall"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_Sla_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::Fidget1",
+   "AN_Sla_Idle_Fidget_1"
+  ],
+  [
+   "ERivalsCharacterState::Fidget2",
+   "AN_Sla_Idle_Fidget_2"
+  ],
+  [
+   "ERivalsCharacterState::FlinchLight",
+   "AN_Sla_Flinch_Light"
+  ],
+  [
+   "ERivalsCharacterState::FlinchHeavy",
+   "AN_Sla_Flinch_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Sla_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GetupNeutral",
+   "AN_Sla_Neutral_Getup"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   "AN_Sla_Getup_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   "AN_Sla_Getup_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Sla_Grabbed"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Sla_Grabbed_Escape"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscapeJump",
+   "AN_Sla_Grabbed_Escape_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Sla_Grabbed_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounce",
+   "AN_Sla_Hitstun_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounceLight",
+   "AN_Sla_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLand",
+   "AN_Sla_Hitstun_Land"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLandLight",
+   "AN_Sla_Hitstun_Land_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLight",
+   "AN_Sla_Hitstun_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunMedium",
+   "AN_Sla_Hitstun_Medium"
+  ],
+  [
+   "ERivalsCharacterState::HitstunHeavy",
+   "AN_Sla_Hitstun_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::HitstunUp",
+   "AN_Sla_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunDown",
+   "AN_Sla_Hitstun_Down"
+  ],
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Sla_Idle"
+  ],
+  [
+   "ERivalsCharacterState::JumpSquat",
+   "AN_Sla_JumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownStart",
+   "AN_Sla_Knockdown_Start"
+  ],
+  [
+   "ERivalsCharacterState::Knockdown",
+   "AN_Sla_Knockdown"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownHurt",
+   "AN_Sla_Knockdown_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Sla_Land"
+  ],
+  [
+   "ERivalsCharacterState::LandingLag",
+   null
+  ],
+  [
+   "ERivalsCharacterState::LedgeSlip",
+   "AN_Sla_Ledge_Slip"
+  ],
+  [
+   "ERivalsCharacterState::LedgeGrab",
+   "AN_Sla_Ledge_Grab"
+  ],
+  [
+   "ERivalsCharacterState::LedgeHang",
+   "AN_Sla_Ledge_Hang"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJump",
+   "AN_Sla_Ledge_Jump"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJumpStart",
+   "AN_Sla_Ledge_Jump_Start"
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   "AN_Sla_Ledge_Roll"
+  ],
+  [
+   "ERivalsCharacterState::LedgeStand",
+   "AN_Sla_Ledge_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Parry",
+   "AN_Sla_Parry"
+  ],
+  [
+   "ERivalsCharacterState::ParryFall",
+   "AN_Sla_Parry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::ParryStun",
+   "AN_Sla_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::PlatDrop",
+   "AN_Sla_Platdrop"
+  ],
+  [
+   "ERivalsCharacterState::Respawn",
+   "AN_Sla_Idle"
+  ],
+  [
+   "ERivalsCharacterState::RollForward",
+   "AN_Sla_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::RollBackward",
+   "AN_Sla_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Sla_Run"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Sla_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_Sla_Run_Turn"
+  ],
+  [
+   "ERivalsCharacterState::Shield",
+   "AN_Sla_Shield"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreak",
+   "AN_Sla_Shield_Break"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreakStun",
+   "AN_Sla_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShieldRelease",
+   "AN_Sla_Shield_Release"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStart",
+   "AN_Sla_Shield_Start"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStun",
+   "AN_Sla_Shield_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Sla_Jump"
+  ],
+  [
+   "ERivalsCharacterState::SpotDodge",
+   "AN_Sla_Spot_Dodge"
+  ],
+  [
+   "ERivalsCharacterState::TechCeiling",
+   "AN_Sla_Ceiling_Tech"
+  ],
+  [
+   "ERivalsCharacterState::TechGround",
+   "AN_Sla_Tech_Ground"
+  ],
+  [
+   "ERivalsCharacterState::TechRollForward",
+   "AN_Sla_Tech_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::TechRollBackward",
+   "AN_Sla_Tech_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::TechWall",
+   "AN_Sla_Wall_Tech"
+  ],
+  [
+   "ERivalsCharacterState::Tumble",
+   "AN_Sla_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::Walk",
+   "AN_Sla_Walk"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_Sla_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Sla_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::WallBounce",
+   "AN_Sla_Wall_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Sla_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::WallJumpSquat",
+   "AN_Sla_WallJumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::WaveLand",
+   "AN_Sla_Waveland"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinHorizontal",
+   "AN_Sla_Cubed_Spin_Horizontal"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinVertical",
+   "AN_Sla_Cubed_Spin_Vertical"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Sla_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Sla_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Sla_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Teeter",
+   "AN_Sla_Teeter"
+  ],
+  [
+   "ERivalsCharacterState::TeeterStart",
+   "AN_Sla_TeeterStart"
+  ],
+  [
+   "ERivalsCharacterState::ItemPickup",
+   "AN_Sla_Item_Pickup"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Sla_Item_Throw_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Sla_Item_Throw_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Sla_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Sla_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Sla_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Sla_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDash",
+   "AN_Sla_Item_Throw_Dash"
+  ],
+  [
+   "ERivalsCharacterState::ItemToss",
+   "AN_Sla_Item_Toss"
+  ]
+ ],
+ "StateSkeletalMeshEffects": [
+  [
+   "ERivalsCharacterState::KnockdownStart",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Sword",
+      "MeshEffectAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Knockdown_Start.AN_Sla_Sword_Knockdown_Start",
+      "MeshEffectAerialAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Knockdown_Start.AN_Sla_Sword_Knockdown_Start",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::KnockdownHurt",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Sword",
+      "MeshEffectAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Knockdown_Hurt.AN_Sla_Sword_Knockdown_Hurt",
+      "MeshEffectAerialAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Knockdown_Hurt.AN_Sla_Sword_Knockdown_Hurt",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::GetupNeutral",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Sword",
+      "MeshEffectAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Neutral_Getup.AN_Sla_Sword_Neutral_Getup",
+      "MeshEffectAerialAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Neutral_Getup.AN_Sla_Sword_Neutral_Getup",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Sword",
+      "MeshEffectAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Getup_Roll_Forward.AN_Sla_Sword_Getup_Roll_Forward",
+      "MeshEffectAerialAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Getup_Roll_Forward.AN_Sla_Sword_Getup_Roll_Forward",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Sword",
+      "MeshEffectAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Getup_Roll_Backwards.AN_Sla_Sword_Getup_Roll_Backwards",
+      "MeshEffectAerialAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Getup_Roll_Backwards.AN_Sla_Sword_Getup_Roll_Backwards",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Sword",
+      "MeshEffectAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Ledge_Roll.AN_Sla_Sword_Ledge_Roll",
+      "MeshEffectAerialAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Ledge_Roll.AN_Sla_Sword_Ledge_Roll",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::LedgeStand",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Sword",
+      "MeshEffectAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Ledge_Stand.AN_Sla_Sword_Ledge_Stand",
+      "MeshEffectAerialAnimation": "/Game/Characters/Slade/Skins/Default/Sword/Animation/AN_Sla_Sword_Ledge_Stand.AN_Sla_Sword_Ledge_Stand",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ]
+ ],
+ "AerialGrabbedAnimations": [
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Sla_Grabbed_High"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Sla_Grabbed_High_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Sla_Grabbed_High_Escape"
+  ]
+ ],
+ "ThrownAnimations": [
+  [
+   "EThrownAnimationType::ChestFirst",
+   "AN_Sla_Chest_First"
+  ],
+  [
+   "EThrownAnimationType::BackFirst",
+   "AN_Sla_Back_First"
+  ],
+  [
+   "EThrownAnimationType::Struggle",
+   null
+  ],
+  [
+   "EThrownAnimationType::StumbleForward",
+   "AN_Sla_Stumble_Forward"
+  ],
+  [
+   "EThrownAnimationType::StumbleBackward",
+   null
+  ],
+  [
+   "EThrownAnimationType::GrabbedLand",
+   "AN_Sla_Grabbed_Land"
+  ],
+  [
+   "EThrownAnimationType::Spin",
+   "AN_Sla_Spin"
+  ],
+  [
+   "EThrownAnimationType::PulledForward",
+   "AN_Sla_Pulled_Forward"
+  ],
+  [
+   "EThrownAnimationType::PulledUnder",
+   "AN_Sla_Pulled_Under"
+  ],
+  [
+   "EThrownAnimationType::LaunchedUpward",
+   "AN_Sla_Launched_Upward"
+  ],
+  [
+   "EThrownAnimationType::SlamFront",
+   "AN_Sla_Slam_Front"
+  ],
+  [
+   "EThrownAnimationType::SlamBack",
+   "AN_Sla_Knockdown_Start"
+  ],
+  [
+   "EThrownAnimationType::GroundedResist",
+   "AN_Sla_Grounded_Resist"
+  ],
+  [
+   "EThrownAnimationType::AerialResist",
+   "AN_Sla_Aerial_Resist"
+  ],
+  [
+   "EThrownAnimationType::GroundedHurt",
+   "AN_Sla_Grabbed_Hurt"
+  ],
+  [
+   "EThrownAnimationType::AerialHurt",
+   "AN_Sla_Grabbed_High_Hurt"
+  ],
+  [
+   "EThrownAnimationType::Bubbled",
+   "AN_Sla_Bubbled"
+  ],
+  [
+   "EThrownAnimationType::Wrapped",
+   "AN_Sla_Wrapped"
+  ],
+  [
+   "EThrownAnimationType::Cubed",
+   "AN_Sla_Cubed"
+  ],
+  [
+   "EThrownAnimationType::SlamHurt",
+   "AN_Sla_Slam_Hurt"
+  ]
+ ],
+ "ItemHoldAnimations": [
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Sla_Item_Carry_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Sla_Item_Carry_Run"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Sla_Item_Carry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Sla_Item_Carry_Idle"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Sla_Item_DJump"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Sla_Item_DJump_Backwards"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Sla_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Sla_Item_Jump_Backwards"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Sla_Item_Land"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Sla_Item_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Sla_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Sla_Item_Jump_Backwards"
+  ],
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_Sla_Item_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Sla_Item_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Sla_Item_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_Sla_Item_Run_Turn"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Sla_Item_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Sla_Item_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Sla_Item_Crouch_Start"
+  ]
+ ],
+ "AerialItemThrowAnimations": [
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Sla_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Sla_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Sla_Item_Throw_Air_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Sla_Item_Throw_Air_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Sla_Item_Throw_Air_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Sla_Item_Throw_Air_Down"
+  ]
+ ],
+ "CustomAnimations": [
+  [
+   "Triple Jump",
+   "AN_Sla_TripleJump"
+  ],
+  [
+   "Wall Jump Squat Hook",
+   "AN_Sla_WallJumpSquat_Item"
+  ]
+ ],
+ "AttackDataDirectory": {
+  "Path": "/Game/Characters/Slade/Attacks"
+ },
+ "AttackDataPrefix": "ATT_Sla_",
+ "AttackData": [
+  [
+   "ERivalsCharacterAttack::Jab",
+   "ATT_Sla_Jab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DAttack",
+   "ATT_Sla_DAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ftilt",
+   "ATT_Sla_Ftilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Utilt",
+   "ATT_Sla_Utilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dtilt",
+   "ATT_Sla_Dtilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fstrong",
+   "ATT_Sla_Fstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ustrong",
+   "ATT_Sla_Ustrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dstrong",
+   "ATT_Sla_Dstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nair",
+   "ATT_Sla_Nair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fair",
+   "ATT_Sla_Fair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bair",
+   "ATT_Sla_Bair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uair",
+   "ATT_Sla_Uair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dair",
+   "ATT_Sla_Dair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nspecial",
+   "ATT_Sla_Nspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fspecial",
+   "ATT_Sla_Fspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uspecial",
+   "ATT_Sla_Uspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dspecial",
+   "ATT_Sla_Dspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::NspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::FspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::UspecialAir",
+   "ATT_Sla_UspecialAir_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Grab",
+   "ATT_Sla_Grab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DashGrab",
+   "ATT_Sla_DashGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PivotGrab",
+   "ATT_Sla_PivotGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fthrow",
+   "ATT_Sla_Fthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bthrow",
+   "ATT_Sla_Bthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uthrow",
+   "ATT_Sla_Uthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dthrow",
+   "ATT_Sla_Dthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Pummel",
+   "ATT_Sla_Pummel_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PummelSpecial",
+   "ATT_Sla_PummelSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupAttack",
+   "ATT_Sla_GetupAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupSpecial",
+   "ATT_Sla_GetupSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeAttack",
+   "ATT_Sla_LedgeAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeSpecial",
+   "ATT_Sla_LedgeSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra1",
+   "ATT_Sla_TetherGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra2",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra3",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra4",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Intro",
+   "ATT_Sla_Intro_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Zair",
+   "ATT_Sla_Zair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra5",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra6",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra7",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra8",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra9",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra10",
+   null
+  ]
+ ],
+ "GrabOffset": [
+  75.0,
+  0.0
+ ],
+ "Weight": 97,
+ "ECBDimensions": [
+  80.0,
+  170.0
+ ],
+ "FrictionGround": 0.949999988079071,
+ "FrictionAir": 0.05000000074505806,
+ "DashFrames": 14,
+ "DashSpeed": 16.0,
+ "DashAcceleration": 5.0,
+ "RunSpeedMax": 18.149999618530273,
+ "RunTurnAcceleration": 2.0,
+ "RunTurnFrames": 22,
+ "WalkAccelerationMax": 0.6499999761581421,
+ "WalkSpeedMax": 12.800000190734863,
+ "Gravity": 1.1699999570846558,
+ "HitstunGravity": 1.1699999570846558,
+ "FallSpeedMax": 23.0,
+ "FastFallSpeed": 27.5,
+ "AirAcceleration": 0.6399999856948853,
+ "AirSpeedHorizontalMax": 10.699999809265137,
+ "JumpSpeedHorizontalMax": 12.800000190734863,
+ "FullHopSpeed": 27.850000381469727,
+ "ShortHopSpeed": 19.25,
+ "DoubleJumpSpeed": 26.5,
+ "DoubleJumpMaxHorizontalSpeed": 10.699999809265137,
+ "DoubleJumpSpeedDecay": 8.0,
+ "AirDodgeSpeed": 26.0,
+ "AirDodgeFriction": 1.2000000476837158,
+ "RollSpeed": 28.5,
+ "ItemUthrowReleaseOffset": [
+  -20.0,
+  244.0
+ ],
+ "ItemDthrowReleaseOffset": [
+  -2.0,
+  20.0
+ ],
+ "ItemTossReleaseOffset": [
+  -103.0,
+  183.0
+ ],
+ "DefaultLedgeGrabBoxOffset": [
+  -50.0,
+  93.0
+ ],
+ "DefaultLedgeGrabBoxDimensions": [
+  200.0,
+  110.0
+ ],
+ "LedgeDropOffset": [
+  -40.0,
+  -170.0
+ ],
+ "LedgeStandSpeed": 10.0,
+ "LedgeRollSpeed": 28.0,
+ "LedgeJumpMaxHorizontalAirSpeed": 10.699999809265137,
+ "GetupRollSpeed": 28.0,
+ "TechRollSpeed": 30.0,
+ "WallJumpSpeed": [
+  11.5,
+  26.0
+ ],
+ "CustomAttributes": [
+  [
+   "Winged Boots Ground Friction",
+   0.6499999761581421
+  ]
+ ],
+ "CharacterVfxContainerClass": "VFX_Slade_C",
+ "SoundEffectContainer": "SFX_Slade_C",
+ "StateBasedSoundNames": [
+  "FStrong VO Charging",
+  "DStrong VO Charging",
+  "DSpecial Active Loop",
+  "Boomerang Throw Loop",
+  "Ledge Special Reel"
+ ],
+ "StatusEffectBehaviorClasses": [
+  "BP_PhoenixFeatherStatusEffect_C"
+ ],
+ "TetherUairBoostOverride": 3.0
+}

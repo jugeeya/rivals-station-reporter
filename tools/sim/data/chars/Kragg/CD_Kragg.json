@@ -1,0 +1,1142 @@
+{
+ "RivalClass": "Kragg",
+ "OverheadHudOffset": 75.0,
+ "HurtboxesSkeletalMesh": "/Game/Characters/Kragg/SK_Kra_Standard.SK_Kra_Standard",
+ "HurtboxesPhysicsAsset": "HB_Kra",
+ "HurtboxDefinitions": [
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": "ERivalsHurtboxDefinitionType::NewCapsule",
+   "OffsetFromOrigin": [
+    -80.0,
+    0.0,
+    180.0
+   ],
+   "OffsetFromOrigin2": [
+    -80.0,
+    0.0,
+    80.0
+   ],
+   "HurtboxRadius": 60.0,
+   "HurtboxName": "Bair",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Default",
+   "HurtboxActive": false,
+   "bIsTemporary": true
+  }
+ ],
+ "AnimationsDirectory": {
+  "Path": "/Game/Characters/Kragg/Animation"
+ },
+ "AnimationsPrefix": "AN_Kra_",
+ "StateAnimations": [
+  [
+   "ERivalsCharacterState::AirDodge",
+   "AN_Kra_AirDodge"
+  ],
+  [
+   "ERivalsCharacterState::CeilingBounce",
+   "AN_Kra_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Kra_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Kra_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Kra_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_Kra_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Kra_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Kra_DJump"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Kra_Fall"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_Kra_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::FlinchLight",
+   "AN_Kra_Flinch_Light"
+  ],
+  [
+   "ERivalsCharacterState::FlinchHeavy",
+   "AN_Kra_Flinch_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Kra_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GetupNeutral",
+   "AN_Kra_Neutral_Getup"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   "AN_Kra_Getup_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   "AN_Kra_Getup_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Kra_Grabbed"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Kra_Grabbed_Escape"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscapeJump",
+   "AN_Kra_Grabbed_Escape_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Kra_Grabbed_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounce",
+   "AN_Kra_Hitstun_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounceLight",
+   "AN_Kra_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLand",
+   "AN_Kra_Hitstun_Land"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLandLight",
+   "AN_Kra_Hitstun_Land_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLight",
+   "AN_Kra_Hitstun_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunMedium",
+   "AN_Kra_Hitstun_Medium"
+  ],
+  [
+   "ERivalsCharacterState::HitstunHeavy",
+   "AN_Kra_Hitstun_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::HitstunUp",
+   "AN_Kra_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunDown",
+   "AN_Kra_Hitstun_Down"
+  ],
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Kra_Idle"
+  ],
+  [
+   "ERivalsCharacterState::JumpSquat",
+   "AN_Kra_JumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownStart",
+   "AN_Kra_Knockdown_Start"
+  ],
+  [
+   "ERivalsCharacterState::Knockdown",
+   "AN_Kra_Knockdown"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownHurt",
+   "AN_Kra_Knockdown_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Kra_Land"
+  ],
+  [
+   "ERivalsCharacterState::LandingLag",
+   "AN_Kra_Landing_Lag"
+  ],
+  [
+   "ERivalsCharacterState::LedgeSlip",
+   "AN_Kra_Ledge_Slip"
+  ],
+  [
+   "ERivalsCharacterState::LedgeGrab",
+   "AN_Kra_Ledge_Grab"
+  ],
+  [
+   "ERivalsCharacterState::LedgeHang",
+   "AN_Kra_Ledge_Hang"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJump",
+   "AN_Kra_Ledge_Jump"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJumpStart",
+   "AN_Kra_Ledge_Jump_Start"
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   "AN_Kra_Ledge_Roll"
+  ],
+  [
+   "ERivalsCharacterState::LedgeStand",
+   "AN_Kra_Ledge_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Parry",
+   "AN_Kra_Parry"
+  ],
+  [
+   "ERivalsCharacterState::ParryFall",
+   "AN_Kra_Parry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::ParryStun",
+   "AN_Kra_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::PlatDrop",
+   "AN_Kra_PlatDrop"
+  ],
+  [
+   "ERivalsCharacterState::Respawn",
+   "AN_Kra_Idle"
+  ],
+  [
+   "ERivalsCharacterState::RollForward",
+   "AN_Kra_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::RollBackward",
+   "AN_Kra_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Kra_Run"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Kra_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_Kra_Run_Turn"
+  ],
+  [
+   "ERivalsCharacterState::Shield",
+   "AN_Kra_Shield"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreak",
+   "AN_Kra_Shield_Break"
+  ],
+  [
+   "ERivalsCharacterState::ShieldRelease",
+   "AN_Kra_Shield_Release"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStart",
+   "AN_Kra_Shield_Start"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStun",
+   "AN_Kra_Shield_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Kra_Jump"
+  ],
+  [
+   "ERivalsCharacterState::SpotDodge",
+   "AN_Kra_Spot_Dodge"
+  ],
+  [
+   "ERivalsCharacterState::TechCeiling",
+   "AN_Kra_Ceiling_Tech"
+  ],
+  [
+   "ERivalsCharacterState::TechGround",
+   "AN_Kra_Tech_Ground"
+  ],
+  [
+   "ERivalsCharacterState::TechRollForward",
+   "AN_Kra_Tech_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::TechRollBackward",
+   "AN_Kra_Tech_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::TechWall",
+   "AN_Kra_Wall_Tech"
+  ],
+  [
+   "ERivalsCharacterState::Tumble",
+   "AN_Kra_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::Walk",
+   "AN_Kra_Walk"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_Kra_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Kra_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::WallBounce",
+   "AN_Kra_Wall_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Kra_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::WallJumpSquat",
+   "AN_Kra_WallJumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::WaveLand",
+   "AN_Kra_WaveLand"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinHorizontal",
+   "AN_Kra_Cubed_Spin_Horizontal"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinVertical",
+   "AN_Kra_Cubed_Spin_Vertical"
+  ],
+  [
+   "ERivalsCharacterState::Fidget1",
+   "AN_Kra_Idle_Fidget_1"
+  ],
+  [
+   "ERivalsCharacterState::Fidget2",
+   "AN_Kra_Idle_Fidget_2"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreakStun",
+   "AN_Kra_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Kra_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Kra_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Kra_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Teeter",
+   "AN_Kra_Teeter"
+  ],
+  [
+   "ERivalsCharacterState::TeeterStart",
+   "AN_Kra_TeeterStart"
+  ],
+  [
+   "ERivalsCharacterState::ItemPickup",
+   "AN_Kra_Item_Pickup"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Kra_Item_Throw_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Kra_Item_Throw_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Kra_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Kra_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Kra_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Kra_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDash",
+   "AN_Kra_Item_Throw_Dash"
+  ],
+  [
+   "ERivalsCharacterState::ItemToss",
+   "AN_Kra_Item_Toss"
+  ]
+ ],
+ "StateSkeletalMeshEffects": [
+  [
+   "ERivalsCharacterState::RollForward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_Roll_Forward.AN_Kra_Dodgeball_Roll_Forward",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::RollBackward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_Roll_Backward.AN_Kra_Dodgeball_Roll_Backward",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::AirDodge",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_AirDodge_Neutral.AN_Kra_Dodgeball_AirDodge_Neutral",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_Ledge_Roll.AN_Kra_Dodgeball_Ledge_Roll",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::TechRollForward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_Tech_RollForward.AN_Kra_Dodgeball_Tech_RollForward",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::TechRollBackward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_Tech_RollBackward.AN_Kra_Dodgeball_Tech_RollBackward",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_Getup_Roll_Forward.AN_Kra_Dodgeball_Getup_Roll_Forward",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "DodgeBall",
+      "MeshEffectAnimation": "/Game/Characters/Kragg/Skins/Default/Dodgeball/AN_Kra_Dodgeball_Getup_Roll_Backward.AN_Kra_Dodgeball_Getup_Roll_Backward",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ]
+ ],
+ "AerialGrabbedAnimations": [
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Kra_Grabbed_High"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Kra_Grabbed_High_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Kra_Grabbed_High_Escape"
+  ]
+ ],
+ "ThrownAnimations": [
+  [
+   "EThrownAnimationType::ChestFirst",
+   "AN_Kra_Chest_First"
+  ],
+  [
+   "EThrownAnimationType::BackFirst",
+   "AN_Kra_Back_First"
+  ],
+  [
+   "EThrownAnimationType::Struggle",
+   null
+  ],
+  [
+   "EThrownAnimationType::StumbleForward",
+   "AN_Kra_Stumble_Forward"
+  ],
+  [
+   "EThrownAnimationType::StumbleBackward",
+   null
+  ],
+  [
+   "EThrownAnimationType::PulledForward",
+   "AN_Kra_Pulled_Forward"
+  ],
+  [
+   "EThrownAnimationType::LaunchedUpward",
+   "AN_Kra_Launched_Upward"
+  ],
+  [
+   "EThrownAnimationType::SlamFront",
+   "AN_Kra_Slam_Front"
+  ],
+  [
+   "EThrownAnimationType::SlamBack",
+   "AN_Kra_Knockdown_Start"
+  ],
+  [
+   "EThrownAnimationType::GroundedResist",
+   "AN_Kra_Grounded_Resist"
+  ],
+  [
+   "EThrownAnimationType::AerialResist",
+   "AN_Kra_Aerial_Resist"
+  ],
+  [
+   "EThrownAnimationType::Cubed",
+   "AN_Kra_Cubed"
+  ],
+  [
+   "EThrownAnimationType::Wrapped",
+   "AN_Kra_Wrapped"
+  ],
+  [
+   "EThrownAnimationType::Bubbled",
+   "AN_Kra_Bubbled"
+  ],
+  [
+   "EThrownAnimationType::GroundedHurt",
+   "AN_Kra_Grabbed_Hurt"
+  ],
+  [
+   "EThrownAnimationType::AerialHurt",
+   "AN_Kra_Grabbed_High_Hurt"
+  ],
+  [
+   "EThrownAnimationType::PulledUnder",
+   "AN_Kra_Pulled_Under"
+  ],
+  [
+   "EThrownAnimationType::GrabbedLand",
+   "AN_Kra_Grabbed_Land"
+  ],
+  [
+   "EThrownAnimationType::Spin",
+   "AN_Kra_Spin"
+  ],
+  [
+   "EThrownAnimationType::SlamHurt",
+   "AN_Kra_Slam_Hurt"
+  ]
+ ],
+ "ItemHoldAnimations": [
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Kra_Item_Carry_Idle"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Kra_Item_Carry_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Kra_Item_Carry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Kra_Item_Carry_Run"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Kra_Items_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_Kra_Items_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Kra_Items_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Kra_Items_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Kra_Items_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Kra_Items_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_Kra_Item_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Kra_Item_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Kra_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Kra_Item_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Kra_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Kra_Item_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Kra_Item_DJump"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Kra_Item_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Kra_Item_Land"
+  ]
+ ],
+ "AerialItemThrowAnimations": [
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Kra_Item_Throw_Air_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Kra_Item_Throw_Air_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Kra_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Kra_Item_Throw_Air_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Kra_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Kra_Item_Throw_Air_Down"
+  ]
+ ],
+ "CustomAnimations": [
+  [
+   "Rock Idle",
+   "AN_Kra_Rock_Idle"
+  ],
+  [
+   "Rock Walk",
+   "AN_Kra_Rock_Walk"
+  ],
+  [
+   "Rock Walk Turn",
+   "AN_Kra_Rock_WalkTurn"
+  ],
+  [
+   "Rock Walk Stop",
+   "AN_Kra_Rock_WalkStop"
+  ],
+  [
+   "Rock Jumpsquat",
+   "AN_Kra_Rock_JumpSquat"
+  ],
+  [
+   "Rock Jump",
+   "AN_Kra_Rock_Jump"
+  ],
+  [
+   "Rock Fall",
+   "AN_Kra_Rock_Fall"
+  ],
+  [
+   "Rock Fall Start",
+   "AN_Kra_Rock_Fall_Start"
+  ],
+  [
+   "Rock Land",
+   "AN_Kra_Rock_Land"
+  ],
+  [
+   "Rock Platdrop",
+   "AN_Kra_Rock_Platdrop"
+  ],
+  [
+   "Rock Hitstun Medium",
+   "AN_Kra_Rock_Hitsun_Medium"
+  ],
+  [
+   "Rock Hitstun Heavy",
+   "AN_Kra_Rock_Hitstun_Heavy"
+  ],
+  [
+   "Rock Hitstun Land",
+   "AN_Kra_Rock_Hitstun_Land"
+  ],
+  [
+   "Rock Flinch",
+   "AN_Kra_Rock_Flinch_Heavy"
+  ],
+  [
+   "Rock Parry Fall",
+   "AN_Kra_Rock_Parry_Fall"
+  ],
+  [
+   "Rock Landing Lag",
+   "AN_Kra_Rock_Landing_Lag"
+  ]
+ ],
+ "AttackDataDirectory": {
+  "Path": "/Game/Characters/Kragg/Attacks"
+ },
+ "AttackDataPrefix": "ATT_Kra_",
+ "AttackData": [
+  [
+   "ERivalsCharacterAttack::Jab",
+   "ATT_Kra_Jab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DAttack",
+   "ATT_Kra_Dattack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ftilt",
+   "ATT_Kra_Ftilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Utilt",
+   "ATT_Kra_Utilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dtilt",
+   "ATT_Kra_Dtilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fstrong",
+   "ATT_Kra_Fstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ustrong",
+   "ATT_Kra_Ustrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dstrong",
+   "ATT_Kra_Dstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nair",
+   "ATT_Kra_Nair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fair",
+   "ATT_Kra_Fair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bair",
+   "ATT_Kra_Bair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uair",
+   "ATT_Kra_Uair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dair",
+   "ATT_Kra_Dair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nspecial",
+   "ATT_Kra_Nspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fspecial",
+   "ATT_Kra_Fspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uspecial",
+   "ATT_Kra_Uspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dspecial",
+   "ATT_Kra_Dspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::NspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::FspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::UspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::DspecialAir",
+   "ATT_Kra_DspecialAir_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Grab",
+   "ATT_Kra_Grab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DashGrab",
+   "ATT_Kra_DashGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PivotGrab",
+   "ATT_Kra_PivotGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fthrow",
+   "ATT_Kra_Fthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bthrow",
+   "ATT_Kra_Bthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uthrow",
+   "ATT_Kra_Uthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dthrow",
+   "ATT_Kra_Dthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Pummel",
+   "ATT_Kra_Pummel_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PummelSpecial",
+   "ATT_Kra_PummelSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupAttack",
+   "ATT_Kra_GetupAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupSpecial",
+   "ATT_Kra_GetupSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeAttack",
+   "ATT_Kra_LedgeAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeSpecial",
+   "ATT_Kra_LedgeSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra1",
+   "ATT_Kra_Rock_Nthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra2",
+   "ATT_Kra_Rock_Fthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra3",
+   "ATT_Kra_Rock_Uthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra4",
+   "ATT_Kra_Rock_Dthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Intro",
+   "ATT_Kra_Intro_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Zair",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra5",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra6",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra7",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra8",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra9",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra10",
+   null
+  ]
+ ],
+ "GrabOffset": [
+  150.0,
+  0.0
+ ],
+ "Weight": 108,
+ "ECBDimensions": [
+  120.0,
+  180.0
+ ],
+ "EcbBones": [
+  "Head_M",
+  "Chest_M",
+  "Root_M",
+  "Elbow_R",
+  "Elbow_L",
+  "Knee_R",
+  "Knee_L",
+  "Neck_M",
+  "Scapula_R",
+  "Scapula_L",
+  "Shoulder_R",
+  "Shoulder_L"
+ ],
+ "FrictionGround": 0.7099999785423279,
+ "FrictionAir": 0.10999999940395355,
+ "DashFrames": 12,
+ "DashSpeed": 16.299999237060547,
+ "DashAcceleration": 4.5,
+ "RunSpeedMax": 16.299999237060547,
+ "RunTurnAcceleration": 1.4199999570846558,
+ "RunTurnFrames": 21,
+ "WalkAccelerationMax": 0.699999988079071,
+ "WalkSpeedMax": 8.5,
+ "Gravity": 1.7000000476837158,
+ "HitstunGravity": 1.7000000476837158,
+ "FallSpeedMax": 28.799999237060547,
+ "HitstunFallSpeedMax": 25.299999237060547,
+ "FastFallSpeed": 37.20000076293945,
+ "AirAcceleration": 0.75,
+ "AirSpeedHorizontalMax": 11.329999923706055,
+ "JumpSpeedHorizontalMax": 12.5,
+ "FullHopSpeed": 34.0,
+ "ShortHopSpeed": 20.959999084472656,
+ "DoubleJumpSpeed": 34.0,
+ "DoubleJumpMaxHorizontalSpeed": 12.5,
+ "AirDodgeSpeed": 25.0,
+ "AirDodgeFriction": 1.399999976158142,
+ "RollSpeed": 30.0,
+ "ShieldSizeMultiplier": 1.100000023841858,
+ "ItemFthrowReleaseOffset": [
+  232.5,
+  93.0
+ ],
+ "ItemThrowDashReleaseOffset": [
+  297.0,
+  93.0
+ ],
+ "ItemUthrowReleaseOffset": [
+  -46.0,
+  340.0
+ ],
+ "ItemTossReleaseOffset": [
+  -165.5,
+  233.0
+ ],
+ "DefaultLedgeGrabBoxOffset": [
+  -100.0,
+  125.0
+ ],
+ "DefaultLedgeGrabBoxDimensions": [
+  270.0,
+  130.0
+ ],
+ "LedgeDropOffset": [
+  -40.0,
+  -220.0
+ ],
+ "LedgeStandSpeed": 16.0,
+ "LedgeRollSpeed": 32.0,
+ "LedgeJumpMaxHorizontalAirSpeed": 11.0,
+ "GetupRollSpeed": 26.0,
+ "TechRollSpeed": 28.0,
+ "WallJumpSpeed": [
+  14.5,
+  30.0
+ ],
+ "CharacterVfxContainerClass": "VFX_Kragg_C",
+ "SoundEffectContainer": "SFX_Kragg_C",
+ "StateBasedSoundNames": [
+  "Fspecial Roll",
+  "Ledge Special Projectile",
+  "Pillar Shake Loop",
+  "Strong Charge"
+ ],
+ "CustomStatusStateBehaviorClasses": [
+  "BP_PillarFallStatusState_C",
+  "BP_PillarLandStatusState_C"
+ ],
+ "TetherUairBoostOverride": 0.4000000059604645,
+ "WrapMeshScaleMultiplier": 2.0
+}

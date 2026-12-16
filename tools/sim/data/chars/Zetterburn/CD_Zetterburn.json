@@ -1,0 +1,975 @@
+{
+ "RivalClass": "Zetterburn",
+ "HurtboxesSkeletalMesh": "/Game/Characters/Zetterburn/SK_Zet_Standard.SK_Zet_Standard",
+ "HurtboxesPhysicsAsset": "HB_Zet",
+ "HurtboxDefinitions": [
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail1_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail2_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail3_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Spine3_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Default",
+   "HurtboxActive": false,
+   "bIsTemporary": true
+  },
+  {
+   "HurtboxDefinitionType": "ERivalsHurtboxDefinitionType::NewSphere",
+   "OffsetFromOrigin": [
+    0.0,
+    0.0,
+    95.0
+   ],
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 70.0,
+   "HurtboxName": "Nair",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Default",
+   "HurtboxActive": false,
+   "bIsTemporary": true
+  }
+ ],
+ "AnimationsDirectory": {
+  "Path": "/Game/Characters/Zetterburn/Animation"
+ },
+ "AnimationsPrefix": "AN_Zet_",
+ "StateAnimations": [
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_Zet_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Zet_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Zet_Fall"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_Zet_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::FlinchLight",
+   "AN_Zet_Flinch_Light"
+  ],
+  [
+   "ERivalsCharacterState::FlinchHeavy",
+   "AN_Zet_Flinch_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Zet_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GetupNeutral",
+   "AN_Zet_Neutral_Getup"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   "AN_Zet_Getup_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   "AN_Zet_Getup_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Zet_Grabbed"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounce",
+   "AN_Zet_Hitstun_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounceLight",
+   "AN_Zet_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLand",
+   "AN_Zet_Hitstun_Land"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLandLight",
+   "AN_Zet_Hitstun_Land_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLight",
+   "AN_Zet_Hitstun_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunMedium",
+   "AN_Zet_Hitstun_Medium"
+  ],
+  [
+   "ERivalsCharacterState::HitstunHeavy",
+   "AN_Zet_Hitstun_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::HitstunUp",
+   "AN_Zet_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunDown",
+   "AN_Zet_Hitstun_Down"
+  ],
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Zet_Idle"
+  ],
+  [
+   "ERivalsCharacterState::JumpSquat",
+   "AN_Zet_JumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownStart",
+   "AN_Zet_Knockdown_Start"
+  ],
+  [
+   "ERivalsCharacterState::Knockdown",
+   "AN_Zet_Knockdown"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownHurt",
+   "AN_Zet_Knockdown_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Zet_Land"
+  ],
+  [
+   "ERivalsCharacterState::ERivalsCharacterState_MAX",
+   "AN_Zet_PlatDrop"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Zet_Run"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Zet_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_Zet_Run_Turn"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Zet_Jump"
+  ],
+  [
+   "ERivalsCharacterState::Tumble",
+   "AN_Zet_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::Walk",
+   "AN_Zet_Walk"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_Zet_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Zet_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::AirDodge",
+   "AN_Zet_AirDodge"
+  ],
+  [
+   "ERivalsCharacterState::CeilingBounce",
+   "AN_Zet_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Zet_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Zet_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Zet_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Zet_DJump"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Zet_Grabbed_Escape"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscapeJump",
+   "AN_Zet_Grabbed_Escape_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Zet_Grabbed_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::LandingLag",
+   "AN_Zet_Landing_Lag"
+  ],
+  [
+   "ERivalsCharacterState::LedgeSlip",
+   "AN_Zet_Ledge_Slip"
+  ],
+  [
+   "ERivalsCharacterState::LedgeGrab",
+   "AN_Zet_Ledge_Grab"
+  ],
+  [
+   "ERivalsCharacterState::LedgeHang",
+   "AN_Zet_Ledge_Hang"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJump",
+   "AN_Zet_Ledge_Jump"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJumpStart",
+   "AN_Zet_Ledge_Jump_Start"
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   "AN_Zet_Ledge_Roll"
+  ],
+  [
+   "ERivalsCharacterState::LedgeStand",
+   "AN_Zet_Ledge_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Parry",
+   "AN_Zet_Parry"
+  ],
+  [
+   "ERivalsCharacterState::ParryFall",
+   "AN_Zet_Parry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::ParryStun",
+   "AN_Zet_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::PlatDrop",
+   "AN_Zet_PlatDrop"
+  ],
+  [
+   "ERivalsCharacterState::RollForward",
+   "AN_Zet_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::RollBackward",
+   "AN_Zet_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Shield",
+   "AN_Zet_Shield"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreak",
+   "AN_Zet_Shield_Break"
+  ],
+  [
+   "ERivalsCharacterState::ShieldRelease",
+   "AN_Zet_Shield_Release"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStart",
+   "AN_Zet_Shield_Start"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStun",
+   "AN_Zet_Shield_Stun"
+  ],
+  [
+   "ERivalsCharacterState::SpotDodge",
+   "AN_Zet_Spot_Dodge"
+  ],
+  [
+   "ERivalsCharacterState::TechCeiling",
+   "AN_Zet_Ceiling_Tech"
+  ],
+  [
+   "ERivalsCharacterState::TechGround",
+   "AN_Zet_Tech_Ground"
+  ],
+  [
+   "ERivalsCharacterState::TechRollForward",
+   "AN_Zet_Tech_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::TechRollBackward",
+   "AN_Zet_Tech_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::TechWall",
+   "AN_Zet_Wall_Tech"
+  ],
+  [
+   "ERivalsCharacterState::WallBounce",
+   "AN_Zet_Wall_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Zet_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::WallJumpSquat",
+   "AN_Zet_WallJumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::WaveLand",
+   "AN_Zet_WaveLand"
+  ],
+  [
+   "ERivalsCharacterState::Respawn",
+   "AN_Zet_Idle"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinHorizontal",
+   "AN_Zet_Cubed_Spin_Horizontal"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinVertical",
+   "AN_Zet_Cubed_Spin_Vertical"
+  ],
+  [
+   "ERivalsCharacterState::Fidget1",
+   "AN_Zet_Idle_Fidget_1"
+  ],
+  [
+   "ERivalsCharacterState::Fidget2",
+   "AN_Zet_Idle_Fidget_2"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreakStun",
+   "AN_Zet_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::Teeter",
+   "AN_Zet_Teeter"
+  ],
+  [
+   "ERivalsCharacterState::TeeterStart",
+   "AN_Zet_TeeterStart"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Zet_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Zet_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Zet_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ItemPickup",
+   "AN_Zet_Item_Pickup"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Zet_Item_Throw_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Zet_Item_Throw_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Zet_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Zet_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Zet_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Zet_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDash",
+   "AN_Zet_Item_Throw_Dash"
+  ],
+  [
+   "ERivalsCharacterState::ItemToss",
+   "AN_Zet_Item_Toss"
+  ]
+ ],
+ "AerialGrabbedAnimations": [
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Zet_Grabbed_High"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Zet_Grabbed_High_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Zet_Grabbed_High_Escape"
+  ]
+ ],
+ "ThrownAnimations": [
+  [
+   "EThrownAnimationType::ChestFirst",
+   "AN_Zet_Chest_First"
+  ],
+  [
+   "EThrownAnimationType::BackFirst",
+   "AN_Zet_Back_First"
+  ],
+  [
+   "EThrownAnimationType::Struggle",
+   null
+  ],
+  [
+   "EThrownAnimationType::StumbleForward",
+   "AN_Zet_Stumble_Forward"
+  ],
+  [
+   "EThrownAnimationType::StumbleBackward",
+   null
+  ],
+  [
+   "EThrownAnimationType::PulledForward",
+   "AN_Zet_Pulled_Forward"
+  ],
+  [
+   "EThrownAnimationType::LaunchedUpward",
+   "AN_Zet_Launched_Upward"
+  ],
+  [
+   "EThrownAnimationType::SlamFront",
+   "AN_Zet_Slam_Front"
+  ],
+  [
+   "EThrownAnimationType::SlamBack",
+   "AN_Zet_Knockdown_Start"
+  ],
+  [
+   "EThrownAnimationType::GroundedResist",
+   "AN_Zet_Grounded_Resist"
+  ],
+  [
+   "EThrownAnimationType::AerialResist",
+   "AN_Zet_Aerial_Resist"
+  ],
+  [
+   "EThrownAnimationType::Cubed",
+   "AN_Zet_Cubed"
+  ],
+  [
+   "EThrownAnimationType::Wrapped",
+   "AN_Zet_Wrapped"
+  ],
+  [
+   "EThrownAnimationType::Bubbled",
+   "AN_Zet_Bubbled"
+  ],
+  [
+   "EThrownAnimationType::GroundedHurt",
+   "AN_Zet_Grabbed_Hurt"
+  ],
+  [
+   "EThrownAnimationType::AerialHurt",
+   "AN_Zet_Grabbed_High_Hurt"
+  ],
+  [
+   "EThrownAnimationType::PulledUnder",
+   "AN_Zet_Pulled_Under"
+  ],
+  [
+   "EThrownAnimationType::GrabbedLand",
+   "AN_Zet_Grabbed_Land"
+  ],
+  [
+   "EThrownAnimationType::Spin",
+   "AN_Zet_Spin"
+  ],
+  [
+   "EThrownAnimationType::SlamHurt",
+   "AN_Zet_Slam_Hurt"
+  ]
+ ],
+ "ItemHoldAnimations": [
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Zet_Item_Idle"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Zet_Item_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Zet_Item_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Zet_Item_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Zet_Item_Fall"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Zet_Item_Run"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_Zet_Item_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Zet_Item_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Zet_Item_Land"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Zet_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Zet_Item_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Zet_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Zet_Item_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Zet_Item_DJump"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Zet_Item_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_Zet_Item_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Zet_Item_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_Zet_Item_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Zet_Item_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Zet_Item_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_Zet_Item_Run_Turn"
+  ]
+ ],
+ "AerialItemThrowAnimations": [
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Zet_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Zet_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Zet_Item_Throw_Air_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Zet_Item_Throw_Air_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Zet_Item_Throw_Air_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Zet_Item_Throw_Air_Down"
+  ]
+ ],
+ "AttackDataDirectory": {
+  "Path": "/Game/Characters/Zetterburn/Attacks"
+ },
+ "AttackDataPrefix": "ATT_Zet_",
+ "AttackData": [
+  [
+   "ERivalsCharacterAttack::DAttack",
+   "ATT_Zet_Dattack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Jab",
+   "ATT_Zet_Jab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nair",
+   "ATT_Zet_Nair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fair",
+   "ATT_Zet_Fair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bair",
+   "ATT_Zet_Bair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uair",
+   "ATT_Zet_Uair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dair",
+   "ATT_Zet_Dair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupAttack",
+   "ATT_Zet_GetupAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupSpecial",
+   "ATT_Zet_GetupSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Grab",
+   "ATT_Zet_Grab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DashGrab",
+   "ATT_Zet_DashGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PivotGrab",
+   "ATT_Zet_PivotGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeAttack",
+   "ATT_Zet_LedgeAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeSpecial",
+   "ATT_Zet_LedgeSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Pummel",
+   "ATT_Zet_Pummel_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PummelSpecial",
+   "ATT_Zet_PummelSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nspecial",
+   "ATT_Zet_Nspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fspecial",
+   "ATT_Zet_Fspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uspecial",
+   "ATT_Zet_Uspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dspecial",
+   "ATT_Zet_Dspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::NspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::FspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::UspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::DspecialAir",
+   "ATT_Zet_DspecialAir_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fstrong",
+   "ATT_Zet_Fstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ustrong",
+   "ATT_Zet_Ustrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dstrong",
+   "ATT_Zet_Dstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ftilt",
+   "ATT_Zet_Ftilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Utilt",
+   "ATT_Zet_Utilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dtilt",
+   "ATT_Zet_Dtilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fthrow",
+   "ATT_Zet_Fthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bthrow",
+   "ATT_Zet_Bthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uthrow",
+   "ATT_Zet_Uthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dthrow",
+   "ATT_Zet_Dthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Intro",
+   "ATT_Zet_Intro_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra1",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra2",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra3",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra4",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Zair",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra5",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra6",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra7",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra8",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra9",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra10",
+   null
+  ]
+ ],
+ "GrabOffset": [
+  100.0,
+  0.0
+ ],
+ "DacusSpeedMultiplier": 1.2000000476837158,
+ "Weight": 95,
+ "ECBDimensions": [
+  80.0,
+  170.0
+ ],
+ "FrictionGround": 0.6000000238418579,
+ "FrictionAir": 0.10999999940395355,
+ "DashFrames": 14,
+ "DashSpeed": 20.0,
+ "DashAcceleration": 5.0,
+ "RunSpeedMax": 18.0,
+ "RunTurnAcceleration": 4.0,
+ "RunTurnFrames": 20,
+ "WalkAccelerationMax": 0.5600000023841858,
+ "WalkSpeedMax": 9.0,
+ "Gravity": 1.399999976158142,
+ "HitstunGravity": 1.399999976158142,
+ "FallSpeedMax": 28.0,
+ "HitstunFallSpeedMax": 28.299999237060547,
+ "FastFallSpeed": 34.0,
+ "AirAcceleration": 0.800000011920929,
+ "AirSpeedHorizontalMax": 13.0,
+ "JumpSpeedHorizontalMax": 15.0,
+ "FullHopSpeed": 31.0,
+ "ShortHopSpeed": 19.0,
+ "DoubleJumpSpeed": 28.0,
+ "DoubleJumpMaxHorizontalSpeed": 13.5,
+ "PlatdropLandingLockoutFrames": 11,
+ "AirDodgeSpeed": 25.0,
+ "AirDodgeFriction": 1.399999976158142,
+ "RollSpeed": 28.0,
+ "ShieldSizeMultiplier": 0.9300000071525574,
+ "DefaultLedgeGrabBoxOffset": [
+  -50.0,
+  125.0
+ ],
+ "DefaultLedgeGrabBoxDimensions": [
+  200.0,
+  110.0
+ ],
+ "LedgeDropOffset": [
+  -40.0,
+  -170.0
+ ],
+ "LedgeStandSpeed": 16.0,
+ "LedgeRollSpeed": 29.0,
+ "LedgeJumpMaxHorizontalAirSpeed": 11.0,
+ "GetupRollSpeed": 26.5,
+ "TechRollSpeed": 28.0,
+ "WallJumpSpeed": [
+  13.2,
+  27.2
+ ],
+ "CharacterVfxContainerClass": "VFX_Zetterburn_C",
+ "SoundEffectContainer": "SFX_Zetterburn_C",
+ "StateBasedSoundNames": [
+  "Nspecial Charge"
+ ],
+ "StatusVisualDefinitions": [
+  [
+   "Burn",
+   {
+    "Priority": 50,
+    "AuraColorInner": "Element3",
+    "AuraColorInnerAlpha": 1.0,
+    "AuraColorOuter": "Element1",
+    "AuraColorOuterAlpha": 1.0,
+    "AuraOffset": [
+     0.0,
+     0.0,
+     0.5
+    ],
+    "OutlineColor": "",
+    "OutlineColorAlpha": 0,
+    "OutlineThicknessMultiplier": 1.0,
+    "OverlayColorTop": "Element2",
+    "OverlayColorTopAlpha": 0.5,
+    "OverlayColorBottom": "",
+    "OverlayColorBottomAlpha": 0,
+    "EmissiveColor": "",
+    "EmissiveColorAlpha": 0,
+    "OrmsOffset": {},
+    "MaterialSlotsToApplyTo": [],
+    "SkinOverrideStatusVisualNames": [],
+    "bShowSkeleton": false
+   }
+  ]
+ ],
+ "StatusEffectBehaviorClasses": [
+  "BP_BurnStatusEffect_C"
+ ],
+ "TetherUairBoostOverride": 2.700000047683716,
+ "WrapMeshScaleMultiplier": 1.2999999523162842
+}

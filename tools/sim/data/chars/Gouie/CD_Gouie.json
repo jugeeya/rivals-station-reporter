@@ -1,0 +1,902 @@
+{
+ "RivalClass": "Gouie",
+ "RivalsGimmickHudClass": "WBP_Gou_BigGouieGimmick_C",
+ "HurtboxesSkeletalMesh": "/Game/Characters/Gouie/SK_Gou_Standard.SK_Gou_Standard",
+ "HurtboxesPhysicsAsset": "HB_Gouie",
+ "HurtboxDefinitions": [
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Toes_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Unhitgrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Toes_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Unhitgrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Unhitgrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Unhitgrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail1_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail3_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": "ERivalsHurtboxDefinitionType::NewSphere",
+   "OffsetFromOrigin": [
+    50.0,
+    0.0,
+    90.0
+   ],
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 50.0,
+   "HurtboxName": "Inhale",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Unhitgrabbable",
+   "HurtboxActive": false,
+   "bIsTemporary": true
+  }
+ ],
+ "AnimationsDirectory": {
+  "Path": "/Game/Characters/Gouie/Animation"
+ },
+ "AnimationsPrefix": "AN_Gou_",
+ "StateAnimations": [
+  [
+   "ERivalsCharacterState::AirDodge",
+   "AN_Gou_Air_Dodge"
+  ],
+  [
+   "ERivalsCharacterState::CeilingBounce",
+   "AN_Gou_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Gou_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Gou_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Gou_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_Gou_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Gou_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Gou_DJump"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Gou_DJump_Backwards"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Gou_Fall"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_Gou_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::Fidget1",
+   "AN_Gou_Idle_Fidget_1"
+  ],
+  [
+   "ERivalsCharacterState::Fidget2",
+   "AN_Gou_Idle_Fidget_2"
+  ],
+  [
+   "ERivalsCharacterState::FlinchLight",
+   "AN_Gou_Flinch_Light"
+  ],
+  [
+   "ERivalsCharacterState::FlinchHeavy",
+   "AN_Gou_Flinch_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Gou_Jump"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Gou_Jump_Backwards"
+  ],
+  [
+   "ERivalsCharacterState::GetupNeutral",
+   "AN_Gou_Neutral_Getup"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   "AN_Gou_Getup_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   "AN_Gou_Getup_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Gou_Grabbed"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Gou_Grabbed_Escape"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscapeJump",
+   "AN_Gou_Grabbed_Escape_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Gou_Grabbed_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounce",
+   "AN_Gou_Hitstun_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounceLight",
+   "AN_Gou_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLand",
+   "AN_Gou_Hitstun_Land"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLandLight",
+   "AN_Gou_Hitstun_Land_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLight",
+   "AN_Gou_Hitstun_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunMedium",
+   "AN_Gou_Hitstun_Medium"
+  ],
+  [
+   "ERivalsCharacterState::HitstunHeavy",
+   "AN_Gou_Hitstun_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::HitstunUp",
+   "AN_Gou_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunDown",
+   "AN_Gou_Hitstun_Down"
+  ],
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Gou_Idle"
+  ],
+  [
+   "ERivalsCharacterState::JumpSquat",
+   "AN_Gou_JumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownStart",
+   "AN_Gou_Knockdown_Start"
+  ],
+  [
+   "ERivalsCharacterState::Knockdown",
+   "AN_Gou_Knockdown"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownHurt",
+   "AN_Gou_Knockdown_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Gou_Land"
+  ],
+  [
+   "ERivalsCharacterState::LandingLag",
+   "AN_Gou_Landing_Lag_NAir"
+  ],
+  [
+   "ERivalsCharacterState::LedgeSlip",
+   "AN_Gou_Ledge_Slip"
+  ],
+  [
+   "ERivalsCharacterState::LedgeGrab",
+   "AN_Gou_Ledge_Grab"
+  ],
+  [
+   "ERivalsCharacterState::LedgeHang",
+   "AN_Gou_Ledge_Hang"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJump",
+   "AN_Gou_Ledge_Jump"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJumpStart",
+   "AN_Gou_Ledge_Jump_Start"
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   "AN_Gou_Ledge_Roll"
+  ],
+  [
+   "ERivalsCharacterState::LedgeStand",
+   "AN_Gou_Ledge_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Parry",
+   "AN_Gou_Parry"
+  ],
+  [
+   "ERivalsCharacterState::ParryFall",
+   "AN_Gou_Parry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::ParryStun",
+   "AN_Gou_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::PlatDrop",
+   "AN_Gou_Platdrop"
+  ],
+  [
+   "ERivalsCharacterState::Respawn",
+   "AN_Gou_Idle"
+  ],
+  [
+   "ERivalsCharacterState::RollForward",
+   "AN_Gou_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::RollBackward",
+   "AN_Gou_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Gou_Run"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Gou_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_Gou_Run_Turn"
+  ],
+  [
+   "ERivalsCharacterState::Shield",
+   "AN_Gou_Shield"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreak",
+   "AN_Gou_Shield_Break"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreakStun",
+   "AN_Gou_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShieldRelease",
+   "AN_Gou_Shield_Release"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStart",
+   "AN_Gou_Shield_Start"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStun",
+   "AN_Gou_Shield_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Gou_ShortHop"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Gou_ShortHop"
+  ],
+  [
+   "ERivalsCharacterState::SpotDodge",
+   "AN_Gou_Spot_Dodge"
+  ],
+  [
+   "ERivalsCharacterState::TechCeiling",
+   "AN_Gou_Ceiling_Tech"
+  ],
+  [
+   "ERivalsCharacterState::TechGround",
+   "AN_Gou_Tech_Ground"
+  ],
+  [
+   "ERivalsCharacterState::TechRollForward",
+   "AN_Gou_Tech_RollForward"
+  ],
+  [
+   "ERivalsCharacterState::TechRollBackward",
+   "AN_Gou_Tech_RollBackward"
+  ],
+  [
+   "ERivalsCharacterState::TechWall",
+   "AN_Gou_Wall_Tech"
+  ],
+  [
+   "ERivalsCharacterState::Teeter",
+   "AN_Gou_Teeter"
+  ],
+  [
+   "ERivalsCharacterState::TeeterStart",
+   "AN_Gou_TeeterStart"
+  ],
+  [
+   "ERivalsCharacterState::Tumble",
+   "AN_Gou_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::Walk",
+   "AN_Gou_Walk"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_Gou_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Gou_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::WallBounce",
+   "AN_Gou_Wall_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Gou_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::WallJumpSquat",
+   "AN_Gou_WallJumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::WaveLand",
+   "AN_Gou_Waveland"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinHorizontal",
+   "AN_Gou_Cubed_Spin_Horizontal"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinVertical",
+   "AN_Gou_Cubed_Spin_Vertical"
+  ],
+  [
+   "ERivalsCharacterState::ItemPickup",
+   "AN_Gou_Item_Pickup"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Gou_Item_Throw_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Gou_Item_Throw_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Gou_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Gou_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Gou_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Gou_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDash",
+   "AN_Gou_Item_Throw_Dash"
+  ],
+  [
+   "ERivalsCharacterState::ItemToss",
+   "AN_Gou_Item_Toss"
+  ]
+ ],
+ "StateSkeletalMeshEffects": [
+  [
+   "ERivalsCharacterState::Shield",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "Mire",
+      "MeshEffectAnimation": "/Game/Characters/Gouie/Skins/Default/Mire/AN_Gou_Mire_Shield.AN_Gou_Mire_Shield",
+      "MeshEffectAerialAnimation": "/Game/Characters/Gouie/Skins/Default/Mire/AN_Gou_Mire_Shield.AN_Gou_Mire_Shield",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ]
+ ],
+ "AerialGrabbedAnimations": [
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Gou_Grabbed_High"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Gou_Grabbed_High_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Gou_Grabbed_High_Escape"
+  ]
+ ],
+ "ThrownAnimations": [
+  [
+   "EThrownAnimationType::ChestFirst",
+   "AN_Gou_Chest_First"
+  ],
+  [
+   "EThrownAnimationType::BackFirst",
+   "AN_Gou_Back_First"
+  ],
+  [
+   "EThrownAnimationType::Struggle",
+   null
+  ],
+  [
+   "EThrownAnimationType::StumbleForward",
+   "AN_Gou_Stumble_Forward"
+  ],
+  [
+   "EThrownAnimationType::StumbleBackward",
+   null
+  ],
+  [
+   "EThrownAnimationType::GrabbedLand",
+   "AN_Gou_Grabbed_Land"
+  ],
+  [
+   "EThrownAnimationType::Spin",
+   "AN_Gou_Spin"
+  ],
+  [
+   "EThrownAnimationType::PulledForward",
+   "AN_Gou_Pulled_Forward"
+  ],
+  [
+   "EThrownAnimationType::PulledUnder",
+   "AN_Gou_Pulled_Under"
+  ],
+  [
+   "EThrownAnimationType::LaunchedUpward",
+   "AN_Gou_Launched_Upward"
+  ],
+  [
+   "EThrownAnimationType::SlamFront",
+   "AN_Gou_Slam_Front"
+  ],
+  [
+   "EThrownAnimationType::SlamBack",
+   "AN_Gou_Knockdown_Start"
+  ],
+  [
+   "EThrownAnimationType::GroundedResist",
+   "AN_Gou_Grounded_Resist"
+  ],
+  [
+   "EThrownAnimationType::AerialResist",
+   "AN_Gou_Aerial_Resist"
+  ],
+  [
+   "EThrownAnimationType::GroundedHurt",
+   "AN_Gou_Grabbed_Hurt"
+  ],
+  [
+   "EThrownAnimationType::AerialHurt",
+   "AN_Gou_Grabbed_High_Hurt"
+  ],
+  [
+   "EThrownAnimationType::Bubbled",
+   "AN_Gou_Bubbled"
+  ],
+  [
+   "EThrownAnimationType::Wrapped",
+   "AN_Gou_Wrapped"
+  ],
+  [
+   "EThrownAnimationType::Cubed",
+   "AN_Gou_Cubed"
+  ],
+  [
+   "EThrownAnimationType::SlamHurt",
+   "AN_Gou_Slam_Hurt"
+  ]
+ ],
+ "ItemHoldAnimations": [
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Gou_Item_Idle"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Gou_Item_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Gou_Item_Run"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Gou_Item_Fall"
+  ]
+ ],
+ "AerialItemThrowAnimations": [
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Gou_Item_Throw_Air_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Gou_Item_Throw_Air_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Gou_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Gou_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Gou_Item_Throw_Air_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Gou_Item_Throw_Air_Down"
+  ]
+ ],
+ "AttackDataDirectory": {
+  "Path": "/Game/Characters/Gouie/Attacks"
+ },
+ "AttackDataPrefix": "ATT_Gou_",
+ "AttackData": [
+  [
+   "ERivalsCharacterAttack::Jab",
+   "ATT_Gou_Jab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DAttack",
+   "ATT_Gou_DAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ftilt",
+   "ATT_Gou_Ftilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Utilt",
+   "ATT_Gou_Utilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dtilt",
+   "ATT_Gou_Dtilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fstrong",
+   "ATT_Gou_Fstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ustrong",
+   "ATT_Gou_Ustrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dstrong",
+   "ATT_Gou_Dstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nair",
+   "ATT_Gou_Nair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fair",
+   "ATT_Gou_Fair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bair",
+   "ATT_Gou_Bair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uair",
+   "ATT_Gou_Uair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dair",
+   "ATT_Gou_Dair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nspecial",
+   "ATT_Gou_Nspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fspecial",
+   "ATT_Gou_Fspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uspecial",
+   "ATT_Gou_Uspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dspecial",
+   "ATT_Gou_Dspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::NspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::FspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::UspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::DspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Grab",
+   "ATT_Gou_Grab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DashGrab",
+   "ATT_Gou_DashGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PivotGrab",
+   "ATT_Gou_PivotGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fthrow",
+   "ATT_Gou_Fthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bthrow",
+   "ATT_Gou_Bthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uthrow",
+   "ATT_Gou_Uthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dthrow",
+   "ATT_Gou_Dthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Pummel",
+   "ATT_Gou_Pummel_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PummelSpecial",
+   "ATT_Gou_PummelSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupAttack",
+   "ATT_Gou_GetupAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupSpecial",
+   "ATT_Gou_GetupSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeAttack",
+   "ATT_Gou_LedgeAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeSpecial",
+   "ATT_Gou_LedgeSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra1",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra2",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra3",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra4",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Intro",
+   "ATT_Gou_Intro_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Zair",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra5",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra6",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra7",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra8",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra9",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra10",
+   null
+  ]
+ ],
+ "GrabOffset": [
+  100.0,
+  0.0
+ ],
+ "Weight": 68,
+ "ECBDimensions": [
+  80.0,
+  110.0
+ ],
+ "FrictionGround": 0.8500000238418579,
+ "FrictionAir": 0.20999999344348907,
+ "DashFrames": 12,
+ "DashSpeed": 15.5,
+ "DashAcceleration": 2.5,
+ "RunSpeedMax": 13.0,
+ "RunTurnAcceleration": 4.0,
+ "RunTurnFrames": 15,
+ "WalkAccelerationMax": 0.5,
+ "WalkSpeedMax": 7.5,
+ "Gravity": 0.800000011920929,
+ "HitstunGravity": 0.800000011920929,
+ "FallSpeedMax": 15.5,
+ "HitstunFallSpeedMax": 21.0,
+ "FastFallSpeed": 17.5,
+ "AirAcceleration": 2.200000047683716,
+ "AirSpeedHorizontalMax": 12.800000190734863,
+ "JumpSpeedHorizontalMax": 12.0,
+ "FullHopSpeed": 22.0,
+ "ShortHopSpeed": 14.0,
+ "DoubleJumpSpeed": 22.0,
+ "DoubleJumpMaxHorizontalSpeed": 7.5,
+ "DoubleJumpSpeedDecay": 2.0,
+ "DoubleJumpLockoutFrames": 18,
+ "MaxDoubleJumps": 5,
+ "PlatdropLandingLockoutFrames": 11,
+ "AirDodgeSpeed": 20.0,
+ "AirDodgeFriction": 0.6800000071525574,
+ "RollSpeed": 28.0,
+ "ItemFthrowReleaseOffset": [
+  90.0,
+  80.0
+ ],
+ "ItemThrowDashReleaseOffset": [
+  100.0,
+  70.0
+ ],
+ "ItemUthrowReleaseOffset": [
+  20.0,
+  170.0
+ ],
+ "ItemTossReleaseOffset": [
+  -100.0,
+  120.0
+ ],
+ "DefaultLedgeGrabBoxOffset": [
+  -50.0,
+  75.0
+ ],
+ "DefaultLedgeGrabBoxDimensions": [
+  200.0,
+  110.0
+ ],
+ "LedgeDropOffset": [
+  -40.0,
+  -170.0
+ ],
+ "LedgeStandSpeed": 16.0,
+ "LedgeRollSpeed": 32.0,
+ "LedgeJumpMaxHorizontalAirSpeed": 11.0,
+ "GetupRollSpeed": 28.0,
+ "TechRollSpeed": 30.0,
+ "WallJumpSpeed": [
+  13.5,
+  18.0
+ ],
+ "CustomAttributes": [
+  [
+   "Djump Slowdown Air Accel",
+   0.6000000238418579
+  ],
+  [
+   "Djump Slowdown Max Air Hsp",
+   10.5
+  ]
+ ],
+ "CharacterVfxContainerClass": "VFX_Gouie_C",
+ "SoundEffectContainer": "SFX_Gouie_C",
+ "StateBasedSoundNames": [
+  "NSpecial Loop",
+  "Fstrong Charge VO",
+  "Ustrong Charge VO",
+  "Dstrong Charge VO",
+  "Taunt Crying"
+ ],
+ "TetherUairBoostOverride": 3.0,
+ "WrapMeshScaleMultiplier": 1.350000023841858
+}

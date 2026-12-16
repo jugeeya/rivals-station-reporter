@@ -1,0 +1,147 @@
+{
+ "AerialGrabbedAnimations": null,
+ "AerialItemThrowAnimations": null,
+ "AirAcceleration": 0.0,
+ "AirDodgeFriction": 0.0,
+ "AirDodgeSpeed": 0.0,
+ "AirSpeedHorizontalMax": 0.0,
+ "AnimationsDirectory": {
+  "Path": ""
+ },
+ "AnimationsPrefix": "",
+ "AttackData": null,
+ "AttackDataDirectory": {
+  "Path": ""
+ },
+ "AttackDataPrefix": "",
+ "BeehiveSocketName": "BeehiveSocket",
+ "CanWallCling": 0,
+ "CenterOfGravityBoneName": "Root_M",
+ "CharacterVfxContainerClass": null,
+ "ChestBoneName": "Chest_M",
+ "CustomAnimations": null,
+ "CustomAttributes": null,
+ "CustomStatusStateBehaviorClasses": [],
+ "CustomStatusStateBehaviors": null,
+ "CustomThrownAnimationArticleOffset": null,
+ "CustomThrownAnimations": null,
+ "CustomThrownAnimationsQuadrupedOverride": null,
+ "DacusSpeedMultiplier": 1.0,
+ "DashAcceleration": 0.0,
+ "DashFrames": 0,
+ "DashSpeed": 0.0,
+ "DashStopFrames": 16,
+ "DefaultLedgeGrabBoxDimensions": {
+  "X": 0.0,
+  "Y": 0.0
+ },
+ "DefaultLedgeGrabBoxOffset": {
+  "X": 0.0,
+  "Y": 0.0
+ },
+ "DoubleJumpLockoutFrames": 12,
+ "DoubleJumpMaxHorizontalSpeed": 0.0,
+ "DoubleJumpSpeed": 0.0,
+ "DoubleJumpSpeedDecay": 0.0,
+ "ECBDimensions": {
+  "X": 0.0,
+  "Y": 0.0
+ },
+ "EcbBones": [
+  "Head_M",
+  "Chest_M",
+  "Root_M",
+  "Elbow_R",
+  "Elbow_L",
+  "Knee_R",
+  "Knee_L"
+ ],
+ "FallSpeedMax": 0.0,
+ "FastFallSpeed": 0.0,
+ "FrictionAir": 0.0,
+ "FrictionGround": 0.0,
+ "FullHopSpeed": 0.0,
+ "GetupRollSpeed": 0.0,
+ "GrabBoneName": "Grab_M",
+ "GrabOffset": {
+  "X": 0.0,
+  "Y": 0.0
+ },
+ "Gravity": 0.0,
+ "GravityJumpSpeed": 0.0,
+ "HeadBoneName": "Head_M",
+ "HitstunFallSpeedMax": 0.0,
+ "HitstunGravity": 0.0,
+ "HurtboxDefinitions": [],
+ "HurtboxesPhysicsAsset": null,
+ "HurtboxesSkeletalMesh": null,
+ "ItemDthrowReleaseOffset": {
+  "X": 0.0,
+  "Y": 20.0
+ },
+ "ItemFthrowReleaseOffset": {
+  "X": 105.0,
+  "Y": 88.0
+ },
+ "ItemHoldAnimations": null,
+ "ItemSocketName": "ItemSocket",
+ "ItemThrowDashReleaseOffset": {
+  "X": 105.0,
+  "Y": 88.0
+ },
+ "ItemTossReleaseOffset": {
+  "X": -100.0,
+  "Y": 180.0
+ },
+ "ItemUthrowReleaseOffset": {
+  "X": 0.0,
+  "Y": 240.0
+ },
+ "JumpSpeedHorizontalMax": 0.0,
+ "LandFrames": 4,
+ "LedgeDropOffset": {
+  "X": 0.0,
+  "Y": 0.0
+ },
+ "LedgeJumpMaxHorizontalAirSpeed": 0.0,
+ "LedgeRollSpeed": 0.0,
+ "LedgeStandSpeed": 0.0,
+ "MaxDoubleJumps": 1,
+ "OneWayLedgeWallHeight": 95.0,
+ "OverheadHudOffset": 50.0,
+ "PlatdropLandingLockoutFrames": 10,
+ "PoppySocketName": "PoppySocket",
+ "RivalClass": null,
+ "RivalsGimmickHudClass": null,
+ "RivalsOverheadGimmickHudClass": null,
+ "RollSpeed": 0.0,
+ "RunSpeedMax": 0.0,
+ "RunTurnAcceleration": 0.0,
+ "RunTurnFrames": 12,
+ "ShieldOffsetOverride": 0.0,
+ "ShieldSizeMultiplier": 1.0,
+ "ShortHopSpeed": 0.0,
+ "SoundEffectContainer": null,
+ "StateAnimations": null,
+ "StateBasedSoundNames": [],
+ "StateSkeletalMeshEffects": null,
+ "StateVfxCreationData": null,
+ "StatusEffectBehaviorClasses": [],
+ "StatusEffectBehaviors": null,
+ "StatusVisualDefinitions": null,
+ "StrongAttackType": 0,
+ "TechRollSpeed": 0.0,
+ "TetherUairBoostOverride": 0.0,
+ "ThrownAnimations": null,
+ "WalkAccelerationMax": 0.0,
+ "WalkSpeedMax": 0.0,
+ "WalkTurnFrames": 10,
+ "WallJumpSpeed": {
+  "X": 0.0,
+  "Y": 0.0
+ },
+ "Weight": 0,
+ "WrapMeshScaleMultiplier": 1.0,
+ "ZappedSocketName": "ZappedSocket",
+ "bIsQuadruped": 0
+}

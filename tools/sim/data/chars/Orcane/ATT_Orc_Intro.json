@@ -1,0 +1,331 @@
+{
+ "GroundedAnimation": "AN_Orc_Intro",
+ "AerialAnimation": "AN_Orc_Intro",
+ "LandingLagFrames": 7,
+ "Windows": [
+  {
+   "StringTableKey": "Intro",
+   "WindowLengthFrames": 120,
+   "IasaFrame": 120,
+   "AnimationStartFrame": 0,
+   "AnimationLengthFrames": 120,
+   "NextWindowStringTableKey": "",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  }
+ ],
+ "SFXCreationData": [
+  {
+   "SoundName": "Intro",
+   "CreationWindowStringTableKey": "Intro",
+   "CreationWindowFrame": 0,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  }
+ ],
+ "MeshEffectData": [
+  {
+   "MeshEffectName": "VictorySpout",
+   "MeshEffectAnimation": "/Game/Characters/Orcane/Skins/Default/VictorySpout/AN_Orc_VictorySpout_Intro.AN_Orc_VictorySpout_Intro",
+   "MeshEffectAerialAnimation": "/Game/Characters/Orcane/Skins/Default/VictorySpout/AN_Orc_VictorySpout_Intro.AN_Orc_VictorySpout_Intro",
+   "IncludedSkins": [
+    "All"
+   ],
+   "ExcludedSkins": [],
+   "Condition": 0,
+   "NegateCondition": false
+  },
+  {
+   "MeshEffectName": "Splash",
+   "MeshEffectAnimation": "/Game/Characters/Orcane/Skins/Default/Splash/AN_Orc_Splash_Intro.AN_Orc_Splash_Intro",
+   "MeshEffectAerialAnimation": "/Game/Characters/Orcane/Skins/Default/Splash/AN_Orc_Splash_Intro.AN_Orc_Splash_Intro",
+   "IncludedSkins": [
+    "All"
+   ],
+   "ExcludedSkins": [],
+   "Condition": 0,
+   "NegateCondition": false
+  }
+ ],
+ "VFXCreationData": [
+  {
+   "CreationWindowStringTableKey": "Intro",
+   "CreationWindowFrame": 46,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "BigSplash",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": 0,
+   "NegateOtherCondition": false,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": {},
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  },
+  {
+   "CreationWindowStringTableKey": "Intro",
+   "CreationWindowFrame": 85,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "Splashes",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": 0,
+   "NegateOtherCondition": false,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": {},
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  }
+ ],
+ "VfxDefinitions": [
+  [
+   "BigSplash",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Intro/BP_Orc_Intro_BigSplash_VFX.BP_Orc_Intro_BigSplash_VFX_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 0,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "BigSplash_Retro"
+     ],
+     [
+      "Genesis",
+      "BigSplash_Genesis"
+     ],
+     [
+      "LowPoly",
+      "BigSplash_Retro"
+     ],
+     [
+      "Goo",
+      "BigSplash_Goo"
+     ]
+    ]
+   }
+  ],
+  [
+   "Splashes",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Intro/BP_Orc_Intro_Splashes_VFX.BP_Orc_Intro_Splashes_VFX_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "Splashes_Retro"
+     ],
+     [
+      "Genesis",
+      "Splashes_Genesis"
+     ],
+     [
+      "LowPoly",
+      "Splashes_Retro"
+     ],
+     [
+      "Goo",
+      "Splashes_Goo"
+     ]
+    ]
+   }
+  ],
+  [
+   "BigSplash_Retro",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Retro/Intro/BP_Orc_Intro_BigSplash_VFX_Retro.BP_Orc_Intro_BigSplash_VFX_Retro_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 0,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Splashes_Retro",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Retro/Intro/BP_Orc_Intro_Splashes_VFX_Retro.BP_Orc_Intro_Splashes_VFX_Retro_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "BigSplash_Genesis",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Genesis/Intro/BP_Orc_Intro_BigSplash_VFX_Genesis.BP_Orc_Intro_BigSplash_VFX_Genesis_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 0,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Splashes_Genesis",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Genesis/Intro/BP_Orc_Intro_Splashes_VFX_Genesis.BP_Orc_Intro_Splashes_VFX_Genesis_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "Splashes_Retro"
+     ]
+    ]
+   }
+  ],
+  [
+   "BigSplash_Goo",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Goo/Intro/BP_Orc_Intro_BigSplash_VFX_Goo.BP_Orc_Intro_BigSplash_VFX_Goo_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": 0,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Splashes_Goo",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Orcane/Skins/Goo/Intro/BP_Orc_Intro_Splashes_VFX_Goo.BP_Orc_Intro_Splashes_VFX_Goo_C",
+    "EffectDuration": 50,
+    "HostBoneAttachmentName": "Root",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ]
+ ]
+}

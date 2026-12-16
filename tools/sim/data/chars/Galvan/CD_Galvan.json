@@ -1,0 +1,994 @@
+{
+ "RivalClass": "Galvan",
+ "RivalsGimmickHudClass": "WBP_Gal_DrillsGimmick_C",
+ "HurtboxesSkeletalMesh": "/Game/Characters/Galvan/SK_Gal_Standard.SK_Gal_Standard",
+ "HurtboxesPhysicsAsset": "HB_Galvan",
+ "HurtboxDefinitions": [
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail2_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail3_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail4_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": "ERivalsHurtboxDefinitionType::NewCapsule",
+   "OffsetFromOrigin": [
+    65.0,
+    0.0,
+    86.0
+   ],
+   "OffsetFromOrigin2": [
+    -20.0,
+    0.0,
+    86.0
+   ],
+   "HurtboxRadius": 60.0,
+   "HurtboxName": "Fspecial Hurtbox",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Default",
+   "HurtboxActive": false,
+   "bIsTemporary": true
+  }
+ ],
+ "AnimationsDirectory": {
+  "Path": "/Game/Characters/Galvan/Animation"
+ },
+ "AnimationsPrefix": "AN_Gal_",
+ "StateAnimations": [
+  [
+   "ERivalsCharacterState::AirDodge",
+   "AN_Gal_AirDodge"
+  ],
+  [
+   "ERivalsCharacterState::CeilingBounce",
+   "AN_Gal_Idle"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_Gal_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Gal_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_Gal_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_Gal_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_Gal_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_Gal_DJump"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Gal_Fall"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_Gal_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::Fidget1",
+   "AN_Gal_Idle_Fidget_1"
+  ],
+  [
+   "ERivalsCharacterState::Fidget2",
+   "AN_Gal_Idle_Fidget_2"
+  ],
+  [
+   "ERivalsCharacterState::FlinchLight",
+   "AN_Gal_Flinch_Light"
+  ],
+  [
+   "ERivalsCharacterState::FlinchHeavy",
+   "AN_Gal_Flinch_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_Gal_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GetupNeutral",
+   "AN_Gal_Neutral_Getup"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   "AN_Gal_Getup_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   "AN_Gal_Getup_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Gal_Grabbed"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Gal_Grabbed_Escape"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscapeJump",
+   "AN_Gal_Grabbed_Escape_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Gal_Grabbed_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounce",
+   "AN_Gal_Hitstun_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounceLight",
+   "AN_Gal_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLand",
+   "AN_Gal_Hitstun_Land"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLandLight",
+   "AN_Gal_Hitstun_Land_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLight",
+   "AN_Gal_Hitstun_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunMedium",
+   "AN_Gal_Hitstun_Medium"
+  ],
+  [
+   "ERivalsCharacterState::HitstunHeavy",
+   "AN_Gal_Hitstun_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::HitstunUp",
+   "AN_Gal_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunDown",
+   "AN_Gal_Hitstun_Down"
+  ],
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Gal_Idle"
+  ],
+  [
+   "ERivalsCharacterState::JumpSquat",
+   "AN_Gal_JumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownStart",
+   "AN_Gal_Knockdown_Start"
+  ],
+  [
+   "ERivalsCharacterState::Knockdown",
+   "AN_Gal_Knockdown"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownHurt",
+   "AN_Gal_Knockdown_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_Gal_Land"
+  ],
+  [
+   "ERivalsCharacterState::LandingLag",
+   "AN_Gal_Landing_Lag"
+  ],
+  [
+   "ERivalsCharacterState::LedgeSlip",
+   "AN_Gal_Ledge_Slip"
+  ],
+  [
+   "ERivalsCharacterState::LedgeGrab",
+   "AN_Gal_Ledge_Grab"
+  ],
+  [
+   "ERivalsCharacterState::LedgeHang",
+   "AN_Gal_Ledge_Hang"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJump",
+   "AN_Gal_Ledge_Jump"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJumpStart",
+   "AN_Gal_Ledge_Jump_Start"
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   "AN_Gal_Ledge_Roll"
+  ],
+  [
+   "ERivalsCharacterState::LedgeStand",
+   "AN_Gal_Ledge_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Parry",
+   "AN_Gal_Parry"
+  ],
+  [
+   "ERivalsCharacterState::ParryFall",
+   "AN_Gal_Parry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::ParryStun",
+   "AN_Gal_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::PlatDrop",
+   "AN_Gal_Platdrop"
+  ],
+  [
+   "ERivalsCharacterState::Respawn",
+   "AN_Gal_Idle"
+  ],
+  [
+   "ERivalsCharacterState::RollForward",
+   "AN_Gal_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::RollBackward",
+   "AN_Gal_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Gal_Run"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_Gal_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_Gal_Run_Turn"
+  ],
+  [
+   "ERivalsCharacterState::Shield",
+   "AN_Gal_Shield"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreak",
+   "AN_Gal_Shield_Break"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreakStun",
+   "AN_Gal_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShieldRelease",
+   "AN_Gal_Shield_Release"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStart",
+   "AN_Gal_Shield_Start"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStun",
+   "AN_Gal_Shield_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_Gal_Jump"
+  ],
+  [
+   "ERivalsCharacterState::SpotDodge",
+   "AN_Gal_Spot_Dodge"
+  ],
+  [
+   "ERivalsCharacterState::TechCeiling",
+   "AN_Gal_Ceiling_Tech"
+  ],
+  [
+   "ERivalsCharacterState::TechGround",
+   "AN_Gal_Tech_Ground"
+  ],
+  [
+   "ERivalsCharacterState::TechRollForward",
+   "AN_Gal_Tech_RollForward"
+  ],
+  [
+   "ERivalsCharacterState::TechRollBackward",
+   "AN_Gal_Tech_RollBackward"
+  ],
+  [
+   "ERivalsCharacterState::TechWall",
+   "AN_Gal_Wall_Tech"
+  ],
+  [
+   "ERivalsCharacterState::Tumble",
+   "AN_Gal_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::Walk",
+   "AN_Gal_Walk"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_Gal_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_Gal_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::WallBounce",
+   "AN_Gal_Wall_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_Gal_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::WallJumpSquat",
+   "AN_Gal_WallJumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::WaveLand",
+   "AN_Gal_Waveland"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinHorizontal",
+   "AN_Gal_Cubed_Spin_Horizontal"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinVertical",
+   "AN_Gal_Cubed_Spin_Vertical"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_Gal_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_Gal_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_Gal_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Teeter",
+   "AN_Gal_Teeter"
+  ],
+  [
+   "ERivalsCharacterState::TeeterStart",
+   "AN_Gal_TeeterStart"
+  ],
+  [
+   "ERivalsCharacterState::ItemPickup",
+   "AN_Gal_Item_Pickup"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Gal_Item_Throw_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Gal_Item_Throw_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Gal_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Gal_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Gal_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Gal_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDash",
+   "AN_Gal_Item_Throw_Dash"
+  ],
+  [
+   "ERivalsCharacterState::ItemToss",
+   "AN_Gal_Item_Toss"
+  ]
+ ],
+ "StateSkeletalMeshEffects": [
+  [
+   "ERivalsCharacterState::Shield",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "ShieldMagnets",
+      "MeshEffectAnimation": "/Game/Characters/Galvan/Skins/Default/Magnet/AN_Gal_MagnetShield_Shield.AN_Gal_MagnetShield_Shield",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ]
+ ],
+ "AerialGrabbedAnimations": [
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_Gal_Grabbed_High"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_Gal_Grabbed_High_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_Gal_Grabbed_High_Escape"
+  ]
+ ],
+ "ThrownAnimations": [
+  [
+   "EThrownAnimationType::ChestFirst",
+   "AN_Gal_Chest_First"
+  ],
+  [
+   "EThrownAnimationType::BackFirst",
+   "AN_Gal_Back_First"
+  ],
+  [
+   "EThrownAnimationType::Struggle",
+   "AN_Gal_Idle"
+  ],
+  [
+   "EThrownAnimationType::StumbleForward",
+   "AN_Gal_Stumble_Forward"
+  ],
+  [
+   "EThrownAnimationType::StumbleBackward",
+   "AN_Gal_Idle"
+  ],
+  [
+   "EThrownAnimationType::PulledForward",
+   "AN_Gal_Pulled_Forward"
+  ],
+  [
+   "EThrownAnimationType::LaunchedUpward",
+   "AN_Gal_Launched_Upward"
+  ],
+  [
+   "EThrownAnimationType::SlamFront",
+   "AN_Gal_Slam_Front"
+  ],
+  [
+   "EThrownAnimationType::SlamBack",
+   "AN_Gal_Knockdown_Start"
+  ],
+  [
+   "EThrownAnimationType::GroundedResist",
+   "AN_Gal_Grounded_Resist"
+  ],
+  [
+   "EThrownAnimationType::AerialResist",
+   "AN_Gal_Aerial_Resist"
+  ],
+  [
+   "EThrownAnimationType::Cubed",
+   "AN_Gal_Cubed"
+  ],
+  [
+   "EThrownAnimationType::Wrapped",
+   "AN_Gal_Wrapped"
+  ],
+  [
+   "EThrownAnimationType::Bubbled",
+   "AN_Gal_Bubbled"
+  ],
+  [
+   "EThrownAnimationType::GroundedHurt",
+   "AN_Gal_Grabbed_Hurt"
+  ],
+  [
+   "EThrownAnimationType::AerialHurt",
+   "AN_Gal_Grabbed_High_Hurt"
+  ],
+  [
+   "EThrownAnimationType::PulledUnder",
+   "AN_Gal_Pulled_Under"
+  ],
+  [
+   "EThrownAnimationType::GrabbedLand",
+   "AN_Gal_Grabbed_Land"
+  ],
+  [
+   "EThrownAnimationType::Spin",
+   "AN_Gal_Spin"
+  ],
+  [
+   "EThrownAnimationType::SlamHurt",
+   "AN_Gal_Slam_Hurt"
+  ]
+ ],
+ "ItemHoldAnimations": [
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_Gal_Item_Carry_Idle"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_Gal_Item_Carry_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_Gal_Item_Carry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_Gal_Item_Carry_Run"
+  ]
+ ],
+ "AerialItemThrowAnimations": [
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_Gal_Item_Throw_Air_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_Gal_Item_Throw_Air_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_Gal_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_Gal_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_Gal_Item_Throw_Air_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_Gal_Item_Throw_Air_Down"
+  ]
+ ],
+ "AttackDataDirectory": {
+  "Path": "/Game/Characters/MetalBender/Attacks"
+ },
+ "AttackDataPrefix": "ATT_Met_",
+ "AttackData": [
+  [
+   "ERivalsCharacterAttack::Jab",
+   "ATT_Gal_Jab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DAttack",
+   "ATT_Gal_Dattack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ftilt",
+   "ATT_Gal_Ftilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Utilt",
+   "ATT_Gal_Utilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dtilt",
+   "ATT_Gal_Dtilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fstrong",
+   "ATT_Gal_Fstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ustrong",
+   "ATT_Gal_Ustrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dstrong",
+   "ATT_Gal_Dstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nair",
+   "ATT_Gal_Nair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fair",
+   "ATT_Gal_Fair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bair",
+   "ATT_Gal_Bair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uair",
+   "ATT_Gal_Uair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dair",
+   "ATT_Gal_Dair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nspecial",
+   "ATT_Gal_Nspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fspecial",
+   "ATT_Gal_Fspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uspecial",
+   "ATT_Gal_Uspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dspecial",
+   "ATT_Gal_Dspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::NspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::FspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::UspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::DspecialAir",
+   "ATT_Gal_DspecialAir_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Grab",
+   "ATT_Gal_Grab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DashGrab",
+   "ATT_Gal_DashGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PivotGrab",
+   "ATT_Gal_PivotGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fthrow",
+   "ATT_Gal_Fthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bthrow",
+   "ATT_Gal_Bthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uthrow",
+   "ATT_Gal_Uthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dthrow",
+   "ATT_Gal_Dthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Pummel",
+   "ATT_Gal_Pummel_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PummelSpecial",
+   "ATT_Gal_PummelSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupAttack",
+   "ATT_Gal_GetupAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupSpecial",
+   "ATT_Gal_GetupSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeAttack",
+   "ATT_Gal_LedgeAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeSpecial",
+   "ATT_Gal_LedgeSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra1",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra2",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra3",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra4",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Intro",
+   "ATT_Gal_Intro_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Zair",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra5",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra6",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra7",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra8",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra9",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra10",
+   null
+  ]
+ ],
+ "GrabOffset": [
+  150.0,
+  0.0
+ ],
+ "Weight": 104,
+ "ECBDimensions": [
+  115.0,
+  150.0
+ ],
+ "FrictionGround": 0.6399999856948853,
+ "FrictionAir": 0.10000000149011612,
+ "DashFrames": 11,
+ "DashSpeed": 14.0,
+ "DashAcceleration": 3.799999952316284,
+ "RunSpeedMax": 17.600000381469727,
+ "RunTurnAcceleration": 1.4199999570846558,
+ "RunTurnFrames": 29,
+ "WalkAccelerationMax": 0.699999988079071,
+ "WalkSpeedMax": 8.0,
+ "Gravity": 1.75,
+ "HitstunGravity": 1.75,
+ "FallSpeedMax": 25.600000381469727,
+ "HitstunFallSpeedMax": 25.100000381469727,
+ "FastFallSpeed": 37.75,
+ "AirAcceleration": 0.6000000238418579,
+ "AirSpeedHorizontalMax": 8.850000381469727,
+ "JumpSpeedHorizontalMax": 9.199999809265137,
+ "FullHopSpeed": 35.0,
+ "ShortHopSpeed": 21.5,
+ "DoubleJumpSpeed": 35.0,
+ "DoubleJumpMaxHorizontalSpeed": 9.0,
+ "AirDodgeSpeed": 25.0,
+ "AirDodgeFriction": 1.399999976158142,
+ "RollSpeed": 30.0,
+ "ShieldSizeMultiplier": 1.2999999523162842,
+ "ItemFthrowReleaseOffset": [
+  183.0,
+  146.0
+ ],
+ "ItemThrowDashReleaseOffset": [
+  231.0,
+  72.0
+ ],
+ "ItemUthrowReleaseOffset": [
+  67.0,
+  318.0
+ ],
+ "ItemTossReleaseOffset": [
+  -140.0,
+  215.0
+ ],
+ "DefaultLedgeGrabBoxOffset": [
+  -100.0,
+  120.0
+ ],
+ "DefaultLedgeGrabBoxDimensions": [
+  270.0,
+  120.0
+ ],
+ "LedgeDropOffset": [
+  -40.0,
+  -185.0
+ ],
+ "LedgeStandSpeed": 16.0,
+ "LedgeRollSpeed": 30.0,
+ "LedgeJumpMaxHorizontalAirSpeed": 11.0,
+ "GetupRollSpeed": 28.0,
+ "TechRollSpeed": 30.0,
+ "WallJumpSpeed": [
+  16.0,
+  32.0
+ ],
+ "CharacterVfxContainerClass": "VFX_Galvan_C",
+ "StateVfxCreationData": [
+  [
+   "ERivalsCharacterState::Run",
+   {
+    "StateVfxCreationData": [
+     {
+      "EffectName": "Run",
+      "CreationWindow": 0,
+      "CreationWindowFrame": 0,
+      "TransformData": {
+       "EffectOffset": {},
+       "EffectRotation": {},
+       "EffectScale": [
+        1.0,
+        1.0,
+        1.0
+       ],
+       "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+       "MaxAdditionalOffset": {},
+       "MaxAdditionalRotation": {},
+       "MaxAdditionalScale": {},
+       "bIsAdditionalScaleUniform": false
+      }
+     }
+    ]
+   }
+  ]
+ ],
+ "SoundEffectContainer": "SFX_Galvan_C",
+ "StateBasedSoundNames": [
+  "DStrong Charging",
+  "FStrong Charging",
+  "UStrong Charging",
+  "Jab Drill Loop",
+  "DSpecial Air Active",
+  "Effort Heavy Charging",
+  "Default Taunt VO",
+  "Default Taunt 2 VO"
+ ],
+ "StatusVisualDefinitions": [
+  [
+   "Magnetized",
+   {
+    "Priority": 60,
+    "AuraColorInner": "",
+    "AuraColorInnerAlpha": 0,
+    "AuraColorOuter": "",
+    "AuraColorOuterAlpha": 0,
+    "AuraOffset": [
+     0.0,
+     0.0,
+     0.5
+    ],
+    "OutlineColor": "Element4",
+    "OutlineColorAlpha": 0.6000000238418579,
+    "OutlineThicknessMultiplier": 1.0,
+    "OverlayColorTop": "Element4",
+    "OverlayColorTopAlpha": 0.5,
+    "OverlayColorBottom": "Element3",
+    "OverlayColorBottomAlpha": 0.30000001192092896,
+    "EmissiveColor": "",
+    "EmissiveColorAlpha": 0,
+    "OrmsOffset": {},
+    "MaterialSlotsToApplyTo": [],
+    "SkinOverrideStatusVisualNames": [],
+    "bShowSkeleton": false
+   }
+  ],
+  [
+   "Galvanize Flash",
+   {
+    "Priority": 100,
+    "AuraColorInner": "",
+    "AuraColorInnerAlpha": 0,
+    "AuraColorOuter": "",
+    "AuraColorOuterAlpha": 0,
+    "AuraOffset": {},
+    "OutlineColor": "Element0",
+    "OutlineColorAlpha": 1.0,
+    "OutlineThicknessMultiplier": 1.0,
+    "OverlayColorTop": "Element0",
+    "OverlayColorTopAlpha": 1.0,
+    "OverlayColorBottom": "Element0",
+    "OverlayColorBottomAlpha": 1.0,
+    "EmissiveColor": "Element0",
+    "EmissiveColorAlpha": 1.0,
+    "OrmsOffset": {},
+    "MaterialSlotsToApplyTo": [
+     "Armor",
+     "ArmorReinforced"
+    ],
+    "SkinOverrideStatusVisualNames": [],
+    "bShowSkeleton": false
+   }
+  ]
+ ],
+ "StatusEffectBehaviorClasses": [
+  "BP_MagnetizeStatusEffect_C"
+ ],
+ "TetherUairBoostOverride": -0.20000000298023224,
+ "WrapMeshScaleMultiplier": 1.600000023841858
+}

@@ -155,3 +155,33 @@ w = 1.0 for throws, 0.98083 for every other Loxodont hitbox (probably weight 110
 - **Frame data from the windows.** Already in the parsed JSON.
 
 For "would it connect", hitbox positions need bone motion. The two options are still parsing the animations, or capturing `RivalsActiveHitbox` positions from memory in training mode.
+
+## Update: the movement model (Dec 16)
+
+`tools/sim/rivalsim/` is a Python prototype of a fighter's per-frame physics. `harness.score()` tests it *teacher-forced*: given the recorded frame t, the frame t+1 state and the frame t+1 inputs, predict frame t+1's velocity and knockback. It then counts exact matches (within 0.0025, the replay's quantization).
+
+**On the 13 Loxodont dittos, 84.8% of all frames (171,255 of 201,995) are predicted exactly.** By area:
+
+| Area | Exact | Rules found |
+|---|---|---|
+| Air drift / fall / fast fall | 100% (Lox), ≥99.7% Zet/Fle/For/Kra/Cla/Sla/Bur | accel = AirAcceleration × (0.3 + 0.7·\|x\|) while any direction action is held, capped at AirSpeedHorizontalMax·\|x\|; FrictionAir when no L/R held or above max; a fall speed already beyond the cap is kept; fast fall = DownHard pressed in the last 6 frames while vy < 0 |
+| Jumps | 21,254 / 21,256 | takeoff: one more frame of ground friction, clamp to 0.75·JumpSpeedHorizontalMax, + 0.25·JSHM × last JumpSquat stick x, then air accel (no friction); vy = hop speed − gravity. Double jump: vx = DoubleJumpMaxHorizontalSpeed × x (faster momentum is kept), vy = DoubleJumpSpeed − DoubleJumpSpeedDecay × jumps done − gravity |
+| Dash / run / walk | 16,647 / 16,654 dash, 3,041 / 3,049 run | ground friction doubles above \|v\| 9 (every character); dash start = DashSpeed + v after friction (floor DashSpeed/2), but from Idle/WaveLand only 20% of backward speed is lost; dash: friction + DashAcceleration × stick x, never past the line InitialDashSpeed→DashSpeed over DashFrames; run closes 20% of the gap to RunSpeedMax × x each frame |
+| Shield, parry, rolls | ~all | fixed friction 0.6 (tech rolls 0.5), doubled above 9 |
+| Attacks | 68,043 / 69,013 | per-window ATT_ data: MovementProperties overrides, VelocityData (Set/Mul/Const applied before physics, Add after), StateFlags CanAerialDrift / DisableGravity / PreventFastfalls |
+| Hitstun / tumble | 31,219 / 31,557 | knockback shrinks 0.54/frame along its direction, the multiplier scaling only the vertical part; HitstunGravity / HitstunFallSpeedMax; tumble drifts, and caps total fall (velocity + knockback) at FallSpeedMax |
+
+The other per-character mechanics found so far:
+- Wrastor's air speeds.
+- Absa's gravity jump.
+- Maypul's extra fall speeds.
+- Lox special moves with VelocityModifiers.
+
+Not modelled yet:
+- air dodge;
+- ledge states;
+- thrown/grabbed;
+- respawn/death;
+- landing transitions;
+- stage collision (position = previous + velocity + knockback holds on 97% of frames);
+- **the state machine** (which state follows given the inputs). That last one is the big remaining piece for replaying a game from inputs alone.

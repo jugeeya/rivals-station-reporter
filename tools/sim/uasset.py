@@ -132,6 +132,8 @@ class Package:
         if i < 0: return s.imports[-i - 1]['name']
         return s.exports[i - 1]['name']
 
+    BP_PARENTS = {'CD_Default_C': 'RivalsCharacterData'}
+
     def class_name(s, x):
         return s.ref(x['class'])
 
@@ -142,6 +144,7 @@ class Package:
             n = s.ref(ci)
             if n in s.m.structs: return n
             if ci > 0: ci = s.exports[ci - 1]['super']; continue
+            if n in s.BP_PARENTS: return s.BP_PARENTS[n]
             raise KeyError(f'no schema for {n}')
 
     # ------------------------------------------------------------ properties

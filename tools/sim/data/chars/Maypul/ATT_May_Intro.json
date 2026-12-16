@@ -1,0 +1,340 @@
+{
+ "GroundedAnimation": "AN_May_Intro",
+ "AerialAnimation": "AN_May_Intro",
+ "LandingLagFrames": 7,
+ "Windows": [
+  {
+   "StringTableKey": "Full Intro",
+   "WindowLengthFrames": 120,
+   "IasaFrame": 120,
+   "AnimationStartFrame": 0,
+   "AnimationLengthFrames": 120,
+   "NextWindowStringTableKey": "",
+   "WindowCancels": [],
+   "VelocityData": [],
+   "MovementProperties": {
+    "Gravity": -1.0,
+    "MaxFallSpeed": -1.0,
+    "FrictionGround": -1.0,
+    "FrictionAir": -1.0,
+    "CanDrift": 0,
+    "AirAcceleration": -1.0,
+    "AirSpeedHorizontalMax": -1.0,
+    "CanFallThroughPlatforms": false,
+    "DiminishingReturnsPercentLostPerUse": 0,
+    "MinimumDiminishingReturnsValue": 0
+   },
+   "HitboxWindows": [],
+   "bRefreshHasHit": true,
+   "HurtboxStateChanges": [],
+   "AdvancedProperties": {
+    "WindowArmor": 0,
+    "AerialAutocancelFrame": -1,
+    "CanWallJumpOnFrame": -1,
+    "BReverseOnFrame": -1,
+    "bLoseTrades": false,
+    "ToggleECBActiveOnFrame": [],
+    "ToggleECBIgnoreArticlesOnFrame": [],
+    "ToggleRootedOnFrame": [],
+    "TurnAroundOnFrame": [],
+    "ToggleFarFromECBOnFrame": [],
+    "ToggleCanFastfallOnFrame": [],
+    "ToggleVisibleOnFrame": [],
+    "CooldownData": {
+     "CooldownStartFrame": 0,
+     "CooldownDuration": 0
+    },
+    "bDisableHitpauseYOffset": false,
+    "PreserveRotation": false
+   },
+   "LedgeProperties": {
+    "CanGrabLedgeOnFrame": -1,
+    "LedgeGrabBoxOffset": {},
+    "LedgeGrabBoxDimensions": {},
+    "ReleaseLedgeOnFrame": -1,
+    "StayOnLedge": false
+   }
+  }
+ ],
+ "ThrowData": {
+  "ThrowReleaseData": [
+   {
+    "ReleaseOffset": {},
+    "ReleaseWindowStringTableKey": "Roar",
+    "ThrowKnockbackData": {
+     "Damage": 0,
+     "BaseKnockback": 0,
+     "KnockbackScaling": 0,
+     "KnockbackAngle": 0,
+     "HitstunMultiplier": 1.0,
+     "bTechable": true,
+     "ForceTumble": false,
+     "DriftDiMultiplier": 1.0,
+     "HitstunAnimationStateOverride": 0
+    },
+    "ArticleThrowVelocity": {}
+   }
+  ]
+ },
+ "SFXCreationData": [
+  {
+   "SoundName": "Default Intro",
+   "CreationWindowStringTableKey": "Full Intro",
+   "CreationWindowFrame": 1,
+   "bDestroyWhenNotAttacking": false,
+   "bDestroyOnAttackInterrupted": false,
+   "DestroyOnWindows": [],
+   "bIsVoiceLine": false,
+   "SoundParameters": [],
+   "bMuteSoundInMenuCapture": false
+  }
+ ],
+ "MeshEffectData": [
+  {
+   "MeshEffectName": "Vine Whip",
+   "MeshEffectAnimation": "/Game/Characters/Maypul/Skins/Default/VineWhip/AN_May_Vinewhip_Intro.AN_May_Vinewhip_Intro",
+   "MeshEffectAerialAnimation": "None.None",
+   "IncludedSkins": [
+    "All"
+   ],
+   "ExcludedSkins": [],
+   "Condition": 0,
+   "NegateCondition": false
+  }
+ ],
+ "VFXCreationData": [
+  {
+   "CreationWindowStringTableKey": "Full Intro",
+   "CreationWindowFrame": 43,
+   "RepeatInterval": 0,
+   "CreateUntilFrame": 99999999,
+   "EffectName": "Leafs",
+   "GroundedConditions": "ERivalsCharacterStateCategory::GroundOrAir",
+   "OtherConditions": 0,
+   "NegateOtherCondition": false,
+   "TransformData": {
+    "EffectOffset": {},
+    "EffectRotation": {},
+    "EffectScale": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "EffectFacing": "ERivalsVfxSpawnDirection::Forward",
+    "MaxAdditionalOffset": {},
+    "MaxAdditionalRotation": {},
+    "MaxAdditionalScale": {},
+    "bIsAdditionalScaleUniform": false
+   }
+  }
+ ],
+ "VfxDefinitions": [
+  [
+   "Leafs",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Intro/N_May_Intro_Leafs_VFX.N_May_Intro_Leafs_VFX_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": [
+     [
+      "Retro",
+      "Leafs_Retro"
+     ],
+     [
+      "Bandit",
+      "Leaf_Bandit"
+     ],
+     [
+      "Otter",
+      "Leafs_Otter"
+     ],
+     [
+      "WinterStoat",
+      "Leafs_WinterStoat"
+     ],
+     [
+      "Redacted1",
+      ""
+     ],
+     [
+      "Pirate",
+      "Leaf_Pirate"
+     ],
+     [
+      "Mummy",
+      "Leaf_Mummy"
+     ],
+     [
+      "Primal",
+      "Leaf_Primal"
+     ],
+     [
+      "Sylvan",
+      "Leaf_Sylvan"
+     ],
+     [
+      "Creator",
+      "Leaf_Bandit"
+     ],
+     [
+      "LowPoly",
+      "Leafs_Retro"
+     ]
+    ]
+   }
+  ],
+  [
+   "Leafs_Retro",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/Retro/Intro/N_May_Intro_Leafs_VFX_Retro.N_May_Intro_Leafs_VFX_Retro_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Leaf_Bandit",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/Bandit/Intro/BP_May_Intro_Leafs_VFX_Bandit.BP_May_Intro_Leafs_VFX_Bandit_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Leafs_Otter",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/Otter/Intro/BP_May_Intro_Leafs_VFX_Bandit_Otter.BP_May_Intro_Leafs_VFX_Bandit_Otter_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Leafs_WinterStoat",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/WinterStoat/Intro/N_May_Intro_Leafs_VFX_WinterStoat.N_May_Intro_Leafs_VFX_WinterStoat_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Leaf_Pirate",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/Pirate/Intro/N_May_Intro_Leafs_VFX_Pirate.N_May_Intro_Leafs_VFX_Pirate_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Leaf_Mummy",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/Mummy/Intro/N_May_Intro_Leafs_VFX_Mummy.N_May_Intro_Leafs_VFX_Mummy_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Leaf_Primal",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/Primal/Intro/BP_May_Intro_Leafs_VFX_Primal.BP_May_Intro_Leafs_VFX_Primal_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ],
+  [
+   "Leaf_Sylvan",
+   {
+    "RendererClass": "/Game/VFX/Particles/Characters/Maypul/Skins/Sylvan/Intro/BP_May_Intro_Leafs_VFX_Sylvan.BP_May_Intro_Leafs_VFX_Sylvan_C",
+    "EffectDuration": 70,
+    "HostBoneAttachmentName": "",
+    "bRotateWithHostBone": false,
+    "bScaleWithHostBone": false,
+    "DetachOnFrame": -1,
+    "bRotateWithHostVelocity": false,
+    "bCanHaveHitpause": false,
+    "bParticlesPersistAfterEarlyDestroy": false,
+    "bMatchHostRivalVisibility": false,
+    "HostLinkage": 0,
+    "DestroyOnWindow": [],
+    "SkinOverrideNames": []
+   }
+  ]
+ ]
+}

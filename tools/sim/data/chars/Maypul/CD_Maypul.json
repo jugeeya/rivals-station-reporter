@@ -1,0 +1,1045 @@
+{
+ "RivalClass": "Maypul",
+ "RivalsGimmickHudClass": "WBP_May_Gimmick_C",
+ "HurtboxesSkeletalMesh": "/Game/Characters/Maypul/SK_May_Standard.SK_May_Standard",
+ "HurtboxesPhysicsAsset": "HB_May",
+ "HurtboxDefinitions": [
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "ElbowPart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_R",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "KneePart2_L",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail2_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Ungrabbable",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Tail4_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Intangible",
+   "HurtboxActive": true,
+   "bIsTemporary": false
+  },
+  {
+   "HurtboxDefinitionType": 0,
+   "OffsetFromOrigin": {},
+   "OffsetFromOrigin2": {},
+   "HurtboxRadius": 0,
+   "HurtboxName": "Spine3_M",
+   "HurtboxDefaultState": "ERivalsHurtboxState::Default",
+   "HurtboxActive": false,
+   "bIsTemporary": true
+  }
+ ],
+ "AnimationsDirectory": {
+  "Path": "/Game/Characters/Maypul/Animation"
+ },
+ "AnimationsPrefix": "AN_May_",
+ "StateAnimations": [
+  [
+   "ERivalsCharacterState::AirDodge",
+   "AN_May_AirDodge"
+  ],
+  [
+   "ERivalsCharacterState::CeilingBounce",
+   "AN_May_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_May_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_May_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_May_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Dash",
+   "AN_May_Dash"
+  ],
+  [
+   "ERivalsCharacterState::DashStop",
+   "AN_May_Dash_Stop"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_May_DJump"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_May_Fall"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_May_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::FlinchLight",
+   "AN_May_Flinch_Light"
+  ],
+  [
+   "ERivalsCharacterState::FlinchHeavy",
+   "AN_May_Flinch_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_May_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GetupNeutral",
+   "AN_May_Neutral_Getup"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollForward",
+   "AN_May_Getup_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::GetupRollBackward",
+   "AN_May_Getup_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_May_Grabbed"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_May_Grabbed_Escape"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscapeJump",
+   "AN_May_Grabbed_Escape_Jump"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_May_Grabbed_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounce",
+   "AN_May_Hitstun_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::HitstunBounceLight",
+   "AN_May_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLand",
+   "AN_May_Hitstun_Land"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLandLight",
+   "AN_May_Hitstun_Land_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunLight",
+   "AN_May_Hitstun_Light"
+  ],
+  [
+   "ERivalsCharacterState::HitstunMedium",
+   "AN_May_Hitstun_Medium"
+  ],
+  [
+   "ERivalsCharacterState::HitstunHeavy",
+   "AN_May_Hitstun_Heavy"
+  ],
+  [
+   "ERivalsCharacterState::HitstunUp",
+   "AN_May_Hitstun_Up"
+  ],
+  [
+   "ERivalsCharacterState::HitstunDown",
+   "AN_May_Hitstun_Down"
+  ],
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_May_Idle"
+  ],
+  [
+   "ERivalsCharacterState::JumpSquat",
+   "AN_May_JumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownStart",
+   "AN_May_Knockdown_Start"
+  ],
+  [
+   "ERivalsCharacterState::Knockdown",
+   "AN_May_Knockdown"
+  ],
+  [
+   "ERivalsCharacterState::KnockdownHurt",
+   "AN_May_Knockdown_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::Land",
+   "AN_May_Land"
+  ],
+  [
+   "ERivalsCharacterState::LandingLag",
+   null
+  ],
+  [
+   "ERivalsCharacterState::LedgeSlip",
+   "AN_May_Ledge_Slip"
+  ],
+  [
+   "ERivalsCharacterState::LedgeGrab",
+   "AN_May_Ledge_Grab"
+  ],
+  [
+   "ERivalsCharacterState::LedgeHang",
+   "AN_May_Ledge_Hang"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJump",
+   "AN_May_Ledge_Jump"
+  ],
+  [
+   "ERivalsCharacterState::LedgeJumpStart",
+   "AN_May_Ledge_Jump_Start"
+  ],
+  [
+   "ERivalsCharacterState::LedgeRoll",
+   "AN_May_Ledge_Roll"
+  ],
+  [
+   "ERivalsCharacterState::LedgeStand",
+   "AN_May_Ledge_Stand"
+  ],
+  [
+   "ERivalsCharacterState::Parry",
+   "AN_May_Parry"
+  ],
+  [
+   "ERivalsCharacterState::ParryFall",
+   "An_May_Parry_Fall"
+  ],
+  [
+   "ERivalsCharacterState::ParryStun",
+   "AN_May_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::PlatDrop",
+   "AN_May_PlatDrop"
+  ],
+  [
+   "ERivalsCharacterState::Respawn",
+   "AN_May_Idle"
+  ],
+  [
+   "ERivalsCharacterState::RollForward",
+   "AN_May_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::RollBackward",
+   "AN_May_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_May_Run"
+  ],
+  [
+   "ERivalsCharacterState::RunStop",
+   "AN_May_Run_Stop"
+  ],
+  [
+   "ERivalsCharacterState::RunTurn",
+   "AN_May_Run_Turn"
+  ],
+  [
+   "ERivalsCharacterState::Shield",
+   "AN_May_Shield"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreak",
+   "AN_May_Shield_Break"
+  ],
+  [
+   "ERivalsCharacterState::ShieldRelease",
+   "AN_May_Shield_Release"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStart",
+   "AN_May_Shield_Start"
+  ],
+  [
+   "ERivalsCharacterState::ShieldStun",
+   "AN_May_Shield_Stun"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_May_Jump"
+  ],
+  [
+   "ERivalsCharacterState::SpotDodge",
+   "AN_May_Spot_Dodge"
+  ],
+  [
+   "ERivalsCharacterState::TechCeiling",
+   "AN_May_Ceiling_Tech"
+  ],
+  [
+   "ERivalsCharacterState::TechGround",
+   "AN_May_Tech_Ground"
+  ],
+  [
+   "ERivalsCharacterState::TechRollForward",
+   "AN_May_Tech_Roll_Forward"
+  ],
+  [
+   "ERivalsCharacterState::TechRollBackward",
+   "AN_May_Tech_Roll_Backward"
+  ],
+  [
+   "ERivalsCharacterState::TechWall",
+   "AN_May_Wall_Tech"
+  ],
+  [
+   "ERivalsCharacterState::Tumble",
+   "AN_May_Tumble"
+  ],
+  [
+   "ERivalsCharacterState::Walk",
+   "AN_May_Walk"
+  ],
+  [
+   "ERivalsCharacterState::WalkStop",
+   "AN_May_Walk_Stop"
+  ],
+  [
+   "ERivalsCharacterState::WalkTurn",
+   "AN_May_Walk_Turn"
+  ],
+  [
+   "ERivalsCharacterState::WallBounce",
+   "AN_May_Wall_Bounce"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "An_May_WallJump"
+  ],
+  [
+   "ERivalsCharacterState::WallJumpSquat",
+   "An_May_WallJumpSquat"
+  ],
+  [
+   "ERivalsCharacterState::WaveLand",
+   "An_May_WaveLand"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinHorizontal",
+   "AN_May_Cubed_Spin_Horizontal"
+  ],
+  [
+   "ERivalsCharacterState::CubedSpinVertical",
+   "AN_May_Cubed_Spin_Vertical"
+  ],
+  [
+   "ERivalsCharacterState::Fidget1",
+   "AN_May_Idle_Fidget_1"
+  ],
+  [
+   "ERivalsCharacterState::Fidget2",
+   "AN_May_Idle_Fidget_2"
+  ],
+  [
+   "ERivalsCharacterState::ShieldBreakStun",
+   "AN_May_Parry_Stun"
+  ],
+  [
+   "ERivalsCharacterState::Teeter",
+   "AN_May_Teeter"
+  ],
+  [
+   "ERivalsCharacterState::TeeterStart",
+   "AN_May_TeeterStart"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_May_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_May_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_May_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ItemPickup",
+   "AN_May_Item_Pickup"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_May_Item_Throw_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_May_Item_Throw_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_May_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_May_Item_Throw_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_May_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_May_Item_Throw_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDash",
+   "AN_May_Item_Throw_Dash"
+  ],
+  [
+   "ERivalsCharacterState::ItemToss",
+   "AN_May_Item_Toss"
+  ]
+ ],
+ "StateSkeletalMeshEffects": [
+  [
+   "ERivalsCharacterState::Parry",
+   {
+    "SkeletalMeshEffectDatas": [
+     {
+      "MeshEffectName": "ParryVine",
+      "MeshEffectAnimation": "/Game/Characters/Maypul/Skins/Default/ParryVines/AN_May_ParryVines_Parry.AN_May_ParryVines_Parry",
+      "MeshEffectAerialAnimation": "None.None",
+      "IncludedSkins": [
+       "All"
+      ],
+      "ExcludedSkins": [],
+      "Condition": 0,
+      "NegateCondition": false
+     }
+    ]
+   }
+  ]
+ ],
+ "AerialGrabbedAnimations": [
+  [
+   "ERivalsCharacterState::Grabbed",
+   "AN_May_Grabbed_High"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedHurt",
+   "AN_May_Grabbed_High_Hurt"
+  ],
+  [
+   "ERivalsCharacterState::GrabbedEscape",
+   "AN_May_Grabbed_High_Escape"
+  ]
+ ],
+ "ThrownAnimations": [
+  [
+   "EThrownAnimationType::ChestFirst",
+   "AN_May_Chest_First"
+  ],
+  [
+   "EThrownAnimationType::BackFirst",
+   "AN_May_Back_First"
+  ],
+  [
+   "EThrownAnimationType::Struggle",
+   null
+  ],
+  [
+   "EThrownAnimationType::StumbleForward",
+   "AN_May_Stumble_Forward"
+  ],
+  [
+   "EThrownAnimationType::StumbleBackward",
+   null
+  ],
+  [
+   "EThrownAnimationType::PulledForward",
+   "AN_May_Pulled_Forward"
+  ],
+  [
+   "EThrownAnimationType::LaunchedUpward",
+   "AN_May_Launched_Upward"
+  ],
+  [
+   "EThrownAnimationType::SlamFront",
+   "AN_May_Slam_Front"
+  ],
+  [
+   "EThrownAnimationType::SlamBack",
+   "AN_May_Knockdown_Start"
+  ],
+  [
+   "EThrownAnimationType::GroundedResist",
+   "AN_May_Grounded_Resist"
+  ],
+  [
+   "EThrownAnimationType::AerialResist",
+   "AN_May_Aerial_Resist"
+  ],
+  [
+   "EThrownAnimationType::Cubed",
+   "AN_May_Cubed"
+  ],
+  [
+   "EThrownAnimationType::Wrapped",
+   "AN_May_Wrapped"
+  ],
+  [
+   "EThrownAnimationType::Bubbled",
+   "AN_May_Bubbled"
+  ],
+  [
+   "EThrownAnimationType::GroundedHurt",
+   "AN_May_Grabbed_Hurt"
+  ],
+  [
+   "EThrownAnimationType::AerialHurt",
+   "AN_May_Grabbed_High_Hurt"
+  ],
+  [
+   "EThrownAnimationType::PulledUnder",
+   "AN_May_Pulled_Under"
+  ],
+  [
+   "EThrownAnimationType::GrabbedLand",
+   "AN_May_Grabbed_Land"
+  ],
+  [
+   "EThrownAnimationType::Spin",
+   "AN_May_Spin"
+  ],
+  [
+   "EThrownAnimationType::SlamHurt",
+   "AN_May_Slam_Hurt"
+  ]
+ ],
+ "ItemHoldAnimations": [
+  [
+   "ERivalsCharacterState::Idle",
+   "AN_May_Item_Idle"
+  ],
+  [
+   "ERivalsCharacterState::Crouch",
+   "AN_May_Item_Crouch"
+  ],
+  [
+   "ERivalsCharacterState::Run",
+   "AN_May_Item_Run"
+  ],
+  [
+   "ERivalsCharacterState::Fall",
+   "AN_May_Item_Fall"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStart",
+   "AN_May_Item_Crouch_Start"
+  ],
+  [
+   "ERivalsCharacterState::CrouchStand",
+   "AN_May_Item_Crouch_Stand"
+  ],
+  [
+   "ERivalsCharacterState::FallStart",
+   "AN_May_Item_Fall_Start"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJump",
+   "AN_May_Item_DJump"
+  ],
+  [
+   "ERivalsCharacterState::DoubleJumpBackward",
+   "AN_May_Item_DJump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::FullHop",
+   "AN_May_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::FullHopBackward",
+   "AN_May_Item_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::ShortHop",
+   "AN_May_Item_Jump"
+  ],
+  [
+   "ERivalsCharacterState::ShortHopBackward",
+   "AN_May_Item_Jump_Backward"
+  ],
+  [
+   "ERivalsCharacterState::WallJump",
+   "AN_May_Item_WallJump"
+  ]
+ ],
+ "AerialItemThrowAnimations": [
+  [
+   "ERivalsCharacterState::ItemThrowForward",
+   "AN_May_Item_Throw_Air_Forward"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowForwardHard",
+   "AN_May_Item_Throw_Air_Forward_Hard"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUp",
+   "AN_May_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowUpHard",
+   "AN_May_Item_Throw_Air_Up"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDown",
+   "AN_May_Item_Throw_Air_Down"
+  ],
+  [
+   "ERivalsCharacterState::ItemThrowDownHard",
+   "AN_May_Item_Throw_Air_Down"
+  ]
+ ],
+ "AttackDataDirectory": {
+  "Path": "/Game/Characters/Maypul/Attacks"
+ },
+ "AttackDataPrefix": "ATT_May_",
+ "AttackData": [
+  [
+   "ERivalsCharacterAttack::Jab",
+   "ATT_May_Jab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DAttack",
+   "ATT_May_Dattack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ftilt",
+   "ATT_May_Ftilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Utilt",
+   "ATT_May_Utilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dtilt",
+   "ATT_May_Dtilt_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fstrong",
+   "ATT_May_Fstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Ustrong",
+   "ATT_May_Ustrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dstrong",
+   "ATT_May_Dstrong_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nair",
+   "ATT_May_Nair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fair",
+   "ATT_May_Fair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bair",
+   "ATT_May_Bair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uair",
+   "ATT_May_Uair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dair",
+   "ATT_May_Dair_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Nspecial",
+   "ATT_May_Nspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fspecial",
+   "ATT_May_Fspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uspecial",
+   "ATT_May_Uspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dspecial",
+   "ATT_May_Dspecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::NspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::FspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::UspecialAir",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::DspecialAir",
+   "ATT_May_DspecialAir_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Grab",
+   "ATT_May_Grab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::DashGrab",
+   "ATT_May_DashGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PivotGrab",
+   "ATT_May_PivotGrab_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Fthrow",
+   "ATT_May_Fthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Bthrow",
+   "ATT_May_Bthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Uthrow",
+   "ATT_May_Uthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Dthrow",
+   "ATT_May_Dthrow_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Pummel",
+   "ATT_May_Pummel_C"
+  ],
+  [
+   "ERivalsCharacterAttack::PummelSpecial",
+   "ATT_May_PummelSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupAttack",
+   "ATT_May_GetupAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::GetupSpecial",
+   "ATT_May_GetupSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeAttack",
+   "ATT_May_LedgeAttack_C"
+  ],
+  [
+   "ERivalsCharacterAttack::LedgeSpecial",
+   "ATT_May_LedgeSpecial_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Extra1",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra2",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra3",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra4",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Intro",
+   "ATT_May_Intro_C"
+  ],
+  [
+   "ERivalsCharacterAttack::Zair",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra5",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra6",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra7",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra8",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra9",
+   null
+  ],
+  [
+   "ERivalsCharacterAttack::Extra10",
+   null
+  ]
+ ],
+ "GrabOffset": [
+  100.0,
+  0.0
+ ],
+ "DacusSpeedMultiplier": 1.5,
+ "Weight": 82,
+ "ECBDimensions": [
+  95.0,
+  130.0
+ ],
+ "EcbBones": [
+  "Head_M",
+  "Chest_M",
+  "Root_M",
+  "Elbow_R",
+  "Elbow_L",
+  "Knee_R",
+  "Knee_L",
+  "Tail1_M",
+  "Spine1_M"
+ ],
+ "FrictionGround": 1.0,
+ "FrictionAir": 0.17000000178813934,
+ "DashFrames": 10,
+ "DashSpeed": 22.0,
+ "DashAcceleration": 3.200000047683716,
+ "RunSpeedMax": 25.5,
+ "RunTurnAcceleration": 3.0,
+ "RunTurnFrames": 22,
+ "WalkAccelerationMax": 1.4199999570846558,
+ "WalkSpeedMax": 12.75,
+ "Gravity": 1.5499999523162842,
+ "HitstunGravity": 1.5499999523162842,
+ "FallSpeedMax": 28.299999237060547,
+ "FastFallSpeed": 36.25,
+ "AirAcceleration": 0.699999988079071,
+ "AirSpeedHorizontalMax": 15.0,
+ "JumpSpeedHorizontalMax": 18.0,
+ "FullHopSpeed": 32.5,
+ "ShortHopSpeed": 21.5,
+ "DoubleJumpSpeed": 32.5,
+ "DoubleJumpMaxHorizontalSpeed": 6.400000095367432,
+ "AirDodgeSpeed": 27.0,
+ "AirDodgeFriction": 1.5,
+ "RollSpeed": 26.5,
+ "ItemFthrowReleaseOffset": [
+  132.0,
+  98.0
+ ],
+ "ItemThrowDashReleaseOffset": [
+  132.0,
+  98.0
+ ],
+ "ItemTossReleaseOffset": [
+  -31.0,
+  142.0
+ ],
+ "DefaultLedgeGrabBoxOffset": [
+  -50.0,
+  50.0
+ ],
+ "DefaultLedgeGrabBoxDimensions": [
+  200.0,
+  90.0
+ ],
+ "LedgeDropOffset": [
+  -40.0,
+  -130.0
+ ],
+ "OneWayLedgeWallHeight": 65.0,
+ "LedgeStandSpeed": 16.0,
+ "LedgeRollSpeed": 32.0,
+ "LedgeJumpMaxHorizontalAirSpeed": 11.0,
+ "GetupRollSpeed": 26.0,
+ "TechRollSpeed": 27.0,
+ "WallJumpSpeed": [
+  11.35,
+  31.0
+ ],
+ "CanWallCling": true,
+ "CharacterVfxContainerClass": "VFX_Maypul_C",
+ "SoundEffectContainer": "SFX_Maypul_C",
+ "StateBasedSoundNames": [
+  "Strong Attack Charge VO"
+ ],
+ "StatusVisualDefinitions": [
+  [
+   "Watchers Dash",
+   {
+    "Priority": 30,
+    "AuraColorInner": "Element3",
+    "AuraColorInnerAlpha": 1.0,
+    "AuraColorOuter": "Element3",
+    "AuraColorOuterAlpha": 1.0,
+    "AuraOffset": [
+     -100.0,
+     0.0,
+     0.0
+    ],
+    "OutlineColor": "Element3",
+    "OutlineColorAlpha": 1.0,
+    "OutlineThicknessMultiplier": 1.0,
+    "OverlayColorTop": "Element4",
+    "OverlayColorTopAlpha": 1.0,
+    "OverlayColorBottom": "Element3",
+    "OverlayColorBottomAlpha": 1.0,
+    "EmissiveColor": "",
+    "EmissiveColorAlpha": 0,
+    "OrmsOffset": {},
+    "MaterialSlotsToApplyTo": [],
+    "SkinOverrideStatusVisualNames": [
+     [
+      "Retro",
+      "Retro Watchers Dash"
+     ],
+     [
+      "Mummy",
+      "Mummy Watchers Dash"
+     ]
+    ],
+    "bShowSkeleton": false
+   }
+  ],
+  [
+   "Retro Watchers Dash",
+   {
+    "Priority": 30,
+    "AuraColorInner": "Element3",
+    "AuraColorInnerAlpha": 1.0,
+    "AuraColorOuter": "Element3",
+    "AuraColorOuterAlpha": 1.0,
+    "AuraOffset": [
+     -100.0,
+     0.0,
+     0.0
+    ],
+    "OutlineColor": "Element3",
+    "OutlineColorAlpha": 1.0,
+    "OutlineThicknessMultiplier": 1.0,
+    "OverlayColorTop": "Element3",
+    "OverlayColorTopAlpha": 1.0,
+    "OverlayColorBottom": "Element2",
+    "OverlayColorBottomAlpha": 1.0,
+    "EmissiveColor": "",
+    "EmissiveColorAlpha": 0,
+    "OrmsOffset": {},
+    "MaterialSlotsToApplyTo": [],
+    "SkinOverrideStatusVisualNames": [
+     [
+      "Retro",
+      ""
+     ]
+    ],
+    "bShowSkeleton": false
+   }
+  ],
+  [
+   "Mummy Watchers Dash",
+   {
+    "Priority": 30,
+    "AuraColorInner": "Element3",
+    "AuraColorInnerAlpha": 1.0,
+    "AuraColorOuter": "Element3",
+    "AuraColorOuterAlpha": 1.0,
+    "AuraOffset": [
+     -100.0,
+     0.0,
+     0.0
+    ],
+    "OutlineColor": "Element3",
+    "OutlineColorAlpha": 1.0,
+    "OutlineThicknessMultiplier": 1.0,
+    "OverlayColorTop": "Element2",
+    "OverlayColorTopAlpha": 1.0,
+    "OverlayColorBottom": "Element2",
+    "OverlayColorBottomAlpha": 1.0,
+    "EmissiveColor": "",
+    "EmissiveColorAlpha": 0,
+    "OrmsOffset": {},
+    "MaterialSlotsToApplyTo": [],
+    "SkinOverrideStatusVisualNames": [
+     [
+      "Retro",
+      "Retro Watchers Dash"
+     ],
+     [
+      "Mummy",
+      "Mummy Watchers Dash"
+     ]
+    ],
+    "bShowSkeleton": false
+   }
+  ]
+ ],
+ "StatusEffectBehaviorClasses": [
+  "BP_MarkStatusEffect_C",
+  "BP_WrapLockoutStatusEffect_C"
+ ],
+ "CustomStatusStateBehaviorClasses": [
+  "BP_WrappedStatusState_C"
+ ],
+ "TetherUairBoostOverride": 1.75,
+ "WrapMeshScaleMultiplier": 0.800000011920929
+}

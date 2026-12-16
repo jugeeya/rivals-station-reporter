@@ -37,6 +37,7 @@ mod linux {
     const FIELD_OWNER: u64 = 0x10; // FFieldVariant, low bit tags a UObject owner
     const FIELD_NEXT: u64 = 0x18;
     const FIELD_NAME: u64 = 0x20;
+    const PROP_ARRAY_DIM: u64 = 0x30;
     const PROP_ELEMENT_SIZE: u64 = 0x34;
     const PROP_OFFSET: u64 = 0x44;
     const PROP_STRUCT_OR_INNER: u64 = 0x70; // FStructProperty::Struct; FArrayProperty::Inner is at or just past it
@@ -297,6 +298,104 @@ mod linux {
         }
     }
 
+    #[derive(Default)]
+    struct UsmapWriter {
+        names: Vec<String>,
+        ids: HashMap<String, u32>,
+    }
+
+    impl UsmapWriter {
+        fn name(&mut self, n: &str) -> u32 {
+            if let Some(&i) = self.ids.get(n) {
+                return i;
+            }
+            let i = self.names.len() as u32;
+            self.names.push(n.to_string());
+            self.ids.insert(n.to_string(), i);
+            i
+        }
+    }
+
+    /// The FField children a container property points at (FArrayProperty::Inner,
+    /// FMapProperty::KeyProp/ValueProp, FEnumProperty::UnderlyingProp...), in
+    /// layout order: pointers just past the base FProperty whose owner is `prop`.
+    fn child_fields(ue: &Ue, prop: u64) -> Vec<u64> {
+        (0..4)
+            .map(|k| ue.m.u64(prop + PROP_STRUCT_OR_INNER + k * 8))
+            .filter(|&c| c != 0 && ue.m.u64(c + FIELD_OWNER) & !1 == prop)
+            .collect()
+    }
+
+    fn write_ptype(ue: &Ue, w: &mut UsmapWriter, body: &mut Vec<u8>, p: u64, depth: u32) {
+        let cls = ue.name(ue.m.u32(ue.m.u64(p + FIELD_CLASS) + FIELDCLASS_NAME));
+        let id: u8 = match cls.as_str() {
+            "ByteProperty" => 0,
+            "BoolProperty" => 1,
+            "IntProperty" => 2,
+            "FloatProperty" => 3,
+            "ObjectProperty" | "ClassProperty" | "ObjectPtrProperty" | "ClassPtrProperty" => 4,
+            "NameProperty" => 5,
+            "DelegateProperty" => 6,
+            "DoubleProperty" => 7,
+            "ArrayProperty" => 8,
+            "StructProperty" => 9,
+            "StrProperty" => 10,
+            "TextProperty" => 11,
+            "InterfaceProperty" => 12,
+            "MulticastDelegateProperty" | "MulticastInlineDelegateProperty" | "MulticastSparseDelegateProperty" => 13,
+            "WeakObjectProperty" => 14,
+            "LazyObjectProperty" => 15,
+            "SoftObjectProperty" | "SoftClassProperty" => 17,
+            "UInt64Property" => 18,
+            "UInt32Property" => 19,
+            "UInt16Property" => 20,
+            "Int64Property" => 21,
+            "Int16Property" => 22,
+            "Int8Property" => 23,
+            "MapProperty" => 24,
+            "SetProperty" => 25,
+            "EnumProperty" => 26,
+            "FieldPathProperty" => 27,
+            "OptionalProperty" => 28,
+            "Utf8StrProperty" => 29,
+            "AnsiStrProperty" => 30,
+            _ => {
+                eprintln!("unknown property class {cls}");
+                0
+            }
+        };
+        body.push(id);
+        let kids = if depth < 4 { child_fields(ue, p) } else { vec![] };
+        match id {
+            9 => {
+                let st = ue.m.u64(p + PROP_STRUCT_OR_INNER);
+                body.extend(w.name(&ue.obj_name(st)).to_le_bytes());
+            }
+            26 => {
+                // FEnumProperty { FNumericProperty* UnderlyingProp; UEnum* Enum; }
+                match kids.first() {
+                    Some(&u) => write_ptype(ue, w, body, u, depth + 1),
+                    None => body.push(0),
+                }
+                let e = ue.m.u64(p + PROP_STRUCT_OR_INNER + 8);
+                body.extend(w.name(&if e == 0 { String::new() } else { ue.obj_name(e) }).to_le_bytes());
+            }
+            8 | 25 | 28 => match kids.first() {
+                Some(&k) => write_ptype(ue, w, body, k, depth + 1),
+                None => body.push(0),
+            },
+            24 => {
+                for i in 0..2 {
+                    match kids.get(i) {
+                        Some(&k) => write_ptype(ue, w, body, k, depth + 1),
+                        None => body.push(0),
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn game_pid() -> Option<u32> {
         std::fs::read_dir("/proc").ok()?.flatten().find_map(|e| {
             let pid: u32 = e.file_name().to_str()?.parse().ok()?;
@@ -411,7 +510,85 @@ mod linux {
                     .collect();
                 println!("{}", serde_json::to_string(&entries).unwrap());
             }
-            _ => eprintln!("usage: classes|props|find|dump|watch|enum ..."),
+            "usmap" => {
+                // Every registered class/struct and enum, written as a .usmap
+                // (v4: explicit enum values, uncompressed) so cooked assets
+                // with unversioned properties can be read against this build.
+                let out = if arg(1).is_empty() { "Rivals2.usmap" } else { arg(1) };
+                let mut w = UsmapWriter::default();
+                let mut enums = vec![];
+                let mut structs = vec![];
+                for &o in &all {
+                    let c = class_name(&ue, o);
+                    if c == "Enum" || c == "UserDefinedEnum" {
+                        let names = ue.m.u64(o + 0x40) & !1;
+                        let values = ue.m.u64(o + 0x48) & !1;
+                        let num = ue.m.i32(o + 0x50).clamp(0, 65535) as u64;
+                        let entries: Vec<(i64, String)> = (0..num)
+                            .map(|i| (ue.m.u64(values + i * 8) as i64, ue.name(ue.m.u32(names + i * 8))))
+                            .collect();
+                        enums.push((ue.obj_name(o), entries));
+                    } else if matches!(c.as_str(), "Class" | "ScriptStruct" | "BlueprintGeneratedClass" | "UserDefinedStruct" | "WidgetBlueprintGeneratedClass" | "AnimBlueprintGeneratedClass") {
+                        structs.push(o);
+                    }
+                }
+                let mut body = Vec::new();
+                let wr_enums = |w: &mut UsmapWriter, body: &mut Vec<u8>| {
+                    body.extend((enums.len() as u32).to_le_bytes());
+                    for (n, entries) in &enums {
+                        let id = w.name(n);
+                        body.extend(id.to_le_bytes());
+                        body.extend((entries.len().min(65535) as u16).to_le_bytes());
+                        for (v, en) in entries.iter().take(65535) {
+                            body.extend(v.to_le_bytes());
+                            body.extend(w.name(en).to_le_bytes());
+                        }
+                    }
+                };
+                wr_enums(&mut w, &mut body);
+                body.extend((structs.len() as u32).to_le_bytes());
+                let mut nprops = 0usize;
+                for &st in &structs {
+                    body.extend(w.name(&ue.obj_name(st)).to_le_bytes());
+                    let sup = ue.m.u64(st + STRUCT_SUPER);
+                    body.extend((if sup == 0 { u32::MAX } else { w.name(&ue.obj_name(sup)) }).to_le_bytes());
+                    let mut own = vec![];
+                    let mut p = ue.m.u64(st + STRUCT_CHILD_PROPS);
+                    while p != 0 && own.len() < 4096 {
+                        own.push(p);
+                        p = ue.m.u64(p + FIELD_NEXT);
+                    }
+                    let dims: Vec<u8> = own.iter().map(|&p| ue.m.i32(p + PROP_ARRAY_DIM).clamp(1, 255) as u8).collect();
+                    let total: usize = dims.iter().map(|&d| d as usize).sum();
+                    body.extend((total as u16).to_le_bytes());
+                    body.extend((own.len() as u16).to_le_bytes());
+                    let mut idx = 0u16;
+                    for (&p, &d) in own.iter().zip(&dims) {
+                        body.extend(idx.to_le_bytes());
+                        body.push(d);
+                        body.extend(w.name(&ue.name(ue.m.u32(p + FIELD_NAME))).to_le_bytes());
+                        write_ptype(&ue, &mut w, &mut body, p, 0);
+                        idx += d as u16;
+                    }
+                    nprops += own.len();
+                }
+                let mut payload = Vec::new();
+                payload.extend((w.names.len() as u32).to_le_bytes());
+                for n in &w.names {
+                    payload.extend((n.len() as u16).to_le_bytes());
+                    payload.extend(n.as_bytes());
+                }
+                payload.extend(body);
+                let mut file = vec![0xC4, 0x30, 4];
+                file.extend(0i32.to_le_bytes()); // no versioning info
+                file.push(0); // uncompressed
+                file.extend((payload.len() as u32).to_le_bytes());
+                file.extend((payload.len() as u32).to_le_bytes());
+                file.extend(payload);
+                std::fs::write(out, file).expect("write usmap");
+                eprintln!("wrote {out}: {} enums, {} structs, {nprops} properties, {} names", enums.len(), structs.len(), w.names.len());
+            }
+            _ => eprintln!("usage: classes|props|find|dump|watch|enum|usmap ..."),
         }
     }
 }

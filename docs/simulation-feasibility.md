@@ -1,0 +1,157 @@
+# What it would take to simulate Rivals 2 ourselves
+
+Investigation notes from Dec 16, 2026 (game 1.8.2). The test data was the 13 Loxodont dittos vs Zhura from Dec 15:
+- 987 hits with knockback,
+- ~1,000 launches traced frame by frame.
+
+## Summary
+
+The game is data-driven, and its launch physics are simple enough to copy exactly. A simulator for launches, kill checks and combo checks is realistic.
+
+The hard part is **hitbox geometry**. Hitboxes are spheres attached to animated bones, so "would this move have connected" needs either the animations or a capture of hitbox positions from the running game.
+
+A full what-if replay of a whole game stays out of reach. The opponent's later decisions can't be simulated.
+
+## 1. What the replay records per fighter per frame
+
+Beyond what `replay-review` already uses, the replay records:
+- `CharacterData`: the character asset, e.g. `/Game/Characters/Loxodont/CD_Loxodont`;
+- the collision box (`EcbData`);
+- `HurtboxInfo[]`: bone name, state and offsets;
+- `HitData.LastHitboxData`: damage, SDI/ASDI multipliers, drift-DI multiplier, hitfall hitstun multiplier and hitpause movement of the last hitbox that hit you;
+- `KnockbackDecelerationMultiplier`;
+- `HitpauseLocation` and `HitpauseJoystickAngle`;
+- landing lag and IASA frames;
+- `CpuData`, the CPU opponent's settings.
+
+It does not record a move's base knockback, knockback scaling, angle or hitbox shapes. Those live in the game's assets.
+
+## 2. Game data: where moves and physics are defined
+
+`Rivals2/Content/Paks/Rivals2-Windows.pak`:
+- 2.9 GB, pak version 12;
+- **not encrypted**; entries are Oodle-compressed;
+- 96,918 files.
+
+Per character (Loxodont shown):
+
+| Asset | Type (from your `Rivals2Structs` header dump) | What it holds |
+|---|---|---|
+| `Characters/Loxodont/Attacks/ATT_Lox_*` (one per move) | `FRivalsCharacterAttackData` | windows (timings, velocities, cancels, hurtbox changes, which hitboxes are active), hitbox attributes, on-hit properties, throw data |
+| `CD_Loxodont` | `RivalsCharacterData` | `Weight`, `Gravity`, `HitstunGravity`, `FallSpeedMax`, `FastFallSpeed`, friction, jump, air and dodge speeds… |
+| `HB_Lox` | hurtbox set | bone-attached hurtboxes |
+| `Animation/AN_Lox_*` | animations | bone motion, which places hitboxes and hurtboxes |
+
+Hitbox on-hit properties (`FRivalsHitboxOnHitProperties` and the advanced block) include:
+- `Damage`, `BaseKnockback`, `KnockbackScaling`, `KnockbackAngle`;
+- `HitstunMultiplier`, `HitpauseMultiplier`, `SDIMultiplier`;
+- `bIgnoresWeight`, `ForceTumble`, `FinalBaseKnockback`, the angle mode, and more.
+
+Hitbox attributes (`FRivalsHitboxAttributes`): `BoneName`, `OffsetBoneName`, `Offset`, `Radius`, interpolation and groundedness. Hitboxes are **spheres on bones**, swept between frames (`RivalsActiveHitbox` keeps the current and previous location).
+
+The `.usmap` and header dump in `~/Documents/Games/Rivals2Structs` (from March, an older build) should be enough to parse these assets once they're decompressed.
+
+**Blocker:** there is no Oodle decompressor on this machine, so the assets can't be read yet.
+
+## 3. Formulas measured from the replays
+
+**Knockback is exactly linear in the victim's percent after the hit**, per hitbox:
+- Up throw: `KB = 29.46 + 0.1440 × percent`, ±0.01 over 90 hits.
+- Every hitbox that could be isolated (an attack with a unique damage value) fits to ±0.01.
+- The noisy groups mix sweetspots, sourspots and multi-hits that share a damage value. The move assets will separate them.
+
+**Hitstun ≈ 1.36 × KB** (±0.5 frames) for every clean hitbox. The exact rounding and the `HitstunMultiplier` hitboxes still need to be pinned down.
+
+**Launch flight**, every frame of hitstun:
+```
+|kb| -= 0.54                 (along its direction; ~0.538-0.542, scaled by KnockbackDecelerationMultiplier)
+vy  = max(vy - 1.06, -21.6)  (hitstun gravity, fall cap; Loxodont)
+pos += (vx, vy) + kb
+```
+
+Predicting from the first frame after hitpause gives these position errors (a character is ~180 units tall):
+
+| Frames ahead | Launches | Median error | 90th percentile |
+|---|---|---|---|
+| 10 | 729 | 0.1 | 0.1 |
+| 20 | 621 | 0.1 | 0.2 |
+| 30 | 482 | 0.2 | 0.4 |
+| 45 | 211 | 0.3 | 0.6 |
+
+The few large misses are wall or platform collisions or a new hit with no hitpause, not model error.
+
+## 4. What a simulator needs, in order of difficulty
+
+1. **Launch and kill check:**
+   - knockback (base and scaling per hitbox from the assets; weight from `CD_`);
+   - DI rotation (the formula `replay-review` already uses);
+   - flight (above);
+   - blast zones per stage (from stage assets, or from the death positions in the replays).
+
+   This is easy once the assets are readable. It's partly possible now with values learned from the replays, for hitboxes you've landed at two or more percents.
+2. **Combo check:** add frame data from the attack windows (startup, active frames, ending lag, cancels) and the victim's options after hitstun (airdodge, jump, drift from `CD_`). Moderate effort.
+3. **Hitbox and hurtbox geometry:** a hitbox's position needs the bone's position on that frame of the animation. There are two options:
+   - Parse UE5 animation assets (ACL-compressed) and skeletons. This is a big job.
+   - **Capture `RivalsActiveHitbox` world positions from memory**, with the live reader, while doing each move in training mode. This needs no animation parsing, and the live reader can already attach.
+4. **Stage collision:** floors, platforms, walls and ledges from stage assets or from the replays.
+5. **Whole-game what-ifs:** not feasible. After a change, the opponent's real choices no longer apply, and the game's raw per-frame inputs aren't stored in replays.
+
+## Update: the assets are readable (Dec 16)
+
+### How to read them
+
+1. **Decompress.** `~/src/ooz-linux/libooz.so` is the open-source `ooz` Kraken decompressor (github.com/powzix/ooz), built as a Linux library. Only the decompression code is compiled; its Windows-only command line is left out.
+2. **Extract.** `tools/sim/pakx.py <pak> <regex> <outdir>` reads the pak index and writes the matching files, decompressed.
+3. **Get the schema.**
+   - `ue_explore usmap <out>` writes a `.usmap` from the running game. It reads `/proc/<pid>/mem` only; nothing is injected. Since the game is a separate process, the main menu is enough.
+   - The March `.usmap` in `Rivals2Structs` is out of date. For example, `RivalsCharacterAttackData` gained `OnlyWalljumpWithLedgesDisabled`.
+   - The 1.8.2 schema is saved at `tools/sim/data/Rivals2-1.8.2.usmap`.
+4. **Parse.** `tools/sim/uasset.py <usmap> <file.uasset>` prints the class defaults as JSON.
+
+   Format details that differ from what's commonly documented:
+   - a class's own fields come *before* its parent's;
+   - bools take one byte;
+   - the zero mask covers only zero-flagged fragments;
+   - enums inside maps and arrays are stored as names.
+
+All 41 Loxodont moves, `CD_Loxodont` and `HB_Lox` parse. They are saved as JSON in `tools/sim/data/loxodont/`.
+
+Example: forward air (`ATT_Lox_Fair`).
+
+| Part | Values |
+|---|---|
+| Windows | Startup 12, Active 4 (2 early + 2 late), Recovery 34 |
+| Landing lag | 12 |
+| Sweetspot | 9 damage, base knockback 4, scaling 0.72, angle 40 |
+| Sourspot | 7 damage, base knockback 5.5, scaling 0.40, angle 45 |
+| Hitboxes | spheres of radius 60–70 on `AxeHandleUpper2_M`, `AxeHandleLower3_M` and `AxeHead_M` |
+
+`CD_Loxodont` confirms the replay measurements:
+- `HitstunGravity` is 1.06 and `HitstunFallSpeedMax` is 21.6, matching the measured flight.
+- `FastFallSpeed` is 28, the second fall cap seen in the replays.
+- `Weight` is 110.
+
+### Knockback and hitstun, matched to the asset values
+
+`tools/sim/kbfit.py` matched replay hits to their hitbox by attack and damage. 629 hits could be matched to exactly one hitbox. Two formulas came out of it.
+
+**Knockback:**
+```
+KB0 = 3 × (BaseKnockback + 0.12 × KnockbackScaling × percent_after_hit × w)
+measured on the first frame after hitpause = KB0 − 0.54 (one frame of decay)
+w = 1.0 for throws, 0.98083 for every other Loxodont hitbox (probably weight 110; one character can't pin down the weight formula)
+```
+- 550 of 629 hits match within 0.05.
+- Most mismatches are the down tilt sweetspot and weak grounded hits (jabs, up tilt, dash attack early, nair hit 3). Grounded or non-tumble knockback seems to follow other rules, and crouch-cancel and armor are other likely causes.
+
+**Hitstun:** `floor(1.3566 × KB0 × HitstunMultiplier)`, matching 548 of 550; both misses are off by 1 frame.
+
+### What's left for a launch/kill/combo calculator
+
+- **The weight formula.** Needs one replay set against another character.
+- **DI.** `replay-review` already measures it.
+- **Grounded and non-tumble knockback.**
+- **Blast zones per stage.**
+- **Frame data from the windows.** Already in the parsed JSON.
+
+For "would it connect", hitbox positions need bone motion. The two options are still parsing the animations, or capturing `RivalsActiveHitbox` positions from memory in training mode.

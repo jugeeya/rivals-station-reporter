@@ -1,0 +1,374 @@
+"""Closed-loop simulation: advance a fighter one frame from its own state and
+the controller input, with no peeking at the recorded next frame.
+
+Frames are dicts in the replay format (see replay.load), so a simulated frame
+can be compared field by field with a recorded one, and a script can start a
+simulation from any recorded frame.
+"""
+import copy
+from . import replay, model, states, attacks, ecb, stage as stagemod
+
+B = replay.BIT
+FLAG = {'CanAerialDrift': 1 << 0, 'DisableGravity': 1 << 13, 'PreventFastfalls': 1 << 23}
+AERIALS = {'Nair', 'Fair', 'Bair', 'Uair', 'Dair', 'Zair'}
+LANDING_LAG_LENGTH = 23      # LandingLagDuration - LandingLagIASAFrame, typical (only matters if idle)
+UNIVERSAL_LANDING_LAG = 4
+ECB_FREEZE = 14
+PIVOT_KEEP = 0.2           # entering WalkTurn keeps 20% of the old state's step (wiki: pivot slows to 20%)
+HOLD_VELOCITY = {('Dash', 'DashStop'), ('Run', 'RunStop'), ('Run', 'JumpSquat'), ('RunStop', 'JumpSquat'),
+                 ('DashStop', 'JumpSquat')}
+AIRDODGE_SNAP_DEG = 20
+WAVELAND_SNAP_ABOVE = 35
+WAVELAND_SNAP_BELOW = -100
+WAVELAND_SNAP_X = 60            # frames the ECB bottom stays put after touching ground
+# grounded states that stop at a ledge instead of sliding off it
+CLAMP_AT_EDGE = {'Idle', 'Walk', 'WalkTurn', 'WalkStop', 'Crouch', 'CrouchStart', 'CrouchStand', 'Shield', 'ShieldStart',
+                 'ShieldStun', 'ShieldRelease', 'RollForward', 'RollBackward', 'TechRollForward', 'TechRollBackward',
+                 'GetupRollForward', 'GetupRollBackward', 'Attack', 'JumpSquat', 'SpotDodge', 'Parry', 'TechGround'}
+
+
+def _pos(fr):
+    p = fr['_SimulatedOrSpectatedPosition']; return p[0], p[2]
+
+
+def _set_pos(fr, x, y):
+    p = list(fr['_SimulatedOrSpectatedPosition']); p[0] = x; p[2] = y
+    fr['_SimulatedOrSpectatedPosition'] = p
+
+
+def _set_vel(fr, vx, vy):
+    fr['Velocity'] = [vx, vy]
+
+
+class Fighter:
+    """Simulation state for one fighter beyond the frame dict: the input buffer."""
+    def __init__(self, frame, character, stage_key):
+        self.fr = copy.deepcopy(frame)
+        self.cd = __import__('rivalsim.chardata', fromlist=['x']).character(character)
+        self.character = character
+        self.stage = stagemod.Stage(stage_key)
+        self.ctx = states.Ctx()
+        self.hard = []
+
+    # ------------------------------------------------------------ helpers
+    def _attack_elapsed(self, fr):
+        name, att, w = attacks.current(fr, self.character)
+        if not att: return 0, att
+        return sum(x['WindowLengthFrames'] for x in att['Windows'][:fr['Window']]) + fr['WindowTimer'], att
+
+    def _advance_window(self, a, b, inp):
+        name, att, w = attacks.current(a, self.character)
+        b['Window'] = a['Window']; b['WindowTimer'] = a['WindowTimer'] + 1
+        if att and w and b['WindowTimer'] >= w['WindowLengthFrames']:
+            nxt = w.get('NextWindowStringTableKey') or ''
+            keys = [x['StringTableKey'] for x in att['Windows']]
+            if nxt in keys:
+                b['Window'] = keys.index(nxt); b['WindowTimer'] = 0
+        conds = {'SpecialReleased': not inp['down'] & B['Special'], 'Aerial': not b['bGrounded']}
+        return self._window_cancel(b, conds)
+
+    def _window_cancel(self, b, conds):
+        """Apply the current window's cancels whose condition holds. Returns
+        'end' if the attack ends, else None."""
+        name, att, w = attacks.current(b, self.character)
+        if not w: return None
+        for c in w.get('WindowCancels') or []:
+            kind = c['WindowCancelType'].split('::')[1]
+            if not conds.get(kind): continue
+            start = max(0, c['WindowCancelFrame'])
+            if not (start <= b['WindowTimer'] < start + c['WindowCancelLengthFrames']): continue
+            nxt = c['PostCancelWindowStringTableKey']
+            keys = [x['StringTableKey'] for x in att['Windows']]
+            if nxt in keys:
+                b['Window'] = keys.index(nxt); b['WindowTimer'] = 0
+                return None
+            return 'end'
+        return None
+
+    def _flags(self, b, name, grounded):
+        """StateFlags the movement code reads, for an attack frame."""
+        f = 0
+        if name in AERIALS and not grounded: f |= FLAG['CanAerialDrift']
+        return f
+
+    # ------------------------------------------------------------ step
+    def step(self, input_frame):
+        """Advance one frame. `input_frame` supplies InputHistory (a recorded
+        frame, or one built by a script)."""
+        a = self.fr
+        b = copy.deepcopy(a)
+        b['InputHistory'] = copy.deepcopy(input_frame['InputHistory'])
+        inp = replay.inputs(b)
+        st = replay.state_names()
+        fresh = self.ctx.push(a, b)
+        self.hard = (self.hard + [fresh & attacks.HARD])[-4:]
+        s = st[a['State']]; face = a['FacingDirection']
+        b['HitpauseRemaining'] = 0
+
+        # 1. state transition, assuming groundedness does not change
+        ns = states.next_state(a, inp, self.cd, b, self.ctx, fresh)
+        restart = False
+        if s == ns == 'Attack' and states.attack_timing(a, self.cd)[0]:
+            buf = self.ctx.buffered()
+            act = states.actionable_ground(a, inp, buf, face) if a['bGrounded'] else states.actionable_air(a, inp, buf, face)
+            restart = act == 'Attack'
+        self._enter(a, b, s, ns, inp, face, restart)
+
+        # 2. velocity
+        v = self._override_velocity(a, b, inp)
+        if v is None: v = model.predict(a, inp, self.cd, b)
+        if v is None and b['StateTimer'] == 0 and a['bGrounded'] == b['bGrounded']:
+            v = self._entry_velocity(a, b, inp)
+        vx, vy = replay.vec(a, 'Velocity')
+        if v is None:
+            v = self._fallback_velocity(a, b, st[b['State']], vx, vy, inp)
+        vx, vy = v['vx'], v['vy']
+        kbx, kby = replay.vec(b, 'KnockbackVelocity')
+
+        # 3. position and collision
+        x, y = _pos(a)
+        if st[b['State']] == 'AirDodge' and b['StateTimer'] == 0:
+            snap = self._waveland_snap(x, y)
+            if snap is not None:
+                b['State'] = st.index('WaveLand'); b['bGrounded'] = 1
+                self.ctx.consume('WaveLand')
+                y = snap; vy = 0.0; kbx = kby = 0.0
+                vx = self._airdodge_vector(inp)[0]
+        nx, ny = x + vx + kbx, y + vy + kby
+        bot = a['EcbData']['EcbBottomYOffset']
+        freeze = a['EcbData']['FreezeEcbBottomTimer']
+        bot2 = bot if freeze > 1 else ecb.bottom(self.character, b)
+        if not b['bGrounded']:
+            through = bool(inp['down'] & B['Down']) and st[b['State']] == 'PlatDrop'
+            hit = self.stage.landing(x, y + bot, nx, ny + bot2, through=False)
+            if hit and not (through and not hit[1][4]):
+                ny = hit[0]; vy = 0.0
+                b['bGrounded'] = 1
+                self._land(a, b, inp)
+        else:
+            f = self.stage.ground_under(nx, y, tol=1.0)
+            if f is None:
+                # walked or slid off the edge
+                if st[b['State']] in CLAMP_AT_EDGE:
+                    nx = max(min(nx, self._edge(x, y, 1)), self._edge(x, y, -1)); vx = 0.0
+                else:
+                    b['bGrounded'] = 0
+                    ns2 = states.next_state(a, inp, self.cd, b, self.ctx, 0)
+                    self._enter(a, b, st[b['State']], ns2 if ns2 != st[b['State']] else 'FallStart', inp, face)
+            else:
+                ny = self.stage.surface_at(nx, f)
+        if st[b['State']] == 'Dash' and b['StateTimer'] == 0:
+            b['MovementData'] = dict(b['MovementData'], InitialDashSpeed=vx)
+        _set_pos(b, nx, ny)
+        _set_vel(b, vx, vy)
+        if b['bGrounded']:
+            b['MovementData'] = dict(b['MovementData'], DoubleJumpsPerformed=0, bHasAirDodge=1)
+            b['EcbData'] = dict(b['EcbData'], EcbBottomYOffset=0.0, FreezeEcbBottomTimer=ECB_FREEZE)
+        else:
+            b['EcbData'] = dict(b['EcbData'], EcbBottomYOffset=bot2, FreezeEcbBottomTimer=max(0, freeze - 1))
+        self.fr = b
+        return b
+
+    def _edge(self, x, y, side):
+        f = self.stage.ground_under(x, y, tol=1.0)
+        if not f: return x
+        return f[2] if side > 0 else f[0]
+
+    def _enter(self, a, b, s, ns, inp, face, restart=False):
+        st = replay.state_names()
+        new = ns != s or restart
+        b['State'] = st.index(ns)
+        b['PreviousState'] = a['State'] if new else a['PreviousState']
+        b['StateTimer'] = 0 if new else a['StateTimer'] + 1
+        if not new and ns == 'Attack':
+            if self._advance_window(a, b, inp) == 'end':
+                ns = 'Fall' if not b['bGrounded'] else 'Idle'
+                b['State'] = st.index(ns); b['StateTimer'] = 0; b['PreviousState'] = a['State']
+                b['StateFlags'] = FLAG['CanAerialDrift'] if not b['bGrounded'] else 0
+                return
+            name = attacks.attack_enum()[b['HitData']['Attack']]
+            b['StateFlags'] = self._flags(b, name, b['bGrounded'])
+        if not new: return
+        # entering a state
+        buf = self.ctx.buffered()
+        rs_new = self._newest(attacks.RS)
+        self.ctx.consume(ns)
+        hd = states.hard_dir(buf) or (1 if inp['stick'][0] > 0 else -1)
+        if ns in ('WalkTurn', 'RunTurn'): b['FacingDirection'] = -face
+        elif ns == 'Dash' and s not in ('WalkTurn',): b['FacingDirection'] = hd
+        if ns == 'Attack':
+            hr = 0
+            for h in self.hard: hr |= h
+            name, turn = attacks.choose(s, a['bGrounded'], inp, buf, face, hr, rs_new)
+            if turn: b['FacingDirection'] = -face
+            b['HitData'] = dict(b['HitData'], Attack=attacks.attack_enum().index(name))
+            b['Window'] = 0; b['WindowTimer'] = 0
+            b['StateFlags'] = self._flags(b, name, a['bGrounded'])
+            self.ctx.consume('Attack')
+        else:
+            b['StateFlags'] = FLAG['CanAerialDrift'] if not b['bGrounded'] else 0
+        if ns in ('ShortHop', 'FullHop', 'ShortHopBackward', 'FullHopBackward', 'LedgeJump', 'WallJump'):
+            b['bGrounded'] = 0
+        if ns.startswith('DoubleJump'):
+            b['MovementData'] = dict(b['MovementData'], DoubleJumpsPerformed=a['MovementData']['DoubleJumpsPerformed'] + 1)
+        if ns == 'AirDodge':
+            b['MovementData'] = dict(b['MovementData'], bHasAirDodge=0)
+
+    def _newest(self, mask):
+        for h in reversed(self.ctx.hist):
+            if h & mask: return h & mask
+        return 0
+
+    def _last_presses(self):
+        r = 0
+        for h in list(self.ctx.hist)[-1:]: r |= h
+        return r
+
+    def _land(self, a, b, inp):
+        st = replay.state_names()
+        s = st[b['State']]
+        md = dict(b['MovementData'])
+        if s == 'Attack':
+            el, att = self._attack_elapsed(b)
+            if att and 'AirOnly' not in str(att.get('Groundedness')):
+                # specials keep going on the ground, possibly switching window
+                if self._window_cancel(b, {'Grounded': True}) != 'end':
+                    b['StateFlags'] = 0
+                    return
+                ns = 'Land'
+                b['State'] = st.index(ns); b['StateTimer'] = 0; b['PreviousState'] = a['State']
+                return
+            name = attacks.attack_enum()[b['HitData']['Attack']]
+            can, over = states.attack_timing(b, self.cd)
+            if can or el < 5 or not att:
+                lag = UNIVERSAL_LANDING_LAG
+            else:
+                lag = att.get('LandingLagFrames', UNIVERSAL_LANDING_LAG)
+                if lag is None or lag < 0: lag = UNIVERSAL_LANDING_LAG
+            md['LandingLagIASAFrame'] = lag; md['LandingLagDuration'] = lag + LANDING_LAG_LENGTH
+            ns = 'LandingLag' if not can else (states.actionable_ground(b, inp, self.ctx.buffered(), b['FacingDirection']) or 'Land')
+        elif s in ('AirDodge',):
+            ns = 'WaveLand'
+        elif s in model.HITSTUN:
+            ns = 'HitstunLand'
+        else:
+            ns = 'Land'
+        b['MovementData'] = md
+        b['State'] = st.index(ns); b['StateTimer'] = 0; b['PreviousState'] = a['State']
+        self.ctx.consume(ns)
+
+    def _airdodge_vector(self, inp):
+        import math
+        sx, sy = inp['stick']
+        mag = math.hypot(sx, sy)
+        if mag < 0.2875: return 0.0, 0.0
+        ang = math.degrees(math.atan2(sy, sx))
+        for c in (-180, -90, 0, 90, 180):
+            if abs(ang - c) <= AIRDODGE_SNAP_DEG: ang = c
+        sp = self.cd['AirDodgeSpeed']
+        return sp * math.cos(math.radians(ang)), sp * math.sin(math.radians(ang))
+
+    def _waveland_snap(self, x, y):
+        best = None
+        for f in self.stage.floors:
+            if not (f[0] - WAVELAND_SNAP_X <= x <= f[2] + WAVELAND_SNAP_X): continue
+            s = self.stage.surface_at(min(max(x, f[0]), f[2]), f)
+            d = y - s
+            if WAVELAND_SNAP_BELOW <= d <= WAVELAND_SNAP_ABOVE and (best is None or abs(d) < abs(y - best)): best = s
+        return best
+
+    def _continue(self, a, b):
+        """The velocity a would get by staying in its state this frame."""
+        bb = dict(a); bb['InputHistory'] = b['InputHistory']; bb['StateTimer'] = a['StateTimer'] + 1
+        if replay.state_names()[a['State']] == 'Attack':
+            bb['WindowTimer'] = a['WindowTimer'] + 1
+        inp = replay.inputs(b)
+        v = self._override_velocity(a, bb, inp) or model.predict(a, inp, self.cd, bb)
+        if v is None:
+            vx, vy = replay.vec(a, 'Velocity')
+            v = self._fallback_velocity(a, bb, replay.state_names()[a['State']], vx, vy, inp)
+        return v
+
+    def _entry_velocity(self, a, b, inp):
+        """Entering a state: the old state's step runs this frame; attacks then
+        apply their first window's velocity data."""
+        v = self._continue(a, b)
+        sb = replay.state_names()[b['State']]
+        if sb == 'Attack':
+            a2 = dict(a); a2['Velocity'] = [v['vx'], v['vy']]
+            name, att, w = attacks.current(b, self.character)
+            vx, vy = model.apply_velocity_data(v['vx'], v['vy'], w, 0, b['FacingDirection'], 'pre')
+            vx, vy = model.apply_velocity_data(vx, vy, w, 0, b['FacingDirection'], 'post')
+            return {'vx': vx, 'vy': vy}
+        return v
+
+    def _old_step(self, a, vx, inp):
+        """The previous state's ground velocity step (applied on the frame it is left)."""
+        sa = replay.state_names()[a['State']]
+        if sa == 'Dash':
+            return model.dash(a['StateTimer'] + 1, a['MovementData']['InitialDashSpeed'], vx, inp['stick'][0], self.cd)
+        if sa in ('Run', 'RunStop', 'RunTurn') and a['StateTimer'] < 3 and sa != 'Run':
+            return vx
+        if sa == 'Run':
+            return vx
+        return model.ground_friction(vx, self.cd)
+
+    def _override_velocity(self, a, b, inp):
+        """Ground rules the per-state model does not cover (transition frames, stop/turn holds)."""
+        if not (a['bGrounded'] and b['bGrounded']): return None
+        st = replay.state_names()
+        sa, sb, t = st[a['State']], st[b['State']], b['StateTimer']
+        vx = replay.vec(a, 'Velocity')[0]
+        cd = self.cd
+        if t == 0 and (sa, sb) in HOLD_VELOCITY:
+            return {'vx': vx, 'vy': 0.0}
+        if t == 0 and sb == 'WaveLand' and sa == 'JumpSquat':
+            return {'vx': self._airdodge_vector(inp)[0], 'vy': 0.0}
+        if sb == 'WalkTurn' and t == 0 and sa in ('Dash', 'DashStop', 'Run', 'RunStop'):
+            return {'vx': PIVOT_KEEP * self._old_step(a, vx, inp), 'vy': 0.0}
+        if sb in ('RunStop', 'RunTurn') and t < 3:
+            return {'vx': vx, 'vy': 0.0}
+        if sb == 'RunTurn':
+            v = model.approach(vx, 0.0, cd['FrictionGround'])
+            if t >= 4: v += b['FacingDirection'] * cd['RunTurnAcceleration']
+            return {'vx': v, 'vy': 0.0}
+        if sb == 'RunStop':
+            return {'vx': model.ground_friction(vx, cd), 'vy': 0.0}
+        if sb == 'DashStop' and t > 0:
+            return {'vx': model.ground_friction(vx, cd), 'vy': 0.0}
+        return None
+
+    def _fallback_velocity(self, a, b, sb, vx, vy, inp):
+        cd = self.cd
+        sa = replay.state_names()[a['State']]
+        if b['bGrounded'] and a['bGrounded'] and b['StateTimer'] == 0:
+            if sa == 'Dash' and sb in ('Idle', 'JumpSquat', 'Attack', 'ShieldStart'):
+                return {'vx': model.dash(a['StateTimer'] + 1, a['MovementData']['InitialDashSpeed'], vx, inp['stick'][0], cd), 'vy': 0.0}
+            if (sa, sb) in HOLD_VELOCITY:
+                return {'vx': vx, 'vy': 0.0}
+        if b['bGrounded']:
+            if sb == 'WaveLand' and b['StateTimer'] == 0 and replay.state_names()[a['State']] == 'JumpSquat':
+                return {'vx': self._airdodge_vector(inp)[0], 'vy': 0.0}
+            return {'vx': model.ground_friction(vx, cd, model.FIXED_FRICTION.get(sb)), 'vy': 0.0}
+        if sb == 'AirDodge' and b['StateTimer'] == 0:
+            vx, vy = self._airdodge_vector(inp)
+            return {'vx': vx, 'vy': vy}
+        if sb == 'AirDodge':
+            f = cd['AirDodgeFriction']
+            return {'vx': model.approach(vx, 0, abs(vx) * 0 + f), 'vy': model.approach(vy, 0, f)}
+        vx = model.air_drift(vx, inp['stick'][0], cd, inp['down'])
+        return {'vx': vx, 'vy': model.gravity(vy, cd)}
+
+
+def rollout(frames, start, n, character, stage_key):
+    """Simulate n frames from recorded frame `start` using the recorded inputs.
+    Returns the list of simulated frames (aligned with frames[start+1:])."""
+    f = Fighter(frames[start], character, stage_key)
+    # warm the input buffer with the frames before start
+    for a, b in zip(frames[max(0, start - 7):start], frames[max(0, start - 6):start + 1]):
+        f.ctx.push(a, b)
+    out = []
+    for k in range(1, n + 1):
+        if start + k >= len(frames): break
+        out.append(f.step(frames[start + k]))
+    return out

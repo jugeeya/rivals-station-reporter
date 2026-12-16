@@ -185,3 +185,39 @@ Not modelled yet:
 - landing transitions;
 - stage collision (position = previous + velocity + knockback holds on 97% of frames);
 - **the state machine** (which state follows given the inputs). That last one is the big remaining piece for replaying a game from inputs alone.
+
+## Update: closed-loop simulation (Dec 16)
+
+`tools/sim/rivalsim/sim.py` steps a fighter from its own state plus controller input
+alone: state machine (`states.py`), attack choice and window progression including
+window cancels (`attacks.py`), velocity (`model.py` plus transition rules), and stage
+collision (`stage.py`, data for every stage parsed from the `Stage_*` assets). The ECB
+bottom, which the game derives from animation bones, comes from a table learned from
+replays not used for scoring (`ecb.py`).
+
+Scored with `python3 -m rivalsim.rollout_score`: from every 37th frame of the 13 Lox
+dittos, simulate H frames with the recorded inputs and compare with the replay
+(windows involving hits, shields, ledges are skipped: those need the opponent).
+
+| horizon | states identical | position within 1 | within 10 |
+|---|---|---|---|
+| 10 frames | 90.7% | 82.8% | 86.4% |
+| 30 frames | 80.8% | 70.2% | 74.6% |
+| 60 frames | 67.3% | 53.1% | 58.8% |
+
+Rules found on the way:
+- Landing: the ECB bottom (origin + EcbBottomYOffset) crosses a surface, using last
+  frame's offset at the start and this frame's at the end. The offset freezes for 14
+  frames after touching ground (FreezeEcbBottomTimer).
+- Waveland snap: an air dodge started with the origin within 100 below / 35 above a
+  surface (or 60 past its end) lands immediately, keeping the air dodge's x velocity.
+  Air dodge directions snap to cardinals within 20 degrees.
+- On a transition frame the old state's physics step runs; WalkTurn then keeps 20% of
+  it; RunStop/RunTurn hold velocity for 3 frames; RunTurn then adds RunTurnAcceleration.
+- Aerials (Groundedness AirOnly) land into LandingLag with IASA = LandingLagFrames
+  (4 if landed in the first 5 frames or after IASA); specials keep going on the ground
+  through their Grounded window cancel.
+- Grounded attacks, rolls, jumpsquat and standing states stop at ledges; dash, run,
+  waveland and landing lag slide off.
+- Attack choice: right stick press wins (newest one), smash input = hard flick within 4
+  frames, stick deadzone 0.2875 (matches the dragdown wiki).

@@ -27,7 +27,12 @@ TIMED = {'Land': (3, 30), 'WaveLand': (7, 20), 'ShieldStart': (None, 4), 'Crouch
          'RunTurn': (None, 21), 'WalkStop': (None, 10), 'DashStop': (None, 16), 'RunStop': (None, 16)}
 TIMED_NEXT = {'ShieldStart': 'Shield', 'CrouchStart': 'Crouch', 'TeeterStart': 'Teeter', 'RunTurn': 'Run'}
 AIR_TIMED = {'LedgeGrab': (None, 7, 'LedgeHang'), 'FallStart': (None, 20, 'Fall'), 'AirDodge': (None, 38, 'Fall'),
-             'Respawn': (None, 30, 'FallStart'), 'WallJumpSquat': (None, 5, 'WallJump')}
+             'Respawn': (None, 30, 'FallStart'), 'WallJumpSquat': (None, 5, 'WallJump'),
+             # jump animations (Loxodont; lengths are per-character animation lengths)
+             'FullHop': (None, 36, 'Fall'), 'ShortHop': (None, 36, 'Fall'), 'DoubleJump': (None, 50, 'Fall'),
+             'FullHopBackward': (None, 66, 'Fall'), 'ShortHopBackward': (None, 66, 'Fall'),
+             'DoubleJumpBackward': (None, 63, 'Fall'), 'WallJump': (None, 35, 'Fall'), 'PlatDrop': (None, 30, 'Fall'),
+             'LedgeJump': (None, 41, 'Fall')}
 GROUND_IDLE = {'Idle', 'Walk', 'Crouch', 'Fidget1', 'Fidget2', 'Teeter'}
 AIR_FREE = {'Fall', 'FullHop', 'ShortHop', 'FullHopBackward', 'ShortHopBackward', 'DoubleJump',
             'DoubleJumpBackward', 'FallStart', 'Tumble', 'PlatDrop'}

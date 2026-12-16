@@ -11,6 +11,7 @@ def attack_enum():
 @functools.lru_cache(None)
 def table(character):
     """attack enum name -> ATT json (None if the character has no such attack)."""
+    character = chardata.canonical(character)
     cd = chardata.character(character)
     folder = os.path.join(chardata.DATA, 'chars', character)
     out = {}
@@ -44,7 +45,7 @@ _B = _r.BIT
 HARD = _B['LeftHard'] | _B['RightHard'] | _B['UpHard'] | _B['DownHard']
 RS = _B['RSLeft'] | _B['RSRight'] | _B['RSUp'] | _B['RSDown']
 
-def stick_dir(sx, sy, face, dead=0.3, vbias=1.0):
+def stick_dir(sx, sy, face, dead=0.2875, vbias=1.0):
     if abs(sx) < dead and abs(sy) < dead: return 'N'
     if abs(sy) * vbias > abs(sx): return 'U' if sy > 0 else 'D'
     return 'F' if sx * face > 0 else 'B'
@@ -57,19 +58,20 @@ def rs_dir(bits, face):
         return 'F' if (face > 0) == right else 'B'
     return None
 
-SPECIAL_DEAD = 0.3
+SPECIAL_DEAD = 0.2875
 SPECIAL_VBIAS = 1.0
 AIR = {'N': 'Nair', 'F': 'Fair', 'B': 'Bair', 'U': 'Uair', 'D': 'Dair'}
 TILT = {'N': 'Jab', 'F': 'Ftilt', 'B': 'Ftilt', 'U': 'Utilt', 'D': 'Dtilt'}
 STRONG = {'F': 'Fstrong', 'B': 'Fstrong', 'U': 'Ustrong', 'D': 'Dstrong', 'N': 'Fstrong'}
 SPECIAL = {'N': 'Nspecial', 'F': 'Fspecial', 'B': 'Fspecial', 'U': 'Uspecial', 'D': 'Dspecial'}
 
-def choose(state, grounded, inp, buf, face, hard_recent=0):
+def choose(state, grounded, inp, buf, face, hard_recent=0, rs_newest=None):
     """Attack name started by the buffered presses `buf` with the current stick.
     `hard_recent`: hard-direction presses within the smash-input window.
     Returns (name, turn) where turn=True means the fighter turns around first (B specials / back strongs)."""
     sx, sy = inp['stick']
     d = stick_dir(sx, sy, face)
+    if rs_newest is not None: buf = (buf & ~RS) | rs_newest
     ds = stick_dir(sx, sy, face, SPECIAL_DEAD, SPECIAL_VBIAS)
     if not grounded or state == 'JumpSquat':
         if buf & _B['Special']: return SPECIAL[ds], ds == 'B'

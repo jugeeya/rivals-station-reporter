@@ -1,0 +1,65 @@
+"""Stage collision from data/stages.json (parsed from the Stage_* assets)."""
+import functools, json, os, subprocess
+from . import replay
+
+DATA = os.path.join(os.path.dirname(__file__), '..', 'data')
+
+@functools.lru_cache(None)
+def stages():
+    return json.load(open(os.path.join(DATA, 'stages.json')))
+
+@functools.lru_cache(None)
+def stage_of(path):
+    """Stage key (e.g. 'GodaiDelta') for a replay file."""
+    cache = os.path.join(replay.CACHE, 'stage-' + os.path.basename(path) + '.txt')
+    if os.path.exists(cache): return open(cache).read().strip()
+    tl = os.path.join(replay.REPO, 'target', 'release', 'examples', 'timeline_csv')
+    p = subprocess.Popen([tl, path], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    first = p.stderr.readline().decode(); p.kill(); p.wait()
+    name = first.split()[0].split('=')[1][len('Stage_'):-len('_C')]
+    open(cache, 'w').write(name)
+    return name
+
+class Stage:
+    def __init__(self, key):
+        d = stages()[key]
+        self.key = key; self.d = d
+        self.floors = []      # (x0, y0, x1, y1, solid, can_drop, platform index)
+        self.ledges = []      # (x, y, side) side=-1 left ledge, +1 right
+        for i, p in enumerate(d['PlatformData']):
+            loc = p.get('PlatformLocation') or [0.0, 0.0]
+            if isinstance(loc, dict): loc = [loc.get('X', 0.0), loc.get('Y', 0.0)]
+            vs = [(loc[0] + v[0], loc[1] + v[1]) for v in p['RelativeVertices']]
+            n = len(vs)
+            edges = [(vs[k], vs[(k + 1) % n]) for k in range(n if n > 2 else 1)]
+            for (ax, ay), (bx, by) in edges:
+                if bx > ax:     # left-to-right edge: walkable top surface
+                    self.floors.append((ax, ay, bx, by, p['Solid'], p['CanDropThrough'], i))
+            for k in p.get('LeftLedgeVertexIndices') or []: self.ledges.append((vs[k][0], vs[k][1], -1))
+            for k in p.get('RightLedgeVertexIndices') or []: self.ledges.append((vs[k][0], vs[k][1], 1))
+        self.blast = (d['SideBlastzoneXPos'], d['TopBlastzoneZPos'], d['BottomBlastzoneZPos'])
+
+    def surface_at(self, x, f):
+        ax, ay, bx, by = f[:4]
+        if not (ax <= x <= bx): return None
+        return ay + (by - ay) * (x - ax) / (bx - ax) if bx != ax else ay
+
+    def landing(self, x0, y0, x1, y1, through=False):
+        """Surface crossed moving from (x0,y0) to (x1,y1) downward, or None.
+        Returns (y on surface, floor)."""
+        if y1 >= y0: return None
+        best = None
+        for f in self.floors:
+            if through and not f[4]: continue
+            s0 = self.surface_at(x0, f); s1 = self.surface_at(x1, f)
+            if s1 is None: continue
+            if s0 is None: s0 = s1
+            if y0 >= s0 - 0.01 and y1 <= s1 + 0.01:
+                if best is None or s1 > best[0]: best = (s1, f)
+        return best
+
+    def ground_under(self, x, y, tol=0.5):
+        for f in self.floors:
+            s = self.surface_at(x, f)
+            if s is not None and abs(s - y) <= tol: return f
+        return None

@@ -1,0 +1,5952 @@
+{
+ "AetherianForest": {
+  "StageName": "Aetherian Forest",
+  "StageSkinNames": [
+   "Aetherian Forest"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -640.0,
+      0.0
+     ],
+     [
+      640.0,
+      0.0
+     ],
+     [
+      640.0,
+      -2000.0
+     ],
+     [
+      -640.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -160.0,
+      0.0
+     ],
+     [
+      160.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 59,
+      "NextWindowStringTableKey": "Movement Start",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Movement Start",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": [
+       -3.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Right",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Stop Right",
+      "Velocity": [
+       6.4,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop Right",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       0.0,
+       3.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 29,
+      "NextWindowStringTableKey": "Fall Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Fall Right",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Move Left",
+      "Velocity": [
+       0.0,
+       -3.5
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Left",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Stop Left",
+      "Velocity": [
+       -6.4,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop Left",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       0.0,
+       3.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Left",
+      "WindowLength": 29,
+      "NextWindowStringTableKey": "Fall Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Fall Left",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": [
+       0.0,
+       -3.5
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2020.0,
+  "TopBlastzoneZPos": 2180.0,
+  "BottomBlastzoneZPos": -1315.0,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -540.0,
+    0.0
+   ],
+   [
+    540.0,
+    0.0
+   ],
+   [
+    -270.0,
+    0.0
+   ],
+   [
+    270.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Competitive",
+  "DoublesOverrideStageData": "Stage_ForestUnderstory_C",
+  "ExcludeFromBuild": false,
+  "Name": "Aetherian Forest",
+  "Rarity": 0
+ },
+ "AirArmada": {
+  "StageName": "Air Armada",
+  "StageSkinNames": [
+   "Air Armada"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -950.0,
+      0.0
+     ],
+     [
+      950.0,
+      0.0
+     ],
+     [
+      920.0,
+      -400.0
+     ],
+     [
+      -920.0,
+      -400.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     230.0,
+     300.0
+    ],
+    "RelativeVertices": [
+     [
+      -230.5,
+      0.0
+     ],
+     [
+      230.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Left",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Right",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       4.0,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Left",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       -4.0,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -230.0,
+     300.0
+    ],
+    "RelativeVertices": [
+     [
+      -230.0,
+      0.0
+     ],
+     [
+      230.5,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Left",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       -4.0,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Left",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Right",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       4.0,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2580.0,
+  "TopBlastzoneZPos": 2080.0,
+  "BottomBlastzoneZPos": -1290.0,
+  "RespawnZPos": 375.0,
+  "SpawnLocations": [
+   [
+    -360.0,
+    300.0
+   ],
+   [
+    360.0,
+    300.0
+   ],
+   [
+    -750.0,
+    0.0
+   ],
+   [
+    750.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Retired",
+  "SortIndex": 5,
+  "ExcludeFromBuild": false,
+  "Name": "Air Armada",
+  "Rarity": 0
+ },
+ "ArmadaFleet": {
+  "StageName": "ArmadaFleet",
+  "StageSkinNames": [
+   "None",
+   "ArmadaFleet"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": [
+     0.0,
+     -3000.0
+    ],
+    "RelativeVertices": [
+     [
+      -730.0,
+      0.0
+     ],
+     [
+      730.0,
+      0.0
+     ],
+     [
+      730.0,
+      -2000.0
+     ],
+     [
+      -730.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 1950.0,
+  "TopBlastzoneZPos": 1600.0,
+  "BottomBlastzoneZPos": -1400.0,
+  "bPreventBlastzoneShrinking": true,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -240.0,
+    0.0
+   ],
+   [
+    240.0,
+    0.0
+   ],
+   [
+    -500.0,
+    0.0
+   ],
+   [
+    500.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 1,
+  "ExcludeFromBuild": false,
+  "Rarity": 0
+ },
+ "CSSTrainingRoom": {
+  "StageName": "CSS Training Room",
+  "StageSkinNames": [
+   "CSS Training Room"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     9999.99,
+     9999.99
+    ],
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     19999.99,
+     19999.99
+    ],
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     29999.99,
+     29999.99
+    ],
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     39999.99,
+     39999.99
+    ],
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     49999.99,
+     49999.99
+    ],
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     59999.99,
+     59999.99
+    ],
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     69999.99,
+     69999.99
+    ],
+    "RelativeVertices": [
+     [
+      -1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      15000.0
+     ],
+     [
+      1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      -400.0
+     ],
+     [
+      -1600.0,
+      15000.0
+     ],
+     [
+      -1200.0,
+      15000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     10000.0,
+     10500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     20000.0,
+     20500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     30000.0,
+     30500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     40000.0,
+     40500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     50000.0,
+     50500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     60000.0,
+     60500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     70000.0,
+     70500.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -500.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     9500.0,
+     10260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     19500.0,
+     20260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     29500.0,
+     30260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     39500.0,
+     40260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     49500.0,
+     50260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     59500.0,
+     60260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     69500.0,
+     70260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     500.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     10500.0,
+     10260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     20500.0,
+     20260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     30500.0,
+     30260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     40500.0,
+     40260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     50500.0,
+     50260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     60500.0,
+     60260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     70500.0,
+     70260.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 999999.0,
+  "TopBlastzoneZPos": 999999.0,
+  "BottomBlastzoneZPos": -1000.0,
+  "RespawnZPos": 0,
+  "SpawnLocations": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    10000.0,
+    10000.0
+   ],
+   [
+    20000.0,
+    20000.0
+   ],
+   [
+    30000.0,
+    30000.0
+   ],
+   [
+    40000.0,
+    40000.0
+   ],
+   [
+    50000.0,
+    50000.0
+   ],
+   [
+    60000.0,
+    60000.0
+   ],
+   [
+    70000.0,
+    70000.0
+   ]
+  ],
+  "ExcludeFromBuild": false,
+  "Name": "CSS Training Room",
+  "Rarity": 0
+ },
+ "CrystalValley": {
+  "StageName": "CrystalValley",
+  "StageSkinNames": [
+   "CrystalValley"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": [
+     -400.0,
+     0.0
+    ],
+    "RelativeVertices": [
+     [
+      -616.0,
+      0.0
+     ],
+     [
+      616.0,
+      0.0
+     ],
+     [
+      616.0,
+      -1600.0
+     ],
+     [
+      160.0,
+      -1600.0
+     ],
+     [
+      -80.0,
+      -160.0
+     ],
+     [
+      -616.0,
+      -160.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -760.0,
+     1040.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ],
+     [
+      184.0,
+      -400.0
+     ],
+     [
+      40.0,
+      -432.0
+     ],
+     [
+      -32.0,
+      -528.0
+     ],
+     [
+      -176.0,
+      -432.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -1680.0,
+     1040.0
+    ],
+    "RelativeVertices": [
+     [
+      -240.0,
+      0.0
+     ],
+     [
+      80.0,
+      0.0
+     ],
+     [
+      80.0,
+      -320.0
+     ],
+     [
+      -80.0,
+      -432.0
+     ],
+     [
+      -80.0,
+      -504.0
+     ],
+     [
+      -184.0,
+      -504.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     640.0,
+     800.0
+    ],
+    "RelativeVertices": [
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1200.0,
+      0.0
+     ],
+     [
+      1200.0,
+      -400.0
+     ],
+     [
+      992.0,
+      -400.0
+     ],
+     [
+      800.0,
+      -480.0
+     ],
+     [
+      560.0,
+      -480.0
+     ],
+     [
+      560.0,
+      -2400.0
+     ],
+     [
+      0.0,
+      -2400.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -1200.0,
+     1440.0
+    ],
+    "RelativeVertices": [
+     [
+      -240.0,
+      0.0
+     ],
+     [
+      240.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     1480.0,
+     1440.0
+    ],
+    "RelativeVertices": [
+     [
+      -240.0,
+      0.0
+     ],
+     [
+      240.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     1480.0,
+     1120.0
+    ],
+    "RelativeVertices": [
+     [
+      -240.0,
+      0.0
+     ],
+     [
+      240.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -1520.0,
+     800.0
+    ],
+    "RelativeVertices": [
+     [
+      -80.0,
+      0.0
+     ],
+     [
+      80.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -1520.0,
+     1040.0
+    ],
+    "RelativeVertices": [
+     [
+      -80.0,
+      0.0
+     ],
+     [
+      80.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     560.0,
+     320.0
+    ],
+    "RelativeVertices": [
+     [
+      -80.0,
+      0.0
+     ],
+     [
+      80.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     560.0,
+     560.0
+    ],
+    "RelativeVertices": [
+     [
+      -80.0,
+      0.0
+     ],
+     [
+      80.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -1360.0,
+     0.0
+    ],
+    "RelativeVertices": [
+     [
+      -160.0,
+      0.0
+     ],
+     [
+      160.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Up",
+      "WindowLength": 175,
+      "NextWindowStringTableKey": "UpWait",
+      "Velocity": [
+       0.0,
+       3.2
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "UpWait",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Down",
+      "WindowLength": 175,
+      "NextWindowStringTableKey": "DownWait",
+      "Velocity": [
+       0.0,
+       -3.2
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "DownWait",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -400.0,
+     800.0
+    ],
+    "RelativeVertices": [
+     [
+      -160.0,
+      0.0
+     ],
+     [
+      160.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Right",
+      "WindowLength": 275,
+      "NextWindowStringTableKey": "RightWait",
+      "Velocity": [
+       3.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "RightWait",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Left",
+      "WindowLength": 275,
+      "NextWindowStringTableKey": "LeftWait",
+      "Velocity": [
+       -3.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "LeftWait",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2560.0,
+  "TopBlastzoneZPos": 2360.0,
+  "BottomBlastzoneZPos": -1200.0,
+  "bPreventBlastzoneShrinking": true,
+  "AntiStallingHeight": 1560.0,
+  "RespawnZPos": 480.0,
+  "SpawnLocations": [
+   [
+    -1600.0,
+    1040.0
+   ],
+   [
+    800.0,
+    800.0
+   ],
+   [
+    -800.0,
+    0.0
+   ],
+   [
+    80.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 5,
+  "ExcludeFromBuild": false,
+  "Name": "Crystal Valley",
+  "Rarity": 0
+ },
+ "FireCapital": {
+  "StageName": "Fire Capital",
+  "StageSkinNames": [
+   "Fire Capital",
+   "LowPolyFireCap"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -1010.0,
+      0.0
+     ],
+     [
+      1010.0,
+      0.0
+     ],
+     [
+      1010.0,
+      -2000.0
+     ],
+     [
+      -1010.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     700.0,
+     500.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     400.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -400.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -700.0,
+     500.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2460.0,
+  "TopBlastzoneZPos": 2254.0,
+  "BottomBlastzoneZPos": -1470.0,
+  "RespawnZPos": 375.0,
+  "SpawnLocations": [
+   [
+    -550.0,
+    0.0
+   ],
+   [
+    550.0,
+    0.0
+   ],
+   [
+    -700.0,
+    500.0
+   ],
+   [
+    700.0,
+    500.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 6,
+  "ExcludeFromBuild": false,
+  "Name": "Fire Capital",
+  "Rarity": 0
+ },
+ "FireTower": {
+  "StageName": "Fire Tower",
+  "StageSkinNames": [
+   "Fire Tower"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -1010.0,
+      0.0
+     ],
+     [
+      1010.0,
+      0.0
+     ],
+     [
+      1010.0,
+      -2000.0
+     ],
+     [
+      -1010.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     400.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -400.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     760.0
+    ],
+    "RelativeVertices": [
+     [
+      -1010.0,
+      4000.0
+     ],
+     [
+      1010.0,
+      4000.0
+     ],
+     [
+      1010.0,
+      0.0
+     ],
+     [
+      -1010.0,
+      0.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2500.0,
+  "TopBlastzoneZPos": 1800.0,
+  "BottomBlastzoneZPos": -1470.0,
+  "RespawnZPos": 375.0,
+  "SpawnLocations": [
+   [
+    -700.0,
+    0.0
+   ],
+   [
+    700.0,
+    0.0
+   ],
+   [
+    -380.0,
+    250.0
+   ],
+   [
+    380.0,
+    250.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 6,
+  "ExcludeFromBuild": false,
+  "Name": "Fire Tower",
+  "Rarity": 0
+ },
+ "ForestUnderstory": {
+  "StageName": "Forest Understory",
+  "StageSkinNames": [
+   "Forest Understory"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -820.0,
+      0.0
+     ],
+     [
+      820.0,
+      0.0
+     ],
+     [
+      820.0,
+      -2000.0
+     ],
+     [
+      -820.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     150.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 59,
+      "NextWindowStringTableKey": "Movement Start",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Movement Start",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": [
+       -3.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Right",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Stop Right",
+      "Velocity": [
+       6.4,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop Right",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       0.0,
+       3.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 329,
+      "NextWindowStringTableKey": "Fall Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Fall Right",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Stop Down",
+      "Velocity": [
+       0.0,
+       -3.5
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop Down",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       -6.4,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 329,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -150.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 59,
+      "NextWindowStringTableKey": "Movement Start",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Movement Start",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Move L",
+      "Velocity": [
+       3.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move L",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Stop L",
+      "Velocity": [
+       -6.4,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop L",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Idle L",
+      "Velocity": [
+       0.0,
+       3.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle L",
+      "WindowLength": 329,
+      "NextWindowStringTableKey": "Fall L",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Fall L",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Stop Down",
+      "Velocity": [
+       0.0,
+       -3.5
+      ],
+      "EaseVelocityToNextWindow": true,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop Down",
+      "WindowLength": 1,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       6.4,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 329,
+      "NextWindowStringTableKey": "Move L",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2100.0,
+  "TopBlastzoneZPos": 2180.0,
+  "BottomBlastzoneZPos": -1315.0,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -540.0,
+    0.0
+   ],
+   [
+    540.0,
+    0.0
+   ],
+   [
+    -270.0,
+    0.0
+   ],
+   [
+    270.0,
+    0.0
+   ]
+  ],
+  "bIsTourneyModeAuxPage": true,
+  "bIsDoublesStage": true,
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Competitive",
+  "DoublesOverrideStageData": "Stage_AetherianForest_C",
+  "ExcludeFromBuild": false,
+  "Name": "Forest Understory",
+  "Rarity": 0
+ },
+ "FrozenHarbor": {
+  "StageName": "Frozen Harbor",
+  "StageSkinNames": [
+   "Frozen Harbor"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -780.0,
+      0.0
+     ],
+     [
+      780.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -400.0,
+      0.0
+     ],
+     [
+      400.0,
+      0.0
+     ],
+     [
+      400.0,
+      -2000.0
+     ],
+     [
+      -400.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     270.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     625.0,
+     320.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -625.0,
+     320.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2620.0,
+  "TopBlastzoneZPos": 1940.0,
+  "BottomBlastzoneZPos": -1390.0,
+  "RespawnZPos": 500.0,
+  "SpawnLocations": [
+   [
+    -600.0,
+    0.0
+   ],
+   [
+    600.0,
+    0.0
+   ],
+   [
+    -240.0,
+    0.0
+   ],
+   [
+    240.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Casual",
+  "AdditionalArticleData": [
+   "ART_HazardWarning_C"
+  ],
+  "SortIndex": 7,
+  "ExcludeFromBuild": false,
+  "Name": "Frozen Harbor"
+ },
+ "GodaiDelta": {
+  "StageName": "Godai Delta",
+  "StageSkinNames": [
+   "Godai Delta",
+   "Envy's Lair",
+   "Underground Arena"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -800.0,
+      0.0
+     ],
+     [
+      800.0,
+      0.0
+     ],
+     [
+      800.0,
+      -2000.0
+     ],
+     [
+      -800.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     430.0,
+     240.0
+    ],
+    "RelativeVertices": [
+     [
+      -190.0,
+      0.0
+     ],
+     [
+      190.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -430.0,
+     240.0
+    ],
+    "RelativeVertices": [
+     [
+      -190.0,
+      0.0
+     ],
+     [
+      190.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2370.0,
+  "TopBlastzoneZPos": 2030.0,
+  "BottomBlastzoneZPos": -1280.0,
+  "RespawnZPos": 500.0,
+  "SpawnLocations": [
+   [
+    -530.0,
+    240.0
+   ],
+   [
+    530.0,
+    240.0
+   ],
+   [
+    -340.0,
+    0.0
+   ],
+   [
+    340.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 1,
+  "ExcludeFromBuild": false,
+  "Name": "Godai Delta",
+  "Rarity": 0
+ },
+ "Hodojo": {
+  "StageName": "Hodojo",
+  "StageSkinNames": [
+   "Hodojo"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -730.0,
+      0.0
+     ],
+     [
+      730.0,
+      0.0
+     ],
+     [
+      730.0,
+      -2000.0
+     ],
+     [
+      -730.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     520.0
+    ],
+    "RelativeVertices": [
+     [
+      -210.0,
+      0.0
+     ],
+     [
+      210.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     420.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -210.0,
+      0.0
+     ],
+     [
+      210.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -420.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -210.0,
+      0.0
+     ],
+     [
+      210.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2115.0,
+  "TopBlastzoneZPos": 2195.0,
+  "BottomBlastzoneZPos": -1330.0,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -520.0,
+    260.0
+   ],
+   [
+    520.0,
+    260.0
+   ],
+   [
+    -280.0,
+    0.0
+   ],
+   [
+    280.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 2,
+  "ExcludeFromBuild": false,
+  "Name": "Hodojo",
+  "Rarity": 0
+ },
+ "HyperboreanHarbor": {
+  "StageName": "Hyperborean Harbor",
+  "StageSkinNames": [
+   "Hyperborean Harbor"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -780.0,
+      0.0
+     ],
+     [
+      780.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -400.0,
+      0.0
+     ],
+     [
+      400.0,
+      0.0
+     ],
+     [
+      400.0,
+      -2000.0
+     ],
+     [
+      -400.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     270.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     780.0,
+     320.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -780.0,
+     320.0
+    ],
+    "RelativeVertices": [
+     [
+      -200.0,
+      0.0
+     ],
+     [
+      200.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2420.0,
+  "TopBlastzoneZPos": 1940.0,
+  "BottomBlastzoneZPos": -1390.0,
+  "RespawnZPos": 500.0,
+  "SpawnLocations": [
+   [
+    -600.0,
+    0.0
+   ],
+   [
+    600.0,
+    0.0
+   ],
+   [
+    -240.0,
+    0.0
+   ],
+   [
+    240.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 7,
+  "ExcludeFromBuild": false,
+  "Name": "Hyperborean Harbor"
+ },
+ "Julesvale": {
+  "StageName": "Julesvale",
+  "StageSkinNames": [
+   "Julesvale"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -700.0,
+      0.0
+     ],
+     [
+      700.0,
+      0.0
+     ],
+     [
+      700.0,
+      -2000.0
+     ],
+     [
+      -700.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     270.0
+    ],
+    "RelativeVertices": [
+     [
+      -270.0,
+      0.0
+     ],
+     [
+      270.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "First Move Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Move Left",
+      "WindowLength": 300,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       -2.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Left",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Right",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       2.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Move Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Left",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       -2.2,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -600.0,
+     540.0
+    ],
+    "RelativeVertices": [
+     [
+      -100.0,
+      0.0
+     ],
+     [
+      100.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": false
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 1680,
+      "NextWindowStringTableKey": "Moving Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": false
+     },
+     {
+      "StringTableKey": "Moving Right",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       2.0,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 1200,
+      "NextWindowStringTableKey": "Moving Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": false
+     },
+     {
+      "StringTableKey": "Moving Left",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       -2.0,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Left",
+      "WindowLength": 1200,
+      "NextWindowStringTableKey": "Moving Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": false
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2200.0,
+  "TopBlastzoneZPos": 2170.0,
+  "BottomBlastzoneZPos": -1360.0,
+  "RespawnZPos": 400.0,
+  "SpawnLocations": [
+   [
+    -550.0,
+    0.0
+   ],
+   [
+    550.0,
+    0.0
+   ],
+   [
+    -340.0,
+    0.0
+   ],
+   [
+    340.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 3,
+  "ExcludeFromBuild": false,
+  "Name": "Julesvale"
+ },
+ "JulesvaleSkyline": {
+  "StageName": "Julesvale Skyline",
+  "StageSkinNames": [
+   "JulesvaleSkyline",
+   "Julesvale Skyline"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -400.0,
+      0.0
+     ],
+     [
+      400.0,
+      0.0
+     ],
+     [
+      400.0,
+      -2000.0
+     ],
+     [
+      -400.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -1000.0,
+     350.0
+    ],
+    "RelativeVertices": [
+     [
+      -300.0,
+      0.0
+     ],
+     [
+      300.0,
+      0.0
+     ],
+     [
+      300.0,
+      -2520.0
+     ],
+     [
+      -300.0,
+      -2520.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     1000.0,
+     250.0
+    ],
+    "RelativeVertices": [
+     [
+      -300.0,
+      0.0
+     ],
+     [
+      300.0,
+      0.0
+     ],
+     [
+      300.0,
+      -2520.0
+     ],
+     [
+      -300.0,
+      -2520.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2600.0,
+  "TopBlastzoneZPos": 2400.0,
+  "BottomBlastzoneZPos": -1420.0,
+  "SpawnLocations": [
+   [
+    -300.0,
+    0.0
+   ],
+   [
+    300.0,
+    0.0
+   ],
+   [
+    -1000.0,
+    350.0
+   ],
+   [
+    1000.0,
+    250.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 3,
+  "ExcludeFromBuild": false,
+  "Rarity": 0
+ },
+ "MerchantPort": {
+  "StageName": "Merchant Port",
+  "StageSkinNames": [
+   "Merchant Port"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -815.0,
+      0.0
+     ],
+     [
+      815.0,
+      0.0
+     ],
+     [
+      815.0,
+      -2000.0
+     ],
+     [
+      -815.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     665.0,
+     280.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -665.0,
+     280.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     204.0,
+     480.0
+    ],
+    "RelativeVertices": [
+     [
+      -110.0,
+      0.0
+     ],
+     [
+      110.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -204.0,
+     480.0
+    ],
+    "RelativeVertices": [
+     [
+      -110.0,
+      0.0
+     ],
+     [
+      110.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2300.0,
+  "TopBlastzoneZPos": 2140.0,
+  "BottomBlastzoneZPos": -1305.0,
+  "RespawnZPos": 240.0,
+  "SpawnLocations": [
+   [
+    -665.0,
+    280.0
+   ],
+   [
+    665.0,
+    280.0
+   ],
+   [
+    -204.0,
+    480.0
+   ],
+   [
+    204.0,
+    480.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 5,
+  "ExcludeFromBuild": false,
+  "Name": "Merchant Port",
+  "Rarity": 0
+ },
+ "MetalRefinery": {
+  "StageName": "Metal Refinery",
+  "StageSkinNames": [
+   "Metal Refinery"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -840.0,
+      0.0
+     ],
+     [
+      840.0,
+      0.0
+     ],
+     [
+      840.0,
+      -2000.0
+     ],
+     [
+      -840.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     230.0,
+     300.0
+    ],
+    "RelativeVertices": [
+     [
+      -230.5,
+      0.0
+     ],
+     [
+      230.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Left",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Right",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       3.5,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Left",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       -3.5,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -230.0,
+     300.0
+    ],
+    "RelativeVertices": [
+     [
+      -230.0,
+      0.0
+     ],
+     [
+      230.5,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Right",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Left",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Left",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Left",
+      "Velocity": [
+       -3.5,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Left",
+      "WindowLength": 720,
+      "NextWindowStringTableKey": "Move Right",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Right",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "Idle Right",
+      "Velocity": [
+       3.5,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2300.0,
+  "TopBlastzoneZPos": 2070.0,
+  "BottomBlastzoneZPos": -1380.0,
+  "RespawnZPos": 375.0,
+  "SpawnLocations": [
+   [
+    -540.0,
+    0.0
+   ],
+   [
+    540.0,
+    0.0
+   ],
+   [
+    -270.0,
+    0.0
+   ],
+   [
+    270.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 4,
+  "ExcludeFromBuild": false,
+  "Name": "Stage_MetalRefinery",
+  "Rarity": 0
+ },
+ "Random": {
+  "StageName": "Random",
+  "StageSkinNames": [
+   "Random"
+  ],
+  "StageType": "EStageType::Random",
+  "ExcludeFromBuild": false,
+  "Name": "Random",
+  "Rarity": 0
+ },
+ "RockWall": {
+  "StageName": "Rock Wall",
+  "StageSkinNames": [
+   "Rock Wall"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -930.0,
+      0.0
+     ],
+     [
+      930.0,
+      0.0
+     ],
+     [
+      930.0,
+      -2000.0
+     ],
+     [
+      -930.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     540.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -170.0,
+      0.0
+     ],
+     [
+      170.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     540.0,
+     520.0
+    ],
+    "RelativeVertices": [
+     [
+      -170.0,
+      0.0
+     ],
+     [
+      170.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -540.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -170.0,
+      0.0
+     ],
+     [
+      170.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -540.0,
+     520.0
+    ],
+    "RelativeVertices": [
+     [
+      -170.0,
+      0.0
+     ],
+     [
+      170.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2250.0,
+  "TopBlastzoneZPos": 2130.0,
+  "BottomBlastzoneZPos": -1420.0,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -540.0,
+    0.0
+   ],
+   [
+    540.0,
+    0.0
+   ],
+   [
+    -540.0,
+    520.0
+   ],
+   [
+    540.0,
+    520.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Competitive",
+  "SortIndex": 8,
+  "ExcludeFromBuild": false,
+  "Name": "Rock Wall",
+  "Rarity": 0
+ },
+ "SinkingShipWreck": {
+  "StageName": "Sinking Shipwreck",
+  "StageSkinNames": [
+   "Sinking Shipwreck"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": [
+     0.0,
+     95.0
+    ],
+    "RelativeVertices": [
+     [
+      -275.0,
+      0.0
+     ],
+     [
+      275.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -540.0,
+     -200.0
+    ],
+    "RelativeVertices": [
+     [
+      -275.0,
+      0.0
+     ],
+     [
+      275.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Stop1",
+      "WindowLength": 3600,
+      "NextWindowStringTableKey": "Sink",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Sink",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Stop2",
+      "Velocity": [
+       0.0,
+       -3.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop2",
+      "WindowLength": 300,
+      "NextWindowStringTableKey": "Rise",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Rise",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Stop1",
+      "Velocity": [
+       0.0,
+       3.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     540.0,
+     -200.0
+    ],
+    "RelativeVertices": [
+     [
+      -275.0,
+      0.0
+     ],
+     [
+      275.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "PhaseDelay",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Sink",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop1",
+      "WindowLength": 3600,
+      "NextWindowStringTableKey": "Sink",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Sink",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Stop2",
+      "Velocity": [
+       0.0,
+       -3.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Stop2",
+      "WindowLength": 300,
+      "NextWindowStringTableKey": "Rise",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Rise",
+      "WindowLength": 600,
+      "NextWindowStringTableKey": "Stop1",
+      "Velocity": [
+       0.0,
+       3.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2355.0,
+  "TopBlastzoneZPos": 2140.0,
+  "BottomBlastzoneZPos": -1305.0,
+  "RespawnZPos": 240.0,
+  "SpawnLocations": [
+   [
+    -665.0,
+    -200.0
+   ],
+   [
+    665.0,
+    -200.0
+   ],
+   [
+    -204.0,
+    95.0
+   ],
+   [
+    204.0,
+    95.0
+   ]
+  ],
+  "FallbackSpawnLocation": [
+   0.0,
+   95.0
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 4,
+  "ExcludeFromBuild": false,
+  "Name": "Sinking Shipwreck",
+  "Rarity": 0
+ },
+ "StormsweptPillar": {
+  "StageName": "Stormswept Pillar",
+  "StageSkinNames": [
+   "Stormswept Pillar"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -785.0,
+      0.0
+     ],
+     [
+      785.0,
+      0.0
+     ],
+     [
+      785.0,
+      -2000.0
+     ],
+     [
+      -785.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     450.0,
+     325.0
+    ],
+    "RelativeVertices": [
+     [
+      -225.0,
+      0.0
+     ],
+     [
+      225.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "First Move",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Move",
+      "WindowLength": 100,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Up",
+      "WindowLength": 1600,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 1600,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -450.0,
+     325.0
+    ],
+    "RelativeVertices": [
+     [
+      -225.0,
+      0.0
+     ],
+     [
+      225.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "First Move",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Move",
+      "WindowLength": 100,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Up",
+      "WindowLength": 1600,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 1600,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     325.0
+    ],
+    "RelativeVertices": [
+     [
+      -225.0,
+      0.0
+     ],
+     [
+      225.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "First Move",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Move",
+      "WindowLength": 100,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Up",
+      "WindowLength": 1600,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 1600,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2320.0,
+  "TopBlastzoneZPos": 2260.0,
+  "BottomBlastzoneZPos": -1250.0,
+  "RespawnZPos": 500.0,
+  "SpawnLocations": [
+   [
+    -500.0,
+    350.0
+   ],
+   [
+    500.0,
+    350.0
+   ],
+   [
+    -260.0,
+    0.0
+   ],
+   [
+    260.0,
+    0.0
+   ]
+  ],
+  "bIsTourneyModeAuxPage": true,
+  "bIsDoublesStage": true,
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Competitive",
+  "DoublesOverrideStageData": "Stage_TempestPeak_C",
+  "ExcludeFromBuild": false,
+  "Name": "Stormswept Pillar",
+  "Rarity": 0
+ },
+ "TempestPeak": {
+  "StageName": "Tempest Peak",
+  "StageSkinNames": [
+   "Tempest Peak"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -625.0,
+      0.0
+     ],
+     [
+      625.0,
+      0.0
+     ],
+     [
+      625.0,
+      -2000.0
+     ],
+     [
+      -625.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     379.0,
+     305.0
+    ],
+    "RelativeVertices": [
+     [
+      -225.0,
+      0.0
+     ],
+     [
+      225.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "First Move",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Move",
+      "WindowLength": 75,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Up",
+      "WindowLength": 1650,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 1650,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -379.0,
+     305.0
+    ],
+    "RelativeVertices": [
+     [
+      -225.0,
+      0.0
+     ],
+     [
+      225.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 120,
+      "NextWindowStringTableKey": "First Idle",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Idle",
+      "WindowLength": 180,
+      "NextWindowStringTableKey": "First Move",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "First Move",
+      "WindowLength": 75,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 1650,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Up",
+      "WindowLength": 1650,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2170.0,
+  "TopBlastzoneZPos": 2260.0,
+  "BottomBlastzoneZPos": -1250.0,
+  "RespawnZPos": 500.0,
+  "SpawnLocations": [
+   [
+    -500.0,
+    305.0
+   ],
+   [
+    500.0,
+    305.0
+   ],
+   [
+    -260.0,
+    0.0
+   ],
+   [
+    260.0,
+    0.0
+   ]
+  ],
+  "bIsTourneyModeAuxPage": true,
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Competitive",
+  "DoublesOverrideStageData": "Stage_StormsweptPillar_C",
+  "SortIndex": 9,
+  "ExcludeFromBuild": false,
+  "Name": "Tempest Peak",
+  "Rarity": 0
+ },
+ "ThunderousTempestPeak": {
+  "StageName": "Thunderous Tempest Peak",
+  "StageSkinNames": [
+   "Thunderous Tempest Peak"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -625.0,
+      0.0
+     ],
+     [
+      625.0,
+      0.0
+     ],
+     [
+      625.0,
+      -2000.0
+     ],
+     [
+      -625.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     1050.0,
+     0.0
+    ],
+    "RelativeVertices": [
+     [
+      -140.0,
+      0.0
+     ],
+     [
+      140.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Wait 1",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 2",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Wait 2",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 1",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -1050.0,
+     0.0
+    ],
+    "RelativeVertices": [
+     [
+      -140.0,
+      0.0
+     ],
+     [
+      140.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Wait 1",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 2",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Wait 2",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 1",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     300.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -140.0,
+      0.0
+     ],
+     [
+      140.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Wait 1",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 2",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Wait 2",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 1",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -300.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -140.0,
+      0.0
+     ],
+     [
+      140.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Wait 1",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Up",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 2",
+      "Velocity": [
+       0.0,
+       1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Wait 2",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Move Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Move Down",
+      "WindowLength": 260,
+      "NextWindowStringTableKey": "Wait 1",
+      "Velocity": [
+       0.0,
+       -1.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2400.0,
+  "TopBlastzoneZPos": 2260.0,
+  "BottomBlastzoneZPos": -1400.0,
+  "bPreventBlastzoneShrinking": true,
+  "RespawnZPos": 500.0,
+  "SpawnLocations": [
+   [
+    -1050.0,
+    0.0
+   ],
+   [
+    1050.0,
+    0.0
+   ],
+   [
+    -300.0,
+    260.0
+   ],
+   [
+    300.0,
+    260.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Casual",
+  "AdditionalArticleData": [
+   "ART_CaelenOrb_C"
+  ],
+  "SortIndex": 9,
+  "ExcludeFromBuild": false,
+  "Rarity": 0
+ },
+ "TrainingDojo": {
+  "StageName": "TrainingDojo",
+  "StageSkinNames": [
+   "TrainingDojo"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -300.0,
+      0.0
+     ],
+     [
+      300.0,
+      0.0
+     ],
+     [
+      300.0,
+      -30000.0
+     ],
+     [
+      -300.0,
+      -30000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     470.0
+    ],
+    "RelativeVertices": [
+     [
+      -400.0,
+      0.0
+     ],
+     [
+      400.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     -100.0
+    ],
+    "RelativeVertices": [
+     [
+      -800.0,
+      0.0
+     ],
+     [
+      800.0,
+      0.0
+     ],
+     [
+      800.0,
+      -100.0
+     ],
+     [
+      -800.0,
+      -100.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Start",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "StopR",
+      "Velocity": [
+       1.5,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "StopR",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "RTL",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "RTL",
+      "WindowLength": 400,
+      "NextWindowStringTableKey": "StopL",
+      "Velocity": [
+       -1.5,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "StopL",
+      "WindowLength": 200,
+      "NextWindowStringTableKey": "LTR",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "LTR",
+      "WindowLength": 400,
+      "NextWindowStringTableKey": "StopR",
+      "Velocity": [
+       1.5,
+       0.0
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2658.0,
+  "TopBlastzoneZPos": 2195.0,
+  "BottomBlastzoneZPos": -1330.0,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -210.0,
+    0.0
+   ],
+   [
+    210.0,
+    0.0
+   ],
+   [
+    -240.0,
+    470.0
+   ],
+   [
+    240.0,
+    470.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 2,
+  "ExcludeFromBuild": false,
+  "Name": "Training Dojo",
+  "Rarity": 0
+ },
+ "TrainingRoom": {
+  "StageName": "Training Room",
+  "StageSkinNames": [
+   "Training Room"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -730.0,
+      0.0
+     ],
+     [
+      730.0,
+      0.0
+     ],
+     [
+      730.0,
+      -2000.0
+     ],
+     [
+      -730.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     520.0
+    ],
+    "RelativeVertices": [
+     [
+      -210.0,
+      0.0
+     ],
+     [
+      210.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     420.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -210.0,
+      0.0
+     ],
+     [
+      210.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -420.0,
+     260.0
+    ],
+    "RelativeVertices": [
+     [
+      -210.0,
+      0.0
+     ],
+     [
+      210.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2208.0,
+  "TopBlastzoneZPos": 2195.0,
+  "BottomBlastzoneZPos": -1330.0,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -350.0,
+    0.0
+   ],
+   [
+    350.0,
+    0.0
+   ],
+   [
+    -130.0,
+    0.0
+   ],
+   [
+    130.0,
+    0.0
+   ]
+  ],
+  "StageType": "EStageType::Training",
+  "ExcludeFromBuild": false,
+  "Name": "Training Room",
+  "Rarity": 0
+ },
+ "TreeTopBridge": {
+  "StageName": "Tree Top Bridge",
+  "StageSkinNames": [
+   "Tree Top Bridge"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -2500.0,
+      0.0
+     ],
+     [
+      2500.0,
+      0.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2355.0,
+  "TopBlastzoneZPos": 2140.0,
+  "BottomBlastzoneZPos": -1305.0,
+  "bPreventBlastzoneShrinking": true,
+  "RespawnZPos": 240.0,
+  "SpawnLocations": [
+   [
+    -700.0,
+    0.0
+   ],
+   [
+    700.0,
+    0.0
+   ],
+   [
+    -250.0,
+    0.0
+   ],
+   [
+    250.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::Starter",
+  "StageType": "EStageType::Casual",
+  "ExcludeFromBuild": false,
+  "Name": "Tree Top Bridge",
+  "Rarity": 0
+ },
+ "VolcanicThroneRoom": {
+  "StageName": "Volcanic Throne Room",
+  "StageSkinNames": [
+   "Volcanic Throne Room"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -815.0,
+      0.0
+     ],
+     [
+      815.0,
+      0.0
+     ],
+     [
+      815.0,
+      -2000.0
+     ],
+     [
+      -815.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     1
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     665.0,
+     280.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Idle Up Start",
+      "WindowLength": 2700,
+      "NextWindowStringTableKey": "Moving Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Moving Down",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 300,
+      "NextWindowStringTableKey": "Moving Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Moving Up",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Up",
+      "WindowLength": 3000,
+      "NextWindowStringTableKey": "Moving Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     -665.0,
+     280.0
+    ],
+    "RelativeVertices": [
+     [
+      -150.0,
+      0.0
+     ],
+     [
+      150.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [
+     {
+      "StringTableKey": "Idle Up Start",
+      "WindowLength": 2700,
+      "NextWindowStringTableKey": "Moving Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Moving Down",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Down",
+      "Velocity": [
+       0.0,
+       -1.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Down",
+      "WindowLength": 300,
+      "NextWindowStringTableKey": "Moving Up",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Moving Up",
+      "WindowLength": 150,
+      "NextWindowStringTableKey": "Idle Up",
+      "Velocity": [
+       0.0,
+       1.5
+      ],
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     },
+     {
+      "StringTableKey": "Idle Up",
+      "WindowLength": 3000,
+      "NextWindowStringTableKey": "Moving Down",
+      "Velocity": {},
+      "EaseVelocityToNextWindow": false,
+      "Active": true
+     }
+    ],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   },
+   {
+    "PlatformLocation": [
+     0.0,
+     480.0
+    ],
+    "RelativeVertices": [
+     [
+      -315.0,
+      0.0
+     ],
+     [
+      315.0,
+      0.0
+     ]
+    ],
+    "Solid": false,
+    "CanDropThrough": true,
+    "LeftLedgeVertexIndices": [],
+    "RightLedgeVertexIndices": [],
+    "PrimaryPlatform": false,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2355.0,
+  "TopBlastzoneZPos": 2140.0,
+  "BottomBlastzoneZPos": -1305.0,
+  "RespawnZPos": 240.0,
+  "SpawnLocations": [
+   [
+    -665.0,
+    280.0
+   ],
+   [
+    665.0,
+    280.0
+   ],
+   [
+    -204.0,
+    480.0
+   ],
+   [
+    204.0,
+    480.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 5,
+  "ExcludeFromBuild": false,
+  "Name": "Volcanic Throne Room",
+  "Rarity": 0,
+  "Tags": [
+   ""
+  ]
+ },
+ "WallRun": {
+  "StageName": "Wall Run",
+  "StageSkinNames": [
+   "Wall Run"
+  ],
+  "PlatformData": [
+   {
+    "PlatformLocation": {},
+    "RelativeVertices": [
+     [
+      -1170.0,
+      260.0
+     ],
+     [
+      -720.0,
+      260.0
+     ],
+     [
+      -720.0,
+      0.0
+     ],
+     [
+      720.0,
+      0.0
+     ],
+     [
+      720.0,
+      260.0
+     ],
+     [
+      1170.0,
+      260.0
+     ],
+     [
+      1170.0,
+      -2000.0
+     ],
+     [
+      -1170.0,
+      -2000.0
+     ]
+    ],
+    "Solid": true,
+    "CanDropThrough": false,
+    "LeftLedgeVertexIndices": [
+     0
+    ],
+    "RightLedgeVertexIndices": [
+     5
+    ],
+    "PrimaryPlatform": true,
+    "Windows": [],
+    "ResetOnEnd": true,
+    "CustomPlatformClass": 0
+   }
+  ],
+  "SideBlastzoneXPos": 2250.0,
+  "TopBlastzoneZPos": 2130.0,
+  "BottomBlastzoneZPos": -1420.0,
+  "RespawnZPos": 600.0,
+  "SpawnLocations": [
+   [
+    -1020.0,
+    260.0
+   ],
+   [
+    1020.0,
+    260.0
+   ],
+   [
+    -450.0,
+    0.0
+   ],
+   [
+    450.0,
+    0.0
+   ]
+  ],
+  "StagePickType": "EStagePickType::CounterPick",
+  "StageType": "EStageType::Casual",
+  "SortIndex": 8,
+  "ExcludeFromBuild": false,
+  "Name": "Wall Run",
+  "Rarity": 0
+ }
+}

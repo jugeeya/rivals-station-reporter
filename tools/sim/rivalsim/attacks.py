@@ -37,3 +37,58 @@ def movement(w, key):
     if key == 'CanDrift': return ['Default', 'CanDrift', 'NoDrift'][v] if isinstance(v, int) else v.split('::')[1]
     if isinstance(v, str): return v.split('::')[1]
     return None if v == -1 else v
+
+# ---- which attack an input starts
+from . import replay as _r
+_B = _r.BIT
+HARD = _B['LeftHard'] | _B['RightHard'] | _B['UpHard'] | _B['DownHard']
+RS = _B['RSLeft'] | _B['RSRight'] | _B['RSUp'] | _B['RSDown']
+
+def stick_dir(sx, sy, face, dead=0.3, vbias=1.0):
+    if abs(sx) < dead and abs(sy) < dead: return 'N'
+    if abs(sy) * vbias > abs(sx): return 'U' if sy > 0 else 'D'
+    return 'F' if sx * face > 0 else 'B'
+
+def rs_dir(bits, face):
+    if bits & _B['RSUp']: return 'U'
+    if bits & _B['RSDown']: return 'D'
+    if bits & (_B['RSLeft'] | _B['RSRight']):
+        right = bool(bits & _B['RSRight'])
+        return 'F' if (face > 0) == right else 'B'
+    return None
+
+SPECIAL_DEAD = 0.3
+SPECIAL_VBIAS = 1.0
+AIR = {'N': 'Nair', 'F': 'Fair', 'B': 'Bair', 'U': 'Uair', 'D': 'Dair'}
+TILT = {'N': 'Jab', 'F': 'Ftilt', 'B': 'Ftilt', 'U': 'Utilt', 'D': 'Dtilt'}
+STRONG = {'F': 'Fstrong', 'B': 'Fstrong', 'U': 'Ustrong', 'D': 'Dstrong', 'N': 'Fstrong'}
+SPECIAL = {'N': 'Nspecial', 'F': 'Fspecial', 'B': 'Fspecial', 'U': 'Uspecial', 'D': 'Dspecial'}
+
+def choose(state, grounded, inp, buf, face, hard_recent=0):
+    """Attack name started by the buffered presses `buf` with the current stick.
+    `hard_recent`: hard-direction presses within the smash-input window.
+    Returns (name, turn) where turn=True means the fighter turns around first (B specials / back strongs)."""
+    sx, sy = inp['stick']
+    d = stick_dir(sx, sy, face)
+    ds = stick_dir(sx, sy, face, SPECIAL_DEAD, SPECIAL_VBIAS)
+    if not grounded or state == 'JumpSquat':
+        if buf & _B['Special']: return SPECIAL[ds], ds == 'B'
+        r = rs_dir(buf, face)
+        if r: return AIR[r], False
+        if buf & _B['Grab']: return 'Zair', False
+        if not buf & _B['Attack'] and buf & _B['Parry']: return 'Nair', False
+        return AIR[d], False
+    if state.startswith('Ledge'):
+        return ('LedgeSpecial' if buf & _B['Special'] else 'LedgeAttack'), False
+    if state in ('KnockdownStart', 'Knockdown', 'KnockdownIdle'):
+        return ('GetupSpecial' if buf & _B['Special'] else 'GetupAttack'), False
+    run = state in ('Dash', 'Run', 'RunStop')
+    if buf & _B['Special']: return SPECIAL[ds], ds == 'B'
+    if buf & _B['Grab'] or (buf & _B['Attack'] and inp['down'] & (_B['Shield'] | _B['Shield2'] | _B['Shield3'] | _B['Shield4'])):
+        return ('DashGrab' if run else 'Grab'), False
+    if buf & _B['Strong']: return STRONG[d], d == 'B'
+    r = rs_dir(buf, face)
+    if r: return ('DAttack' if run and r == 'F' else TILT[r]), False
+    if hard_recent and d != 'N': return STRONG[d], d == 'B'
+    if run and d == 'F': return 'DAttack', False
+    return TILT[d], False

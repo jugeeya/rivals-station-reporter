@@ -221,3 +221,38 @@ Rules found on the way:
   waveland and landing lag slide off.
 - Attack choice: right stick press wins (newest one), smash input = hard flick within 4
   frames, stick deadzone 0.2875 (matches the dragdown wiki).
+
+## Update: hit resolution (Dec 16)
+
+`tools/sim/rivalsim/hits.py` resolves a hit once it connects. During hitpause the
+victim's KnockbackVelocity already holds the launch vector before DI, so the replays
+give exact targets. 755 Lox ditto hits (pummels excluded; 110 hits whose attack window
+had no hitbox with that damage are unmatched, mostly multi-part specials):
+
+| quantity | exact |
+|---|---|
+| knockback (±0.02) | 96.8% |
+| angle (±0.5°) | 98.4% |
+| hitstun | 98.8% |
+| hitpause | 97.2% |
+| DI rotation (±0.3°) | 91.1% |
+
+Rules (they match the dragdown wiki where it has them):
+- `K = 3·C·(BKB + KBS·G·0.12·P·255/(W+150))`, P = percent after the hit, C = 0.8 when
+  crouching, W = 100 when the hitbox ignores weight; throws use weight factor 1.
+- `G` (grounded victim, downward angle) = 1 + 0.25·(1 − (|θ−270| − 30)/40)², clamped
+  1–1.25, multiplying only the scaling term. Below the lowered tumble threshold
+  26·(1 − 0.125·(1 − |θ−270|/90)) the victim flinches; otherwise the angle reflects up.
+- `FinalBaseKnockback`: base knockback slides linearly to it across the hitbox's active
+  frames (t / length).
+- Hitstun = floor(K·4.07/3·HitstunMultiplier), times 1 → 0.75 for downward angles on
+  airborne victims.
+- Hitpause = floor(Damage·HitpauseMultiplier) clamped 3–24; throws use half.
+- DI, read from the stick on the launch frame: rotation = cap·sin²(δ) toward the stick,
+  δ = stick angle − launch angle; full cap when δ is within 23° of perpendicular; cap 18°
+  (24° for launches 200–340°, interpolated at the edges), scaled by stick magnitude / 0.9.
+  Still open: the repeated-hit bonus (+3° seen) and a few near-vertical cases.
+
+Not done: **hit detection.** Hitboxes are spheres on bones (`HitboxAttributes`) and
+hurtboxes are capsules on bones (`HurtboxInfo`, `HB_<char>` asset); neither position is
+recorded in replays, so detection needs the skeleton and the ACL-compressed animations.

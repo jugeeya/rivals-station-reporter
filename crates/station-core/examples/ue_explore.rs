@@ -63,7 +63,17 @@ mod linux {
                 maps.push((a, b, perm, name));
             }
             let exe: Vec<_> = maps.iter().filter(|m| m.3.ends_with("Rivals2-Win64-Shipping.exe")).collect();
-            let image = (exe.first().map_or(0, |m| m.0), exe.iter().map(|m| m.1).max().unwrap_or(0));
+            let mut image = (exe.first().map_or(0, |m| m.0), exe.iter().map(|m| m.1).max().unwrap_or(0));
+            // Wine may map only the PE headers from the file (sections are
+            // anonymous); SizeOfImage gives the real extent.
+            let mut h = [0u8; 0x400];
+            if image.0 != 0 && f.read_exact_at(&mut h, image.0).is_ok() && &h[..2] == b"MZ" {
+                let pe = u32::from_le_bytes(h[0x3c..0x40].try_into().unwrap()) as usize;
+                if pe + 0x54 <= h.len() && &h[pe..pe + 4] == b"PE\0\0" {
+                    let size = u32::from_le_bytes(h[pe + 0x50..pe + 0x54].try_into().unwrap()) as u64;
+                    image.1 = image.1.max(image.0 + size);
+                }
+            }
             Ok(Mem { f, maps, image })
         }
         fn bytes(&self, a: u64, n: usize) -> Option<Vec<u8>> {
@@ -379,7 +389,29 @@ mod linux {
                     std::thread::sleep(Duration::from_millis(8));
                 }
             }
-            _ => eprintln!("usage: classes|props|find|dump|watch ..."),
+            "enum" => {
+                // UEnum (UE 5.8): after UField (0x30) and the CppType FString
+                // (0x30..0x40) come two parallel arrays, FNames at 0x40 and
+                // int64 values at 0x48 (pointers tagged in the low bit), and
+                // the entry count at 0x50
+                let e = all
+                    .iter()
+                    .copied()
+                    .find(|&o| class_name(&ue, o) == "Enum" && ue.obj_name(o) == arg(1))
+                    .expect("no such enum");
+                let names = ue.m.u64(e + 0x40) & !1;
+                let values = ue.m.u64(e + 0x48) & !1;
+                let num = ue.m.i32(e + 0x50).clamp(0, 4096) as u64;
+                let entries: Vec<Value> = (0..num)
+                    .map(|i| {
+                        let n = ue.name(ue.m.u32(names + i * 8));
+                        let v = ue.m.u64(values + i * 8) as i64;
+                        serde_json::json!([v, n.rsplit("::").next().unwrap_or(&n)])
+                    })
+                    .collect();
+                println!("{}", serde_json::to_string(&entries).unwrap());
+            }
+            _ => eprintln!("usage: classes|props|find|dump|watch|enum ..."),
         }
     }
 }

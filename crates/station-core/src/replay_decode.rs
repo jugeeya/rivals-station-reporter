@@ -537,6 +537,15 @@ const BUNDLED: &[(&str, &[u8])] = &[
     ("bdb958e1674712d5", include_bytes!("../replay_builds/bdb958e1674712d5.json.gz")),
 ];
 
+/// Game builds whose network schema is identical to an earlier one's: only
+/// the protocol id changed. (new protocol, protocol whose schema it uses)
+///
+/// - `d921e9d40d09668b` is 1.8.2 (build 31645, 12-15-2026), the same schema
+///   as 1.8.1: every 1.8.2 replay on hand decodes cleanly with it, damage and
+///   winners match the game's own stats save, and the three enums read from
+///   the running 1.8.2 game (`ue_explore enum ...`) are unchanged.
+const ALIASES: &[(&str, &str)] = &[("d921e9d40d09668b", "bdb958e1674712d5")];
+
 /// Where newer build schemas are published.
 const BUILDS_URL: &str = "https://sandberts.space/builds/";
 
@@ -571,7 +580,9 @@ impl BuildStore {
         if !Self::valid_protocol(protocol) {
             return Err(unsupported());
         }
-        let text = if let Some((_, gz)) = BUNDLED.iter().find(|(p, _)| *p == protocol) {
+        // an alias decodes with its source build's schema
+        let source = ALIASES.iter().find(|(p, _)| *p == protocol).map_or(protocol, |(_, s)| *s);
+        let text = if let Some((_, gz)) = BUNDLED.iter().find(|(p, _)| *p == source) {
             let mut s = String::new();
             flate2::read::GzDecoder::new(*gz)
                 .read_to_string(&mut s)
@@ -590,10 +601,12 @@ impl BuildStore {
             }
             s
         };
-        let build = Arc::new(Build::from_json(&text)?);
-        if build.protocol != protocol {
-            return fail(format!("schema for {protocol} names {}", build.protocol));
+        let mut build = Build::from_json(&text)?;
+        if build.protocol != source {
+            return fail(format!("schema for {source} names {}", build.protocol));
         }
+        build.protocol = protocol.to_string();
+        let build = Arc::new(build);
         self.loaded
             .lock()
             .unwrap()
@@ -2360,6 +2373,17 @@ mod tests {
             store.get("0000000000000000"),
             Err(DecodeError::Unsupported(_))
         ));
+    }
+
+    #[test]
+    fn aliased_builds_use_their_source_schema() {
+        let store = BuildStore::new(None, false);
+        for (p, src) in ALIASES {
+            let b = store.get(p).expect("aliased build loads without fetching");
+            assert_eq!(b.protocol(), *p);
+            let s = store.get(src).unwrap();
+            assert_eq!(b.entity_names, s.entity_names);
+        }
     }
 
     #[test]

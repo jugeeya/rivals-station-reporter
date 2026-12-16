@@ -179,7 +179,9 @@ off under Settings → Stream overlay, or with `?hide=stats` on the file URL.
 
 To watch it on its own: `cargo run --release -p station-core --example live_watch`
 (prints each result and the live stats). `ue_explore` lists the game's
-classes and fields (`classes`, `props`, `find`, `dump`, `watch`).
+classes and fields (`classes`, `props`, `find`, `dump`, `watch`) and an
+enum's entries (`enum ERivalsCharacterState`), e.g. to check whether a game
+patch changed the enums a replay schema carries.
 
 ## Auto-report
 

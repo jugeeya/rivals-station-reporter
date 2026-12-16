@@ -184,7 +184,8 @@ effect names above.
   `<move> (projectile)` from the game's attack id; the article entities
   themselves (and reflected-projectile ownership) aren't decoded yet.
 - **Older replays.** Only game builds whose schema is bundled or on Sandbert's
-  Space decode (1.7.5–1.8.1 at the time of writing); replays from before 1.7.5
+  Space decode (1.7.5–1.8.2 at the time of writing; 1.8.2 changed only the
+  protocol id, so it reuses the 1.8.1 schema); replays from before 1.7.5
   can't be read.
 - **Button presses as such.** The replay holds the game's input history
   (buttons held, the last six stick positions), not the raw controller stream:

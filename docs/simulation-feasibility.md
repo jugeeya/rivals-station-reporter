@@ -256,3 +256,51 @@ Rules (they match the dragdown wiki where it has them):
 Not done: **hit detection.** Hitboxes are spheres on bones (`HitboxAttributes`) and
 hurtboxes are capsules on bones (`HurtboxInfo`, `HB_<char>` asset); neither position is
 recorded in replays, so detection needs the skeleton and the ACL-compressed animations.
+
+## Update: hit detection geometry (Dec 16)
+
+`tools/anim/` is a small .NET exporter built on CUE4Parse (needs the .NET 10 SDK and a
+CUE4Parse checkout with `CUE4Parse-Natives` built for ACL + Oodle). Rivals 2's cooked
+assets need CUE4Parse's UE 5.8 profile with object version 1018 (header version -9,
+saved hash, import type hierarchies, and a package name on every import):
+
+    UE_GAME=GAME_UE5_8 UE_VER=1018 dotnet tools/anim/bin/Release/net10.0/AnimExport.dll \
+        "<Rivals 2>/Rivals2/Content/Paks" tools/sim/data/Rivals2-1.8.2.usmap <out> Loxodont
+    python3 -m rivalsim.geometry build Loxodont <out>
+
+It decodes 168 of 173 Lox animations (the 5 left use an unsupported codec: teeter, a
+victory pose, two skin intros). `rivalsim.geometry` keeps the 21 bones that hitboxes
+and hurtboxes hang on (2.9 MB gzipped) and puts both in world space:
+
+- Mesh is Z-up, +X forward: world = (x + facing·X, y + Z); the replay position is the feet.
+- Attack windows play animation frames `AnimationStartFrame + WindowTimer ·
+  AnimationLengthFrames / WindowLengthFrames` — no frame offset (±1 is clearly worse).
+- Hitboxes are circles on bones (`Offset` in bone space); hurtboxes are the 11 capsules
+  of the `HB_<char>` physics asset, projected to the X–Z plane.
+
+Against all 13 Lox dittos (specials excluded):
+
+| check | result |
+|---|---|
+| hit frames where a hitbox overlaps a hurtbox | 567/625 = 90.7% |
+| active-hitbox frames within 150 units with no hit, where nothing overlaps | 717/773 = 92.8% |
+
+Most disagreements are within 20 units and involve victim poses I only approximate
+(jump/tumble animations played at StateTimer). Sweeping hitboxes from the previous frame
+gains 9 hits but adds ~30 false overlaps, so the test is per-frame. Not modelled yet:
+intangibility, hitbox Groundedness, multi-part specials and projectiles.
+
+## Update: corrections from the executable (Dec 16)
+
+From `docs/re-findings.md`, applied and rescored:
+- Dash: the speed line runs from |InitialDashSpeed| to **RunSpeedMax** (not DashSpeed),
+  clamp is symmetric, friction is skipped on the frame the dash ends. Exact on 6984/6984
+  dash frames.
+- Ground friction doubles above |v| 9 only in the listed states; an attack's own friction
+  override always doubles.
+- LandingLagDuration = 2 × IASA.
+- Air dodge: strict 20° snap, angle rounded to a whole degree.
+- Knockback decay zeroes each component on its own (34162 vs 34154 exact frames).
+
+Rollouts (no state divergence / position within 1 unit): 30 frames 80.8% / 70.5%,
+60 frames 67.3% / 53.6% (was 53.1%).

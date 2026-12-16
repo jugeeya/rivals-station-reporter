@@ -11,7 +11,6 @@ from . import replay, model, states, attacks, ecb, stage as stagemod
 B = replay.BIT
 FLAG = {'CanAerialDrift': 1 << 0, 'DisableGravity': 1 << 13, 'PreventFastfalls': 1 << 23}
 AERIALS = {'Nair', 'Fair', 'Bair', 'Uair', 'Dair', 'Zair'}
-LANDING_LAG_LENGTH = 23      # LandingLagDuration - LandingLagIASAFrame, typical (only matters if idle)
 UNIVERSAL_LANDING_LAG = 4
 ECB_FREEZE = 14
 PIVOT_KEEP = 0.2           # entering WalkTurn keeps 20% of the old state's step (wiki: pivot slows to 20%)
@@ -245,7 +244,7 @@ class Fighter:
             else:
                 lag = att.get('LandingLagFrames', UNIVERSAL_LANDING_LAG)
                 if lag is None or lag < 0: lag = UNIVERSAL_LANDING_LAG
-            md['LandingLagIASAFrame'] = lag; md['LandingLagDuration'] = lag + LANDING_LAG_LENGTH
+            md['LandingLagIASAFrame'] = lag; md['LandingLagDuration'] = 2 * lag     # game: LandingLagDuration = 2 x IASA
             ns = 'LandingLag' if not can else (states.actionable_ground(b, inp, self.ctx.buffered(), b['FacingDirection']) or 'Land')
         elif s in ('AirDodge',):
             ns = 'WaveLand'
@@ -264,7 +263,8 @@ class Fighter:
         if mag < 0.2875: return 0.0, 0.0
         ang = math.degrees(math.atan2(sy, sx))
         for c in (-180, -90, 0, 90, 180):
-            if abs(ang - c) <= AIRDODGE_SNAP_DEG: ang = c
+            if abs(ang - c) < AIRDODGE_SNAP_DEG: ang = c      # strict: exactly 20 doesn't snap
+        ang = round(ang)                                       # the game rounds to a whole degree
         sp = self.cd['AirDodgeSpeed']
         return sp * math.cos(math.radians(ang)), sp * math.sin(math.radians(ang))
 
@@ -311,7 +311,7 @@ class Fighter:
             return vx
         if sa == 'Run':
             return vx
-        return model.ground_friction(vx, self.cd)
+        return model.ground_friction(vx, self.cd, state=sa)
 
     def _override_velocity(self, a, b, inp):
         """Ground rules the per-state model does not cover (transition frames, stop/turn holds)."""
@@ -333,9 +333,9 @@ class Fighter:
             if t >= 4: v += b['FacingDirection'] * cd['RunTurnAcceleration']
             return {'vx': v, 'vy': 0.0}
         if sb == 'RunStop':
-            return {'vx': model.ground_friction(vx, cd), 'vy': 0.0}
+            return {'vx': model.ground_friction(vx, cd, state=sb), 'vy': 0.0}
         if sb == 'DashStop' and t > 0:
-            return {'vx': model.ground_friction(vx, cd), 'vy': 0.0}
+            return {'vx': model.ground_friction(vx, cd, state=sb), 'vy': 0.0}
         return None
 
     def _fallback_velocity(self, a, b, sb, vx, vy, inp):
@@ -349,7 +349,7 @@ class Fighter:
         if b['bGrounded']:
             if sb == 'WaveLand' and b['StateTimer'] == 0 and replay.state_names()[a['State']] == 'JumpSquat':
                 return {'vx': self._airdodge_vector(inp)[0], 'vy': 0.0}
-            return {'vx': model.ground_friction(vx, cd, model.FIXED_FRICTION.get(sb)), 'vy': 0.0}
+            return {'vx': model.ground_friction(vx, cd, model.FIXED_FRICTION.get(sb), state=sb), 'vy': 0.0}
         if sb == 'AirDodge' and b['StateTimer'] == 0:
             vx, vy = self._airdodge_vector(inp)
             return {'vx': vx, 'vy': vy}

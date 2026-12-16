@@ -85,34 +85,47 @@ FRICTION = {'Idle', 'WaveLand', 'LandingLag', 'Land', 'Crouch', 'CrouchStart', '
             'DashStop', 'RunStop', 'WalkStop', 'JumpSquat', 'Teeter', 'TeeterStart', 'Fidget1', 'Fidget2',
             'HitstunLand', 'HitstunLandLight', 'ShieldRelease', 'Taunt'}
 SLIDE = {'Idle', 'WaveLand'}          # dash out of these keeps only 20% of backwards speed
-FAST_FRICTION_SPEED = 9.0            # above this ground friction is doubled (all characters)
+FAST_FRICTION_SPEED = 9.0            # above this ground friction is doubled, in DOUBLE_FRICTION states
+# States where friction doubles above FAST_FRICTION_SPEED (ApplyFrictionGround's state bitmask).
+# Never in Dash, RunTurn, WalkTurn, HitstunLand, Teeter, TechGround, Knockdown.
+DOUBLE_FRICTION = {'Idle', 'JumpSquat', 'Land', 'LandingLag', 'LedgeGrab', 'LedgeHang', 'LedgeJumpStart',
+                   'LedgeRoll', 'LedgeStand', 'Parry', 'ParryStun', 'RollForward', 'RollBackward', 'RunStop',
+                   'Shield', 'ShieldRelease', 'ShieldStart', 'ShieldStun', 'SpotDodge', 'TechRollForward',
+                   'TechRollBackward', 'WalkStop', 'WaveLand', 'Attack', 'CrouchStart', 'Crouch', 'CrouchStand',
+                   'DashStop', 'GetupRollForward', 'GetupRollBackward', 'GrabbedEscape',
+                   'ItemThrowForward', 'ItemThrowForwardHard', 'ItemThrowUp', 'ItemThrowUpHard',
+                   'ItemThrowDown', 'ItemThrowDownHard', 'ItemThrowDash', 'ItemToss'}
 
 # States whose friction is a global constant rather than the character's FrictionGround.
 FIXED_FRICTION = {'Shield': 0.6, 'ShieldStart': 0.6, 'ShieldStun': 0.6, 'Parry': 0.6, 'RollForward': 0.6,
                   'RollBackward': 0.6, 'SpotDodge': 0.6, 'TechRollBackward': 0.5, 'TechRollForward': 0.5,
                   'TechGround': 0.5, 'GetupRollForward': 0.6, 'GetupRollBackward': 0.6}
 
-def ground_friction(v, cd, f=None):
+def ground_friction(v, cd, f=None, state=None, override=False):
+    """One frame of ground friction. Doubles above |v| 9 only in DOUBLE_FRICTION
+    states (state=None keeps the old any-state rule); an attack's own friction
+    override always doubles."""
     f = cd['FrictionGround'] if f is None else f
-    return approach(v, 0.0, 2 * f if abs(v) > FAST_FRICTION_SPEED else f)
+    dbl = override or (abs(v) > FAST_FRICTION_SPEED and (state is None or state in DOUBLE_FRICTION))
+    return approach(v, 0.0, 2 * f if dbl else f)
 
 def dash_start(prev_vx, prev_state, face, cd):
     """Dash frame 0, in facing-relative terms. Friction is applied first."""
-    v = ground_friction(prev_vx, cd) * face
+    v = ground_friction(prev_vx, cd, state=prev_state) * face
     D = cd['DashSpeed']
     if v >= 0: return max(D, v) * face
     if prev_state in SLIDE: return (D + 0.2 * v) * face
     return max(0.5 * D, D + v) * face
 
 def dash(t, init, v, sx, cd):
-    """Dash frames 1..: ground friction (never doubled), plus DashAcceleration
-    times the analog stick x, never past the line from InitialDashSpeed to
-    DashSpeed over DashFrames."""
-    n = cd['DashFrames']; sgn = 1 if init >= 0 else -1
-    line = init + (cd['DashSpeed'] * sgn - init) * min(t, n) / n
-    v = approach(v, 0.0, cd['FrictionGround']) + cd['DashAcceleration'] * sx
-    if v * sgn > line * sgn: v = line
-    return v
+    """Dash frames 1..: ground friction (never doubled; skipped on the frame the
+    dash ends, t == DashFrames), plus DashAcceleration times the analog stick x, clamped to +-line,
+    where line runs from |InitialDashSpeed| to RunSpeedMax over DashFrames."""
+    n = cd['DashFrames']
+    line = (cd['RunSpeedMax'] - abs(init)) * t / n + abs(init)
+    if t != n: v = approach(v, 0.0, cd['FrictionGround'])
+    v = v + cd['DashAcceleration'] * sx
+    return max(-line, min(line, v))
 
 def run(v, sx, cd):
     """Run: close 20% of the gap to RunSpeedMax * stick x each frame."""
@@ -167,7 +180,8 @@ def attack_step(a, b, inp, cd):
     face = b['FacingDirection']; wt = b['WindowTimer']; flags = b['StateFlags']
     vx, vy = apply_velocity_data(vx, vy, w, wt, face, 'pre')
     if b['bGrounded']:
-        vx = ground_friction(vx, cd, mv('FrictionGround', cd['FrictionGround'])); vy = 0.0
+        ov = attacks.movement(w, 'FrictionGround')
+        vx = ground_friction(vx, cd, ov if ov is not None and ov >= 0 else None, state='Attack', override=ov is not None and ov >= 0); vy = 0.0
     else:
         c = dict(cd)
         c['AirAcceleration'] = mv('AirAcceleration', cd['AirAcceleration'])
@@ -197,9 +211,10 @@ def knockback_decay(kb, mult=1.0):
     vertical part."""
     import math
     m = math.hypot(*kb)
-    d = KB_DECEL * mult
-    if m <= d: return (0.0, 0.0)
-    return (kb[0] - KB_DECEL * kb[0] / m, kb[1] - d * kb[1] / m)
+    if m == 0: return (0.0, 0.0)
+    dx, dy = -KB_DECEL * kb[0] / m, -KB_DECEL * mult * kb[1] / m
+    # each component stops on its own when its step would overshoot
+    return (0.0 if kb[0] ** 2 <= dx * dx else kb[0] + dx, 0.0 if kb[1] ** 2 <= dy * dy else kb[1] + dy)
 
 def hitstun_step(a, b, inp, cd, state):
     vx, vy = replay.vec(a, 'Velocity')
@@ -233,9 +248,9 @@ def predict(a, inp, cd, b=None):
     if b is not None and b['bGrounded'] and a['bGrounded']:
         vx = replay.vec(a, 'Velocity')[0]
         if sb in FRICTION and sa == sb:
-            return {'vx': ground_friction(vx, cd), 'vy': 0.0}
+            return {'vx': ground_friction(vx, cd, state=sb), 'vy': 0.0}
         if sb in FIXED_FRICTION and sa == sb:
-            return {'vx': ground_friction(vx, cd, FIXED_FRICTION[sb]), 'vy': 0.0}
+            return {'vx': ground_friction(vx, cd, FIXED_FRICTION[sb], state=sb), 'vy': 0.0}
         if sb == 'Dash':
             if sa != 'Dash':
                 return {'vx': dash_start(vx, sa, b['FacingDirection'], cd), 'vy': 0.0}

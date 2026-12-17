@@ -20,12 +20,14 @@ from . import ecb, replay, hits, geometry, attacks, chardata, controls as contro
 from .sim import Fighter
 
 INTANGIBLE = {'LedgeGrab', 'Respawn', 'Dead'}
-# Intangible StateTimer ranges (inclusive, on the hit frame), from replay hits vs hitbox
-# overlaps that didn't hit. The game keeps these in per-state animation data (RE H2).
-INTANGIBLE_WINDOWS = {'AirDodge': (2, 17), 'SpotDodge': (1, 18), 'RollForward': (2, 18), 'RollBackward': (2, 18),
-                      'TechGround': (1, 19), 'TechRollForward': (1, 19), 'TechRollBackward': (1, 19),
-                      'GetupRollForward': (1, 20), 'GetupRollBackward': (1, 20), 'LedgeRoll': (1, 29),
-                      'Parry': (5, 12), 'LedgeStand': (1, 29)}
+# Intangible StateTimer ranges (inclusive, on the hit frame): where the replays'
+# GlobalHurtboxState is Intangible (2). The game keeps these in per-state animation
+# data (RE H2). Parry is fitted from hits vs overlaps (its hurtbox state is Parrying).
+INTANGIBLE_WINDOWS = {'AirDodge': (2, 17), 'SpotDodge': (1, 17), 'RollForward': (3, 18), 'RollBackward': (3, 18),
+                      'TechGround': (0, 19), 'TechRollForward': (0, 19), 'TechRollBackward': (0, 19),
+                      'GetupRollForward': (0, 19), 'GetupRollBackward': (0, 19), 'GetupNeutral': (0, 21),
+                      'LedgeRoll': (0, 29), 'LedgeStand': (0, 29), 'LedgeJumpStart': (0, 13),
+                      'GrabbedEscape': (0, 29), 'TechWall': (0, 99), 'Parry': (5, 12)}
 
 
 ATTACK_HURTBOX_STATES = True
@@ -51,7 +53,7 @@ def hurtbox_states(fr, character):
 
 def _intangible(fr, character='loxodont'):
     s = replay.state_names()[fr['State']]
-    if s in INTANGIBLE: return True
+    if s in INTANGIBLE or fr.get('IntangibilityFrames', 0) > 0: return True
     if ATTACK_HURTBOX_STATES and s == 'Attack':
         a = hurtbox_states(fr, character).get('None')
         if a and (a[0] == 'Intangible' or not a[1]): return True

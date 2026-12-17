@@ -695,3 +695,54 @@ Julesvale's and Tempest Peak's side platforms move: each platform in
 - 14 hits never land, and 10 land late, with no drift beforehand (the hit test
   itself).
 - 14 cases where a fighter had already drifted before the hit.
+
+## Intangibility frames, exact intangible windows, aerial ECB fallbacks
+
+**The replays record intangibility directly.** Each fighter frame has
+`IntangibilityFrames`, `GlobalHurtboxState` (2 = Intangible, 5 = Shielding,
+6/7 = Parrying, 12 = default) and per-hurtbox `HurtboxInfo` states.
+- **IntangibilityFrames** (new in the sim, `sim._intangibility_frames`):
+  - Set to 29 when a fighter leaves LedgeGrab into LedgeHang, Fall, a double
+    jump, LedgeJumpStart, an attack, LedgeStand, LedgeRoll or LedgeSlip.
+  - Set to 13 for a wall jump out of hitstun, and 14 for TechWall.
+  - Counts down 1 per frame, frozen during hitpause.
+  - Cleared when a WaveLand, or a LedgeJumpStart other than into LedgeJump,
+    turns into another state.
+  - Teacher-forced on every replay frame outside hitpause, this matches
+    201,969 of 201,995.
+  - While it's above 0 the fighter is intangible (RE H2). Five early hits
+    were the other fighter's attack connecting first in the sim; in each, the
+    real target still had ledge intangibility.
+- **INTANGIBLE_WINDOWS** now come from where `GlobalHurtboxState` is 2 in the
+  replays, not from fitting hits against overlaps. Parry stays fitted.
+  - Several windows moved by one frame: SpotDodge 1–17, rolls 3–18, techs and
+  getup rolls 0–19.
+  - New windows: GetupNeutral 0–21, LedgeStand/LedgeRoll 0–29,
+  LedgeJumpStart 0–13, GrabbedEscape 0–29, TechWall.
+
+**Aerial ECB.** The ECB bottom for attacks comes from a per-frame median
+table, which needs 3 replay samples per (attack, window, frame).
+- Long aerial holds (Bair or Nair falling below the stage) ran past the
+  table. The coarse fallback (about 28 instead of about 50) put the ECB bottom
+  through the floor a frame early, so the sim landed while the replay kept
+  falling.
+- Now a missing key extends the window's last two known frames linearly.
+- Nair, Nspecial, Fspecial, PlatDrop, WallBounce and LedgeSlip use the bone
+  rule (RE Q1), which matched the replays better than the table for them.
+- Airborne ECB within 0.5 of the replay: Bair 97%, Nair 91%, Fair 98%,
+  Dair 99%.
+
+| Score | Before | After |
+|---|---|---|
+| Hits on the same frame (667) | 90.7% | 91.5% |
+| Shield hits blocked on the same frame (122) | 89.3% | 90.2% |
+| Rollouts, h=30 with no state divergence | 84.0% | 85.2% |
+| Rollouts, h=60 with no state divergence | 71.2% | 72.3% |
+| Rollouts, h=60 position within 1 | 58.4% | 59.5% |
+
+**Biggest rollout divergences left:**
+- Special moves' scripted movement: Uspecial, Nspecial and Dspecial
+  velocities.
+- Buffered actions out of attacks: JumpSquat or SpotDodge right after an
+  attack ends.
+- Dash→WalkTurn.

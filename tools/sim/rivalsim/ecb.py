@@ -67,9 +67,41 @@ def bottom(character, fr):
     if USE_BONES and st[fr['State']] in BONE_STATES:
         v = from_bones(character, fr)
         if v is not None: return v
+    s = st[fr['State']]
+    if USE_BONES and (s in BONE_PREFERRED or s == 'Attack' and _attack_name(fr) in BONE_PREFERRED):
+        v = from_bones(character, fr)
+        if v is not None: return v
     t = table(character)
     if t is None: return 50.0
-    return t['full'].get(key_full(st, fr), t['coarse'].get(key_coarse(st, fr), t['default']))
+    k = key_full(st, fr)
+    if k in t['full']: return t['full'][k]
+    if EXTRAPOLATE and s == 'Attack':
+        # a window held longer than the replays show 3 times: extend its last frames linearly
+        pre = k.rsplit(':', 1)[0] + ':'
+        ts = _window_timers(character, pre)
+        lower = [x for x in ts if x < fr['WindowTimer']]
+        if len(lower) >= 2:
+            t1, t0 = lower[-1], lower[-2]
+            v1, v0 = t['full'][pre + str(t1)], t['full'][pre + str(t0)]
+            return v1 + (v1 - v0) / (t1 - t0) * (fr['WindowTimer'] - t1)
+    return t['coarse'].get(key_coarse(st, fr), t['default'])
+
+
+# Where the bone rule matched replays better than the table (airborne frames, 6 games):
+# Nair 91 vs 77%, Nspecial 99 vs 85%, Fspecial 98 vs 95%, PlatDrop 66 vs 57%, WallBounce 50 vs 8%.
+BONE_PREFERRED = {'Nair', 'Nspecial', 'Fspecial', 'PlatDrop', 'WallBounce', 'LedgeSlip'}
+EXTRAPOLATE = True
+
+
+def _attack_name(fr):
+    from . import attacks
+    return attacks.attack_enum()[fr['HitData']['Attack']]
+
+
+@functools.lru_cache(None)
+def _window_timers(character, pre):
+    t = table(character)
+    return sorted(int(k[len(pre):]) for k in t['full'] if k.startswith(pre))
 
 if __name__ == '__main__':
     from . import harness

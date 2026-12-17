@@ -24,6 +24,7 @@ TECH_ROLL_STICK = 0.5
 KNOCKDOWN_ENABLED = True       # GameplayModifiers.KnockdownEnabled (on in these matches)
 SHIELD_HP = True
 PLATFORM_DROP = True
+INTANGIBILITY_FRAMES = True
 BOUNCE_KEEP = 0.8
 TECH_CONSUMED = TECH_BUTTONS & ~B['Parry']     # a Parry press still Nairs out of tumble
 TECH_CONSUMES = {'Tumble', 'HitstunLight', 'HitstunMedium', 'HitstunHeavy', 'HitstunUp', 'HitstunDown',
@@ -248,6 +249,7 @@ class Fighter:
         else:
             b['EcbData'] = dict(b['EcbData'], EcbBottomYOffset=bot2, FreezeEcbBottomTimer=max(0, freeze - 1))
         self._shield_hp(a, b)
+        if INTANGIBILITY_FRAMES: _intangibility_frames(a, b)
         self.fr = b
         return b
 
@@ -544,3 +546,21 @@ def rollout(frames, start, n, character, stage_key):
         if start + k >= len(frames): break
         out.append(f.step(frames[start + k]))
     return out
+
+
+LEDGE_EXITS = {'LedgeHang', 'Fall', 'DoubleJump', 'DoubleJumpBackward', 'LedgeJumpStart', 'Attack',
+               'LedgeStand', 'LedgeRoll', 'LedgeSlip'}      # replays: LedgeGrab exits that set 29
+
+
+def _intangibility_frames(a, b):
+    """IntangibilityFrames (replays): 29 on leaving LedgeGrab, 13 for a wall jump out of
+    hitstun, 14 for TechWall; counts down 1 per frame; cleared when a WaveLand or a
+    LedgeJumpStart turns into another state. While > 0 the fighter is intangible (RE H2)."""
+    st = replay.state_names(); sa, sb = st[a['State']], st[b['State']]
+    n = a.get('IntangibilityFrames', 0)
+    if sa == 'LedgeGrab' and sb in LEDGE_EXITS: n = 29
+    elif sb == 'WallJumpSquat' and sa.startswith('Hitstun'): n = 13
+    elif sb == 'TechWall' and sa != 'TechWall': n = 14
+    elif n > 0 and ((sa == 'WaveLand' and sb != 'WaveLand') or (sa == 'LedgeJumpStart' and sb not in ('LedgeJumpStart', 'LedgeJump'))): n = 0
+    elif n > 0: n -= 1
+    b['IntangibilityFrames'] = n

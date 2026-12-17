@@ -575,3 +575,79 @@ Scores are unchanged, because the old hardcoded behaviour happened to match
 these two players: state machine 200,287 of 201,995 frames (was 200,285),
 match hits 88.5%. The change matters for other players and for scripted
 fighters, which now get the game defaults unless they're given settings.
+
+## Update: shield hits, platform drops, shield options
+
+**Shield hits** (`Match._apply_shield`). The shielding states are ShieldStart,
+Shield and ShieldStun; ShieldRelease takes normal hits. Each rule below was
+checked against the 122 replay shield hits.
+
+| Rule | Formula | Source |
+|---|---|---|
+| Shield damage | ShieldDamageMultiplier · (0.045·D + 0.68) · D | RE H5 |
+| Shield stun | max(ExtraShieldStun + max(floor(0.8·D), 1) + 1, 2), stored in ShieldStunDuration | RE H5 |
+| Hitpause | clamp(floor(D · HitpauseMultiplier · ShieldHitpauseMultiplier · 1.2), 3, 24) | RE P6, matches the replay fit |
+| Defender pushback | KnockbackVelocity.x = (D+4) · ShieldPushbackMultiplier, away from the attacker; Velocity.x halved | RE H5 |
+| Attacker pushback | grounded attacker gets −(0.75·D + 1); an attacker moving toward the defender has Velocity.x scaled by (1 − 0.5·mult) | RE H5 |
+| Shield SDI | on hitpause exit, 20 along the stick's x sign, 40 with a buffered hard tap; horizontal only | RE P5, confirmed by replays |
+| Shield HP | −5/24 per frame shielding, −5/48 in stun, +1/30 otherwise, max 50; frozen in hitpause | RE H5; 99.97% of frames |
+
+Two details the RE didn't spell out:
+- **Shield HP timing:** the update reads the state from before this frame's
+  actions, so a jump or attack out of shield still drains, but entering
+  ShieldRelease regenerates.
+- **Perfect shield:** ShieldStart with StateTimer ≤ 2 before the hit, entered
+  from a buffered fresh shield press rather than a held one. This splits all 37
+  replay cases. Perfect shields take no damage and set PerfectShieldTimer = 5.
+
+**Knockback friction:** ground knockback decay now doubles FrictionGround in
+Shield, ShieldStart and ShieldStun as well as Attack/Knockdown. It is decided
+by the state before the transition, and matches 4,179 of 4,189 frames.
+
+**Shield shape (RE Part 5):**
+- The shield adds a sphere straight above the origin, at ShieldOffsetOverride
+  (100 for Lox). Its radius is 0.63636 × ECB height × ShieldSizeMultiplier,
+  about 127 for Lox.
+- The body hurtboxes still count: anything touching a shielding fighter is a
+  shield hit.
+- A second capsule only matters for command grabs, which the sim doesn't
+  model.
+
+**Shield SDI (RE Part 5):** on the frame ShieldStun's hitpause ends, the
+defender gets a horizontal push by the stick: 20, or 40 if a left/right press
+was buffered in the last 6 frames. Hard taps fit the replays best (the RE
+inferred which inputs count). The push is not scaled by SDIMultiplier. The
+sim's exit code used to run only for launched victims, so shield SDI never
+fired until this fix.
+
+**Shield hitpause** is clamped to 3–24, and a hitbox with BaseKnockback 0
+gives none (RE P6).
+
+**Platform drops** were missing entirely: a fighter could only leave the
+ground at an edge. Now:
+- A fresh Down press while shielding on a platform drops through at once,
+  entering PlatDrop at StateTimer 3 with air physics that frame.
+- A fresh down tap from a free grounded state (Idle, Walk, Crouch, Land,
+  WaveLand…, but not Dash or Run), or a buffered one on the first free frame
+  after a busy state, starts PlatDrop. It stays grounded for 3 frames, then
+  falls.
+- The drop rule matches 52 of 78 replay drops, with 42 false drops. Most of
+  the misses are drops during landing lag and right after shield stun.
+
+**Shield options per controls:**
+- The right stick dodges out of shield: down = spot dodge, sideways = roll,
+  up = jump.
+- The Roll setting decides which stick can dodge. jugeeya's RightStickOnly
+  means left-stick taps never roll; replays confirm 0 of 52.
+
+**Scores**
+
+| | Before | Now |
+|---|---|---|
+| State machine (of 201,995 frames) | 200,287 | 200,323 |
+| Hits on the same frame | 88.5% | 88.9% |
+| Victim median position error 25 frames after a hit | 6.4 | 4.1 |
+| 60-frame rollouts, no state divergence | 69.1% | 68.9% |
+| Shield hits blocked on the same frame | — | 84.4% |
+| Shield hitpause / stun / perfect / shield HP | — | 97 / 95 / 99 / 94% |
+| Defender median position error 10 / 20 frames after a block | 8.4 / 29.6 | 0.0 / 0.0 (81% / 56% within 1) |

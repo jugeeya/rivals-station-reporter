@@ -42,10 +42,10 @@ HITSTUN_END = {'HitstunHeavy': 'Tumble', 'HitstunUp': 'Tumble', 'HitstunDown': '
 # What entering a state uses up from the input buffer.
 CONSUMES = {'JumpSquat': JUMPS, 'DoubleJump': JUMPS | B['Grab'], 'DoubleJumpBackward': JUMPS | B['Grab'], 'LedgeJumpStart': JUMPS,
             'WallJumpSquat': JUMPS, 'Attack': ATTACKS | B['Parry'], 'ShieldStart': SHIELD, 'AirDodge': SHIELD | B['Parry'] | B['Grab'], 'WaveLand': SHIELD,
-            'SpotDodge': SHIELD | B['DownHard'], 'RollForward': SHIELD | B['LeftHard'] | B['RightHard'],
-            'RollBackward': SHIELD | B['LeftHard'] | B['RightHard'], 'LedgeRoll': SHIELD,
+            'SpotDodge': SHIELD | B['DownHard'] | B['RSDown'], 'RollForward': SHIELD | B['LeftHard'] | B['RightHard'] | B['RSLeft'] | B['RSRight'],
+            'RollBackward': SHIELD | B['LeftHard'] | B['RightHard'] | B['RSLeft'] | B['RSRight'], 'LedgeRoll': SHIELD,
             'Dash': B['LeftHard'] | B['RightHard'], 'RunTurn': B['LeftHard'] | B['RightHard'],
-            'Fall': B['Grab']}      # a ledge drop by Grab uses the press up
+            'Fall': B['Grab'], 'PlatDrop': B['Down'] | B['DownHard']}      # a ledge drop by Grab uses the press up
 
 class Ctx:
     """Input buffer for one fighter: fresh presses of the last BUFFER frames,
@@ -99,6 +99,25 @@ def actionable_air(a, inp, buf, face):
                 if md['bHasAirDodge']: return 'AirDodge'
             elif act: return 'Attack'
     if buf & SHIELD and md['bHasAirDodge']: return 'AirDodge'
+    return None
+
+# Platform drops (replays). Out of shield, a fresh Down press drops through at once;
+# from free grounded states a buffered down tap starts PlatDrop, which stays grounded
+# for PLATDROP_GROUNDED frames and then falls through.
+SHIELD_DROP_FROM = {'Shield', 'ShieldStart', 'ShieldRelease', 'ShieldStun'}
+TAP_DROP_TO = {'Idle', 'Walk', 'WalkStop', 'Crouch', 'CrouchStart', 'CrouchStand', 'RunStop',
+               'WalkTurn', 'Land', 'WaveLand', 'TeeterStart', 'Teeter'}     # Dash/Run: mostly no drop
+PLATDROP_GROUNDED = 3
+
+
+def platform_drop(a, s, ns, fresh, buf):
+    """'now', 'delayed' or None for a fighter standing on a droppable platform that
+    would otherwise go to `ns` this frame."""
+    if s in SHIELD_DROP_FROM and ns in SHIELD_DROP_FROM and fresh & B['Down']:
+        if s == 'ShieldStun' and a['StateTimer'] < a['HitData']['ShieldStunDuration'] - 1: return None
+        return 'now'
+    if ns in TAP_DROP_TO and buf & B['DownHard'] and (fresh & B['DownHard'] or s not in TAP_DROP_TO | {'JumpSquat'}):
+        return 'delayed'
     return None
 
 def attack_timing(a, cd):
@@ -208,9 +227,17 @@ def next_state(a, inp, cd, b, ctx, fresh):
         if s == 'ShieldStun' and t < a['HitData']['ShieldStunDuration'] - 1: return s
         if fresh & JUMPS: return 'JumpSquat'
         if fresh & (B['Attack'] | B['Grab']): return 'Attack'
-        if fresh & (B['DownHard']): return 'SpotDodge'
-        d = hard_dir(fresh)
-        if d: return 'RollForward' if d == face else 'RollBackward'
+        roll = controls.current.roll
+        if roll != 'RightStickOnly':                    # left stick dodges
+            if fresh & (B['DownHard']): return 'SpotDodge'
+            d = hard_dir(fresh)
+            if d: return 'RollForward' if d == face else 'RollBackward'
+        if roll != 'LeftStickOnly':                     # right stick dodges (and RS up jumps)
+            if fresh & B['RSUp']: return 'JumpSquat'
+            if fresh & B['RSDown']: return 'SpotDodge'
+            if fresh & (B['RSLeft'] | B['RSRight']):
+                d = 1 if fresh & B['RSRight'] else -1
+                return 'RollForward' if d == face else 'RollBackward'
         if not inp['down'] & SHIELD: return 'ShieldRelease'
         return 'Shield'
     if s in GROUND_IDLE:

@@ -216,13 +216,18 @@ def knockback_decay(kb, mult=1.0):
     # each component stops on its own when its step would overshoot
     return (0.0 if kb[0] ** 2 <= dx * dx else kb[0] + dx, 0.0 if kb[1] ** 2 <= dy * dy else kb[1] + dy)
 
+# replays: shield states also slow knockback at twice FrictionGround; the state is the
+# one from before this frame's transition (pass the previous state)
+KB_DOUBLE_FRICTION = {'Attack', 'Knockdown', 'KnockdownStart', 'KnockdownHurt', 'Shield', 'ShieldStart', 'ShieldStun'}
+
+
 def knockback_decay_ground(kb, cd, state):
     """Grounded launch decay (RE): each component shrinks by FrictionGround along the
     launch direction, doubled in Attack/Knockdown or when kx^2 > 81 outside HitstunLand."""
     import math
     m = math.hypot(*kb)
     if m == 0: return (0.0, 0.0)
-    dbl = state in ('Attack', 'Knockdown', 'KnockdownStart', 'KnockdownHurt') or (kb[0] ** 2 > 81 and state != 'HitstunLand')
+    dbl = state in KB_DOUBLE_FRICTION or (kb[0] ** 2 > 81 and state != 'HitstunLand')
     f = cd['FrictionGround'] * (2 if dbl else 1)
     dx, dy = -f * kb[0] / m, -f * kb[1] / m
     return (0.0 if kb[0] ** 2 <= dx * dx else kb[0] + dx, 0.0 if kb[1] ** 2 <= dy * dy else kb[1] + dy)

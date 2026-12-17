@@ -22,6 +22,8 @@ TECH_LOCKOUT = 20
 TECH_BUTTONS = B['Shield'] | B['Shield2'] | B['Shield3'] | B['Shield4'] | B['Parry']
 TECH_ROLL_STICK = 0.5
 KNOCKDOWN_ENABLED = True       # GameplayModifiers.KnockdownEnabled (on in these matches)
+SHIELD_HP = True
+PLATFORM_DROP = True
 BOUNCE_KEEP = 0.8
 TECH_CONSUMED = TECH_BUTTONS & ~B['Parry']     # a Parry press still Nairs out of tumble
 TECH_CONSUMES = {'Tumble', 'HitstunLight', 'HitstunMedium', 'HitstunHeavy', 'HitstunUp', 'HitstunDown',
@@ -88,7 +90,7 @@ class Fighter:
                  'JumpPressed': bool(buf & (B['Jump'] | B['FullHop'] | B['ShortHop'])),
                  'DoubleJumpPressed': bool(buf & (B['Jump'] | B['FullHop'] | B['ShortHop'])) and not b['bGrounded'],
                  'ShieldPressed': bool(buf & (B['Shield'] | B['Parry'])), 'ShieldDown': bool(down & B['Shield']),
-                 'OnPlayerHit': hit, 'OnAnyHit': hit}
+                 'OnPlayerHit': hit, 'OnAnyHit': hit or getattr(self, 'attack_hit_shield', False)}
         r = self._window_cancel(b, conds)
         if conds['AttackPressed'] and b['Window'] != a['Window'] and b['WindowTimer'] == 0:
             for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~B['Attack']
@@ -136,12 +138,25 @@ class Fighter:
 
         # 1. state transition, assuming groundedness does not change
         ns = states.next_state(a, inp, self.cd, b, self.ctx, fresh)
+        drop = None
+        if PLATFORM_DROP and a['bGrounded'] and s != 'PlatDrop':
+            g = self.stage.ground_under(*_pos(a), tol=1.0)
+            if g and g[5]:
+                drop = states.platform_drop(a, s, ns, fresh, self.ctx.buffered())
+                if drop: ns = 'PlatDrop'
         restart = False
         if s == ns == 'Attack' and states.attack_timing(a, self.cd)[0]:
             buf = self.ctx.buffered()
             act = states.actionable_ground(a, inp, buf, face) if a['bGrounded'] else states.actionable_air(a, inp, buf, face)
             restart = act == 'Attack'
         self._enter(a, b, s, ns, inp, face, restart)
+
+        if b['bGrounded'] and st[b['State']] == 'PlatDrop' and (drop == 'now' or (
+                drop is None and b['StateTimer'] >= states.PLATDROP_GROUNDED)):
+            # falls through the platform, with air physics from this frame; a shield
+            # drop skips PlatDrop's grounded frames (replays)
+            if drop == 'now': b['StateTimer'] = states.PLATDROP_GROUNDED
+            b['bGrounded'] = 0
 
         if st[b['State']] == 'AirDodge':
             t = b['StateTimer']; w = sum(t >= e for e in AIRDODGE_WINDOWS)
@@ -158,7 +173,7 @@ class Fighter:
         vx, vy = v['vx'], v['vy']
         if 'kbx' in v: b['KnockbackVelocity'] = [v['kbx'], v['kby']]
         elif a['bGrounded'] and b['bGrounded'] and replay.vec(a, 'KnockbackVelocity') != (0.0, 0.0):
-            b['KnockbackVelocity'] = list(model.knockback_decay_ground(replay.vec(a, 'KnockbackVelocity'), self.cd, st[b['State']]))
+            b['KnockbackVelocity'] = list(model.knockback_decay_ground(replay.vec(a, 'KnockbackVelocity'), self.cd, st[a['State']]))
         kbx, kby = replay.vec(b, 'KnockbackVelocity')
 
         # 3. position and collision
@@ -224,8 +239,24 @@ class Fighter:
             b['EcbData'] = dict(b['EcbData'], EcbBottomYOffset=0.0, FreezeEcbBottomTimer=ECB_FREEZE)
         else:
             b['EcbData'] = dict(b['EcbData'], EcbBottomYOffset=bot2, FreezeEcbBottomTimer=max(0, freeze - 1))
+        self._shield_hp(a, b)
         self.fr = b
         return b
+
+    def _shield_hp(self, a, b):
+        """UpdateShieldHP (RE H5): drain while shielding, regenerate otherwise. Replays:
+        it reads the state from before this frame's actions (a jump or attack out of
+        shield still drains), except that a release already counts; frozen in hitpause."""
+        if not SHIELD_HP or 'ShieldHP' not in b or b['HitpauseRemaining']: return
+        st = replay.state_names()
+        s, n = st[a['State']], st[b['State']]
+        hp = b['ShieldHP']
+        if n == 'ShieldRelease': hp += 1 / 30
+        elif s in ('Shield', 'ShieldStart'): hp -= 5 / 24
+        elif s == 'ShieldStun': hp -= 5 / 48 if n == 'ShieldStun' else 5 / 24
+        else: hp += 1 / 30
+        b['ShieldHP'] = min(50.0, hp)
+        if b.get('PerfectShieldTimer', 0) > 0: b['PerfectShieldTimer'] -= 1
 
     def _edge(self, x, y, side):
         f = self.stage.ground_under(x, y, tol=1.0)
@@ -252,6 +283,7 @@ class Fighter:
         rs_new = self._newest(attacks.RS)
         self.ctx.consume(ns)
         hd = states.hard_dir(buf) or (1 if inp['stick'][0] > 0 else -1)
+        if ns == 'ShieldStart': self.shield_pressed = bool(buf & states.SHIELD)   # perfect shield needs a press
         if ns in ('WalkTurn', 'RunTurn'): b['FacingDirection'] = -face
         elif ns == 'Dash' and s not in ('WalkTurn',): b['FacingDirection'] = hd
         if ns == 'Attack':

@@ -35,7 +35,12 @@ def _intangible(fr):
     return bool(w) and w[0] <= fr['StateTimer'] <= w[1]
 
 
-SHIELD = {'Shield', 'ShieldStart', 'ShieldStun', 'ShieldRelease'}
+SHIELD = {'Shield', 'ShieldStart', 'ShieldStun'}     # ShieldRelease takes normal hits (replays)
+SHIELD_HITS = True
+SHIELD_SHAPE = True
+SHIELD_SDI_TAP = {False: replay.BIT['LeftHard'], True: replay.BIT['RightHard']}   # RE P5 actions 4/5 (inferred): hard taps fit best
+SHIELD_SDI = 20                     # replays: SDI and ASDI on shield, x only
+SHIELD_HITPAUSE_MULT = 1.2          # replays: shield hitpause = floor(D * HitpauseMultiplier * 1.2)
 NO_LAUNCH = {'Pummel', 'PummelSpecial'}
 # Smash DI, fitted on replays (419/793 exits exact; the exact rule is pending RE):
 # the victim's position is frozen during hitpause and on the exit frame moves
@@ -133,6 +138,14 @@ class Match:
         then ASDI (30 x mult along the stick snapped to 8 directions)."""
         d = self.sdi.get(s); self.sdi[s] = None
         if d is None or self._deadzone(stick): return None
+        if d.get('shield'):
+            # RE P5: horizontal push of 20 by the stick, 40 if that direction was pressed
+            # within the 6-frame buffer; not scaled by SDIMultiplier; right wins
+            if abs(stick[0]) <= STICK_DEADZONE: return None
+            buf = self.f[s].ctx.buffered()
+            right = stick[0] > 0
+            tap = buf & SHIELD_SDI_TAP[right]
+            return ((1.0 if right else -1.0) * SHIELD_SDI * (2 if tap else 1), 0.0)
         m = math.hypot(*stick)
         dx = dy = 0.0
         if d['stored'] < 0:
@@ -163,6 +176,7 @@ class Match:
                 or b['HitData']['Attack'] != a['HitData']['Attack'] or self._group(s, b) != self._group(s, a):
             self.hit_by[s] = {}
             self.f[s].attack_hit = False
+            self.f[s].attack_hit_shield = False
 
     def _dup_bookkeeping(self, v, a, b):
         """HitData.Attack bookkeeping behind DuplicateAttackCount (RE Part 3): starting an
@@ -196,6 +210,8 @@ class Match:
                 a['KnockbackVelocity'] = [k * math.cos(r), k * math.sin(r)]
                 self._sdi_push(s, stick)
                 exit_sdi = self._sdi_exit(s, stick)
+            elif a['HitpauseRemaining'] == 1 and replay.state_names()[a['State']] == 'ShieldStun':
+                exit_sdi = self._sdi_exit(s, replay.inputs(inputs[s])['stick'])     # shield SDI (RE P5)
             if exit_sdi: self.f[s].offset = exit_sdi
             new[s] = self.f[s].step(inputs[s])
             self._attack_instance_reset(s, a, new[s])
@@ -252,15 +268,72 @@ class Match:
                 if v == s or v in self.hit_by[s]: continue
                 V = new[v]
                 if _intangible(V) or V['HitpauseRemaining']: continue
-                if st[V['State']] in SHIELD: continue           # shield hits: not modelled yet
+                shielding = st[V['State']] in SHIELD
+                if shielding and not SHIELD_HITS: continue
                 hb = geometry.hitboxes(A, self.char[s], prev=prev[s])
                 caps = geometry.hurtboxes(V, self.char[v])
+                if shielding and SHIELD_SHAPE: caps = caps + self._shield_caps(v, V)
                 if not hb or not caps: continue
                 hb = [h for h in hb if _groundedness_ok(h[3], V)]
                 touching = [h for h, g in zip(hb, geometry.gaps(hb, caps)) if g < 0]
-                if touching: found.append((s, v, touching))
-        for s, v, touching in found:
-            self._apply(s, v, touching, new[v])
+                if touching: found.append((s, v, touching, shielding))
+        for s, v, touching, shielding in found:
+            if shielding: self._apply_shield(s, v, touching, new[v])
+            else: self._apply(s, v, touching, new[v])
+
+    def _shield_caps(self, v, V):
+        """The 'Shield' hurtbox (RE P1): a sphere straight above the origin at
+        ShieldOffsetOverride (else half the ECB height), radius 0.63636 x ECB height x
+        ShieldSizeMultiplier. The body hurtboxes still count too."""
+        cd = self.cd[v]; h = cd['ECBDimensions'][1]
+        off = cd.get('ShieldOffsetOverride') or h / 2
+        r = 0.63636 * h * cd.get('ShieldSizeMultiplier', 1.0)
+        x, y = replay.pos(V)
+        c = (x, 0.0, y + off)
+        return [(c, c, r)]
+
+    def _apply_shield(self, s, v, touching, vprev):
+        """A hit on a shield (RE H5 ShieldHitbox, hitpause and perfect shield from replays)."""
+        A = self.f[s].fr; V = self.f[v].fr
+        st = replay.state_names()
+        name = attacks.current(A, self.char[s])[0]
+        (now, before, r, at, p) = touching[0]
+        adv = p.get('AdvancedOnHitProperties') or {}
+        D = p['Damage']
+        hp = max(3, min(24, math.floor(D * adv.get('HitpauseMultiplier', 1.0) * SHIELD_HITPAUSE_MULT
+                                       * adv.get('ShieldHitpauseMultiplier', 1.0) + 1e-9)))
+        if not p.get('BaseKnockback'): hp = 0                 # RE P6: no hitpause without base knockback
+        spm = adv.get('ShieldPushbackMultiplier', 1.0)
+        # perfect shield: early ShieldStart begun by a buffered press, or the 5-frame window after one
+        perfect = (st[V['State']] == 'ShieldStart' and V['StateTimer'] <= 3 and getattr(self.f[v], 'shield_pressed', False)) \
+            or V.get('PerfectShieldTimer', 0) > 0
+        if perfect:
+            V['PerfectShieldTimer'] = 5
+        else:
+            V['ShieldHP'] = V['ShieldHP'] - adv.get('ShieldDamageMultiplier', 1.0) * (0.045 * D + 0.68) * D
+        stun = max(adv.get('ExtraShieldStun', 0) + max(math.floor(0.8 * D), 1) + 1, 2)
+        if st[V['State']] == 'ShieldStun':
+            stun = max(stun, V['HitData']['ShieldStunDuration'] - V['StateTimer'])
+        d = 1.0 if replay.pos(V)[0] >= replay.pos(A)[0] else -1.0
+        if V['ShieldHP'] > 0:
+            V['KnockbackVelocity'] = [d * (D + 4) * spm, 0.0]
+            vv = replay.vec(V, 'Velocity'); V['Velocity'] = [vv[0] * 0.5, vv[1]]
+            if A['bGrounded']:
+                A['KnockbackVelocity'] = [-d * (0.75 * D + 1) * spm, 0.0]
+            av = replay.vec(A, 'Velocity')
+            if av[0] * d > 0: A['Velocity'] = [av[0] * (1 - 0.5 * spm), av[1]]
+        stick = replay.inputs(V)['stick']
+        sm = adv.get('SDIMultiplier', 1.0); am = adv.get('ASDIMultiplier', -1.0)
+        self.sdi[v] = dict(stored=-1 if self._deadzone(stick) else self._angle(stick), sdi=sm,
+                           asdi=sm if am == -1 else am, clamp_up=False, no_down=False, shield=True)
+        V['State'] = st.index('ShieldStun'); V['StateTimer'] = 0
+        V['HitData'] = dict(V['HitData'], ShieldStunDuration=stun)
+        V['HitpauseRemaining'] = hp; V['HitpauseDuration'] = hp
+        A['HitpauseRemaining'] = hp; A['HitpauseDuration'] = hp
+        self.hit_by[s][v] = int(at.get('CanRehitAfterXFrames') or 0)
+        self.f[s].attack_hit_shield = True
+        self.events.append(dict(frame=self.frame, attacker=s, victim=v, attack=name, hitbox=at['Name'],
+                                shield=True, perfect=perfect, hitpause=hp, stun=stun))
 
     def _apply(self, s, v, touching, vprev):
         A = self.f[s].fr; V = self.f[v].fr
@@ -363,6 +436,68 @@ def from_replay(frames_by_slot, char_by_slot, stage_key, start_record):
     return m, idx
 
 
+def shield_events(fb):
+    """Replay hits on shields: the defender enters hitpause in ShieldStun while the
+    other fighter is attacking. Yields dict(attacker, defender, i: defender index)."""
+    st = replay.state_names()
+    for v, F in fb.items():
+        o = [x for x in fb if x != v][0]; om = {y['_record']: j for j, y in enumerate(fb[o])}
+        for i in range(1, len(F)):
+            a, b = F[i - 1], F[i]
+            if not (b['HitpauseRemaining'] and not a['HitpauseRemaining'] and st[b['State']] == 'ShieldStun'): continue
+            j = om.get(b['_record'])
+            if j is None or st[fb[o][j]['State']] != 'Attack' or not fb[o][j]['HitpauseRemaining']: continue
+            yield dict(attacker=o, defender=v, i=i)
+
+
+def shield_score(files, character='loxodont', lead=6, tails=(10, 20)):
+    """From `lead` frames before each replay shield hit, simulate both fighters and
+    check the sim blocks it on the same frame with the same hitpause, shield stun and
+    shield HP, then how far each fighter is from the replay afterwards."""
+    import collections
+    from . import stage
+    st = replay.state_names()
+    c = collections.Counter(); err = collections.defaultdict(list); n = 0; miss = collections.Counter()
+    for f in files:
+        S = stage.stage_of(f)
+        fb = replay.load(f, character)
+        controlsmod.assign(f, fb, files, character)
+        chars = {s: character for s in fb}
+        for e in shield_events(fb):
+            V = fb[e['defender']]; i = e['i']
+            if i - lead < 8 or i + max(tails) >= len(V): continue
+            n += 1
+            m, idx = from_replay(fb, chars, S, V[i - lead]['_record'])
+            got = None
+            for k in range(1, lead + max(tails) + 1):
+                if any(idx[s] + k >= len(fb[s]) for s in fb): break
+                out = m.step({s: fb[s][idx[s] + k] for s in fb})
+                sev = [x for x in m.events if x.get('shield')]
+                if got is None and sev: got = (k, sev[0], copy.deepcopy(out[e['defender']]))
+                if k - lead in tails and got and got[0] == lead:
+                    for role in ('attacker', 'defender'):
+                        sl = e[role]
+                        err[(role, k - lead)].append(math.dist(replay.pos(out[sl]), replay.pos(fb[sl][idx[sl] + k])))
+                    c[f'same state +{k - lead}'] += out[e['defender']]['State'] == fb[e['defender']][idx[e['defender']] + k]['State']
+            if not got:
+                miss['no block'] += 1; continue
+            if got[0] != lead:
+                miss[f'frame {got[0] - lead:+d}'] += 1; continue
+            c['same frame'] += 1
+            r = V[i]; ev = got[1]; x = got[2]
+            c['hitpause'] += ev['hitpause'] == r['HitpauseRemaining']
+            c['stun'] += ev['stun'] == r['HitData']['ShieldStunDuration']
+            c['perfect'] += ev['perfect'] == (V[i - 1]['ShieldHP'] - r['ShieldHP'] < 1)
+            c['shield hp'] += abs(x['ShieldHP'] - r['ShieldHP']) < 0.05
+    sf = max(1, c['same frame'])
+    print(f'{n} replay shield hits from {lead} frames before: same frame {c["same frame"]} ({100 * c["same frame"] / max(1, n):.1f}%)  misses {dict(miss)}')
+    print('  of those: ' + '  '.join(f'{k} {100 * c[k] / sf:.1f}%' for k in ('hitpause', 'stun', 'perfect', 'shield hp')))
+    for t in tails:
+        print(f'  +{t}: defender same state {100 * c[f"same state +{t}"] / sf:.1f}%' + ''.join(
+            f'  {role} pos err median {sorted(err[(role, t)])[len(err[(role, t)]) // 2]:.1f} <1: {100 * sum(x < 1 for x in err[(role, t)]) / max(1, len(err[(role, t)])):.0f}%'
+            for role in ('attacker', 'defender') if err[(role, t)]))
+
+
 def score(files, character='loxodont', lead=6, tail=25, show=10):
     """From `lead` frames before each replay hit, simulate both fighters with the
     recorded inputs and check the sim lands the same hit, resolves it the same,
@@ -408,11 +543,12 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
                         if x2['State'] != r2['State'] or math.dist(replay.pos(x2), replay.pos(r2)) > 2:
                             drift.append(('att' if s2 == e['attacker'] else 'vic', st[r2['State']], st[x2['State']],
                                           round(math.dist(replay.pos(x2), replay.pos(r2)))))
-                if got is None and m.events:
-                    got = (k, m.events[0])
+                hev = [x for x in m.events if not x.get('shield')]
+                if got is None and hev:
+                    got = (k, hev[0])
                     if k == lead:
                         rd = fb[e['victim']][idx[e['victim']] + k]['HitData'].get('DuplicateAttackCount')
-                        c[f'dup {m.events[0].get("dup")} replay {rd}'] += 1
+                        c[f'dup {hev[0].get("dup")} replay {rd}'] += 1
                 if k == lead + 10 or k == lead + tail:
                     r = fb[e['victim']][idx[e['victim']] + k]; x = out[e['victim']]
                     if got and got[0] == lead:
@@ -468,4 +604,7 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
 if __name__ == '__main__':
     import sys
     from . import harness
-    score(harness.lox_dittos(), show=int(sys.argv[1]) if len(sys.argv) > 1 else 15)
+    if len(sys.argv) > 1 and sys.argv[1] == 'shield':
+        shield_score(harness.lox_dittos())
+    else:
+        score(harness.lox_dittos(), show=int(sys.argv[1]) if len(sys.argv) > 1 else 15)

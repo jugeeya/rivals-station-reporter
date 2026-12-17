@@ -1550,3 +1550,180 @@ Both fighters must pass:
 - **ParryStun:** true only from StateTimer 5 on.
 - Custom states 0x61/0x62 ask Lua.
 - Every other state defers to slot 0xac8 (0x146530650, likely `true`).
+
+---
+
+# Part 5: shield-hit geometry
+
+All of this is static analysis of the 1.8.2 exe copy. "CD" is the character
+data returned by slot 0x9b0. `H = CD.ECBDimensions.Y` (CD+0x468, the ECB
+height), `SSM = ShieldSizeMultiplier` (CD+0x588), and
+`SOO = ShieldOffsetOverride` (CD+0x58c).
+
+## P1. The shield is two extra hurtboxes
+
+TryInitialize (0x14673b680) appends two `RivalsHurtboxDefinition`s to the
+hurtbox list at 0x678. They use the same 2D-hurtbox path as Lua shapes, so
+they get the H1 rules: built from the **actor origin plus an offset**, depth
+(y) × 0.33, a strict `dist² < (r_hit + r_hurt)²`, and the swept hitbox
+capsule.
+
+```
+h  = (SOO != 0) ? SOO : 0.5*H          // centre height above the origin (z up)
+R0 = H * SSM
+"Shield":            NewSphere,  centre (0,0,h),               radius 0.63636*R0
+"Grabbable Shield":  NewCapsule, ends (0,0,h±0.105*R0),        radius 0.455*R0
+```
+
+- Default states are Unhitgrabbable (Shield) and Default (Grabbable Shield).
+  Both are inactive by default and marked temporary.
+- The offset has no x or y part. The shape is **centred above the origin**:
+  not on a bone, not shifted forward, and the same whichever way the
+  character faces.
+- **Radius:** 0.63636 · H · SSM. The visible shield uses 0.7 · H · SSM
+  (GetShieldRadiusVisible). GetShieldRadius returns 0.63636 · H · SSM.
+- **No ShieldHP scaling and no minimum size.** Nothing that reads ShieldHP
+  (0x2de0) touches hurtbox radii. The radius is fixed from H and SSM. The
+  visual sphere may shrink, but the hit-test sphere doesn't.
+- **Activation.** SetState, on entering the shield states, calls the
+  set-hurtbox-state-by-name function 0x146764270 (name, state, active):
+  - entering shield states: ("Shield", 5, active) and
+    ("Grabbable Shield", 5, active)
+  - other paths: the same pair with active = 0
+  - the Parry window turns "Grabbable Shield" off.
+- **Body hurtboxes still count.** ProcessHitboxes checks only
+  `GlobalHurtboxState == Shielding (5)` (set at ShieldStart entry). Then
+  **every** queued hit goes to ShieldHitbox, whether it came from a body
+  hurtbox, the Shield sphere or the Grabbable Shield capsule. The blockable
+  region is the **union** of the body capsules and the shield sphere and
+  capsule.
+- The queue is still deduped to one hitbox per attacker, keeping the lowest
+  HitboxID (Part 3). There is no max-knockback pick on shield.
+- **Lox example:** `h = 100` (the override), `R = 0.63636 · H · 1.1111`. With
+  H around 170 that gives R ≈ 120, so the sphere reaches z ≈ −20 to 220 and
+  about ±120 in x. Add the hitbox radius, and a low Dtilt hitbox can block
+  far out at ground height. Get the exact H from Lox's
+  `CD.ECBDimensions.Y`.
+
+## P2. Which positions the shield test uses
+
+- The shield shapes are **origin-based**: built at query time from the
+  current actor origin (the same pass as the body hurtboxes, 0x14685db50).
+  They don't follow the animation.
+- The hitbox is the usual swept capsule from HitboxLocationPrev to
+  HitboxLocation (H1).
+- **Why blocks can show one frame early:**
+  1. GlobalHurtboxState becomes 5, and both shield hurtboxes turn on,
+     **inside SetState on the ShieldStart entry frame** (StateTimer 0).
+     That's before that frame's hit query.
+  2. The swept hitbox covers last frame's position as well.
+  3. The sphere is much larger than the body.
+- **Why some near-body Nair/Uair hits may not register:** the usual H1
+  filters apply.
+  - The already-hit check (EntitiesHitDuringWindow, slot 0x170) means a
+    hitbox that touched the shield earlier in its window won't block again.
+  - The per-attacker dedupe means only the lowest-HitboxID hitbox is
+    processed.
+  - The body capsules are depth-squashed (y × 0.33) but the hitbox isn't
+    unless clamped. A hitbox that is off-plane in y can miss.
+
+## P3. Hitboxes that treat shields differently
+
+- **OnHitboxOverlap filter:**
+  - It has no "can't hit shield" flag. Hit responses (0) are filtered
+    exactly as on the body.
+  - **HitGrab (2)** against a hurtbox in state Shielding only passes if
+    that hurtbox is named **"Grabbable Shield"**. So command grabs can hit
+    the capsule.
+  - **Grab (1)** is rejected on states 1 and 4, but state 5 passes. Grabs
+    beat shield through the normal grab list.
+- **ShieldHitbox 0x1467384a0, special cases:**
+  - **Windbox (on-hit bIsWindbox, +0x92):** no damage, stun or hitpause.
+    The only effect is `KnockbackVelocity = (2 · speed · sign(cos angle), 0)`,
+    a horizontal shove.
+  - Pushback is halved for attack enums **FirstGetupAttack (0x20)** and
+    **FirstLedgeAttack (0x22)**. This corrects the "hit types 0x20/0x22" in
+    H5: they are getup and ledge attacks.
+  - An attacker with slot 0x190 true, probably a projectile or article,
+    scales the shield hitpause multiplier by **0.5**.
+- **Push-box note for S6:** the excluded attack enums 0x22/0x23 are
+  FirstLedgeAttack and LastLedgeAttack.
+
+## P4. Perfect shield
+
+```c
+if ((state == ShieldStart && StateTimer < 4 && Flag3 /*0x2f0c*/) || PerfectShieldTimer > 0)
+    perfect (no shield damage, PerfectShieldTimer = 5)
+```
+
+**Flag3 (int at 0x2f0c, wrapper 0x2ef0)** is written once in SetState when
+ShieldStart is entered, from the input buffer at 0x21e0:
+
+```c
+// Consume(action, window) = take a buffered press of 'action' from the last 'window' frames
+// Pressed(action, window) = was it pressed in the window
+...;  if (!Pressed(6, 3)) Consume(6, 6);
+if (!Pressed(0xe, 6))
+    Flag3 = Consume(0x12 /*shield press*/, 6);   // 1 only if a fresh shield press was buffered
+GlobalHurtboxState = Shielding;
+```
+
+- Flag3 is 1 only when ShieldStart was entered from a **shield-button press
+  buffered in the last 6 frames**.
+- If action 0xe was pressed in the last 6 frames, Flag3 isn't written.
+  Action 0xe is likely the parry/held-shield variant **(uncertain)**.
+- Holding shield into ShieldStart from another state has no buffered press,
+  so Flag3 = 0 and there is no perfect shield.
+- At hit time `StateTimer < 4` means frames 0–3 of ShieldStart. The flag
+  stays set for the rest of that ShieldStart.
+
+## P5. Shield SDI (UpdateHitpause 0x146742060, hitpause-exit branch)
+
+- On the frame hitpause ends, a defender in **ShieldStun** (0x4a) does
+  **not** get the normal SDI/ASDI (S1). It runs this instead:
+
+  ```c
+  dx = 0;
+  if (StickLeft())  dx = Pressed(4 /*left tap?*/, 6) ? -40 : -20;   // slot 0x840 → 0x146728c20(dir 0)
+  if (StickRight()) dx = Pressed(5 /*right tap?*/, 6) ?  40 :  20;  // slot 0x848 → 0x146728c20(dir 1)
+  if (dx == 0) skip;
+  target = (pos.x + dx, pos.y);
+  if (standing on a ground/platform component):
+      target.x = clamp(target.x, edgeLeft + 0.5, edgeRight - 0.5);  // never pushed off the ledge
+      sweep along the surface (0x1469522e0); use the hit point if blocked
+  SetPosition(target);
+  ```
+
+- **Constants:** 20 is the base and **40** applies when input action 4/5 (a
+  left/right press) was buffered in the last 6 frames. That is your
+  "+20 if re-armed".
+- The push is **horizontal only** and **not scaled by SDIMultiplier**. The
+  constants are hard-coded.
+- Right is checked after left, so it wins if both are held.
+- The left/right test is 0x146728c20(this, dir, 1, 0). It is a deadzone
+  test on stick x (not fully decoded).
+
+## P6. Shield hitpause
+
+ShieldHitbox calls `ApplyHitpause(hit, 100, m)` (0x14675ad20), which uses the
+shared hitpause formula 0x146701480:
+
+```c
+m = (ShieldHP > 0) ? ShieldHitpauseMultiplier(onhit+0x78) * 1.2 : 3.0;
+if (attacker->vt0x190()) m *= 0.5;                 // probably projectile/article
+// 0x146701480:
+if (Damage(onhit+0x08)==0 || BaseKnockback(onhit+0x0c)==0 || HitpauseMultiplier(onhit+0x2c)==0) return 0;
+if (attack in FirstThrow..LastThrow (0x1a-0x1d) or Pummels (0x1e-0x1f)) m *= 0.5;
+hp = floor(Damage * HitpauseMultiplier * m);       // cvtss2si(2x - 0.5) >> 1
+hp = clamp(hp, 3, 24);
+```
+
+- **1.2 is a constant inside ShieldHitbox**, not a global setting.
+- The floor applies to the **whole product including
+  ShieldHitpauseMultiplier**. `floor(D·HM·1.2)·SHM` is the same whenever
+  SHM = 1.
+- Clamp **[3, 24]**.
+- Damage is the **raw on-hit Damage int**, not charge-scaled.
+- A **hitbox with BaseKnockback 0** gives **0 hitpause**.
+- If the shield broke on this hit (ShieldHP ≤ 0), the multiplier is a flat
+  3.0.

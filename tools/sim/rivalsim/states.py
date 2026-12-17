@@ -41,7 +41,7 @@ HITSTUN_END = {'HitstunHeavy': 'Tumble', 'HitstunUp': 'Tumble', 'HitstunDown': '
 
 # What entering a state uses up from the input buffer.
 CONSUMES = {'JumpSquat': JUMPS, 'DoubleJump': JUMPS, 'DoubleJumpBackward': JUMPS, 'LedgeJumpStart': JUMPS,
-            'WallJumpSquat': JUMPS, 'Attack': ATTACKS, 'ShieldStart': SHIELD, 'AirDodge': SHIELD, 'WaveLand': SHIELD,
+            'WallJumpSquat': JUMPS, 'Attack': ATTACKS | B['Parry'], 'ShieldStart': SHIELD, 'AirDodge': SHIELD, 'WaveLand': SHIELD,
             'SpotDodge': SHIELD | B['DownHard'], 'RollForward': SHIELD | B['LeftHard'] | B['RightHard'],
             'RollBackward': SHIELD | B['LeftHard'] | B['RightHard'], 'LedgeRoll': SHIELD,
             'Dash': B['LeftHard'] | B['RightHard'], 'RunTurn': B['LeftHard'] | B['RightHard']}
@@ -89,7 +89,7 @@ def actionable_air(a, inp, buf, face):
     md = a['MovementData']
     if buf & JUMPS and md['DoubleJumpsPerformed'] < 1:
         return 'DoubleJump' + ('Backward' if inp['stick'][0] * face < 0 else '')
-    if buf & (ATTACKS & ~B['Grab']): return 'Attack'
+    if buf & (ATTACKS & ~B['Grab'] | B['Parry']): return 'Attack'      # Parry in the air is a Nair
     if buf & SHIELD and md['bHasAirDodge']: return 'AirDodge'
     return None
 

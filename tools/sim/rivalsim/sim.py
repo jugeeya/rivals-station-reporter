@@ -23,6 +23,7 @@ TECH_BUTTONS = B['Shield'] | B['Shield2'] | B['Shield3'] | B['Shield4'] | B['Par
 TECH_ROLL_STICK = 0.5
 KNOCKDOWN_ENABLED = True       # GameplayModifiers.KnockdownEnabled (on in these matches)
 BOUNCE_KEEP = 0.8
+TECH_CONSUMED = TECH_BUTTONS & ~B['Parry']     # a Parry press still Nairs out of tumble
 TECH_CONSUMES = {'Tumble', 'HitstunLight', 'HitstunMedium', 'HitstunHeavy', 'HitstunUp', 'HitstunDown',
                  'HitstunBounce', 'HitstunBounceLight'}
 WAVELAND_SNAP_ABOVE = 35
@@ -355,7 +356,7 @@ class Fighter:
         tech input used up."""
         self.ctx.push(a, b)
         if replay.state_names()[a['State']] in TECH_CONSUMES and not a.get('TechLockoutTimer') and b.get('TechLockoutTimer'):
-            for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~TECH_BUTTONS
+            for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~TECH_CONSUMED
 
     def _tech_input(self, a, b, fresh):
         """TechLockoutTimer (RE H4): a buffered Shield press with the timer at 0 sets it
@@ -367,7 +368,7 @@ class Fighter:
             t = TECH_LOCKOUT if late_hitpause else 2 * TECH_LOCKOUT
             if replay.state_names()[a['State']] in TECH_CONSUMES:
                 # in tumble/hitstun the press goes to the tech, not an air dodge
-                for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~TECH_BUTTONS
+                for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~TECH_CONSUMED
         b['TechLockoutTimer'] = max(0, t - 1)
 
     def _airdodge_vector(self, inp):

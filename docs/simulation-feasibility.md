@@ -487,3 +487,42 @@ in these matches. So:
 | Victim median position error 10 / 25 frames later | 0.0 / 6.4 |
 | 1-frame rollouts within 1 unit | 97.0% |
 | 60-frame rollouts | 68.9% no state divergence, 57.1% within 1 unit |
+
+## Update: Parry Nair, intangibility windows
+
+**Parry in the air is a Nair.**
+- A fresh Parry press while actionable in the air starts a Nair, in 63 of 64
+  replay cases. This includes acting out of hitstun.
+- The attack chooser already knew this, but the air action check never took
+  Parry as an attack input.
+- A Parry press is no longer used up by the tumble tech input.
+
+**Intangibility windows** replace "always intangible" for dodge-type states.
+These are measured from replay hits against hitbox overlaps that didn't hit
+(StateTimer on the hit frame):
+
+| State | Intangible frames |
+|---|---|
+| AirDodge | 2–17 (its slowdown window) |
+| SpotDodge | 1–18 |
+| Rolls | 2–18 |
+| Techs | 1–19 |
+| Getup rolls | 1–20 |
+| LedgeRoll | 1–29 |
+| Parry | 5–12 |
+
+- LedgeHang is hittable; LedgeGrab stays intangible.
+- The game keeps these in the state animation data, which RE couldn't reach.
+
+**Scores now**
+
+| | Result |
+|---|---|
+| Hits on the same frame | 88.5% (was 83.2%) |
+| No hit | 36 (was 57) |
+| Launch | 96.3% |
+| Victim 10 frames later | same state 92.7%, median position error 0.0 |
+| 60-frame rollouts | 69.2% no state divergence |
+
+The misses left are split between drift before the hit (49) and the hit test
+(28).

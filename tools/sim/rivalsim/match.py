@@ -19,9 +19,22 @@ import copy, math
 from . import ecb, replay, hits, geometry, attacks, chardata
 from .sim import Fighter
 
-INTANGIBLE = {'SpotDodge', 'RollForward', 'RollBackward', 'AirDodge', 'TechRollForward', 'TechRollBackward',
-              'TechGround', 'GetupRollForward', 'GetupRollBackward', 'LedgeGrab', 'LedgeHang', 'LedgeRoll',
-              'Respawn', 'Dead', 'Parry'}
+INTANGIBLE = {'LedgeGrab', 'Respawn', 'Dead'}
+# Intangible StateTimer ranges (inclusive, on the hit frame), from replay hits vs hitbox
+# overlaps that didn't hit. The game keeps these in per-state animation data (RE H2).
+INTANGIBLE_WINDOWS = {'AirDodge': (2, 17), 'SpotDodge': (1, 18), 'RollForward': (2, 18), 'RollBackward': (2, 18),
+                      'TechGround': (1, 19), 'TechRollForward': (1, 19), 'TechRollBackward': (1, 19),
+                      'GetupRollForward': (1, 20), 'GetupRollBackward': (1, 20), 'LedgeRoll': (1, 29),
+                      'Parry': (5, 12)}
+
+
+def _intangible(fr):
+    s = replay.state_names()[fr['State']]
+    if s in INTANGIBLE: return True
+    w = INTANGIBLE_WINDOWS.get(s)
+    return bool(w) and w[0] <= fr['StateTimer'] <= w[1]
+
+
 SHIELD = {'Shield', 'ShieldStart', 'ShieldStun', 'ShieldRelease'}
 NO_LAUNCH = {'Pummel', 'PummelSpecial'}
 # Smash DI, fitted on replays (419/793 exits exact; the exact rule is pending RE):
@@ -237,7 +250,7 @@ class Match:
             for v in self.slots:
                 if v == s or v in self.hit_by[s]: continue
                 V = new[v]
-                if st[V['State']] in INTANGIBLE or V['HitpauseRemaining']: continue
+                if _intangible(V) or V['HitpauseRemaining']: continue
                 if st[V['State']] in SHIELD: continue           # shield hits: not modelled yet
                 hb = geometry.hitboxes(A, self.char[s], prev=prev[s])
                 caps = geometry.hurtboxes(V, self.char[v])
@@ -358,7 +371,7 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
     SKIP = {'Uspecial', 'Nspecial', 'Fspecial', 'Dspecial', 'Pummel', 'PummelSpecial', 'Fthrow', 'Bthrow',
             'Uthrow', 'Dthrow', 'Grab', 'DashGrab', 'PivotGrab'}
     c = collections.Counter(); err = collections.defaultdict(list); bad = collections.Counter(); ex = []
-    diverge = collections.Counter(); cause = collections.Counter(); drifts = collections.Counter()
+    diverge = collections.Counter(); cause = collections.Counter(); drifts = collections.Counter(); geo = collections.Counter()
     for f in files:
         S = stage.stage_of(f)
         fb = replay.load(f, character)
@@ -407,6 +420,9 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
             if got is None:
                 c['no hit'] += 1; bad[('no hit', name, st[e['before']['State']])] += 1
                 cause[('no hit', 'drift' if drift else 'geometry')] += 1
+                if not drift:
+                    geo[(name, st[e['before']['State']])] += 1
+                    if len(ex) < 12: ex.append((f[-11:], e['hit_i'], name, st[e['before']['State']]))
                 if drift: drifts[drift[0][:3]] += 1
                 continue
             k, ev = got
@@ -414,6 +430,7 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
                 c['wrong frame'] += 1; bad[('frame %+d' % (k - lead), name)] += 1
                 cause[('early' if k < lead else 'late', 'drift' if drift else 'geometry')] += 1
                 if drift: drifts[drift[0][:3]] += 1
+
                 continue
             c['same frame'] += 1
             h = e['hit']
@@ -439,6 +456,8 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
     print('  victim state after the hit (frames after, replay, sim):')
     for k, v in diverge.most_common(show): print(f'  {v:4}  {k}')
     print('  misses by cause:', dict(cause))
+    for k, v in geo.most_common(show): print(f'  {v:4}  geometry miss {k}')
+    for x in ex: print('   ex', x)
     for k, v in drifts.most_common(show): print(f'  {v:4}  drift {k}')
     return c
 

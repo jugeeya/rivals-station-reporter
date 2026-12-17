@@ -38,6 +38,41 @@ class Stage:
             for k in p.get('LeftLedgeVertexIndices') or []: self.ledges.append((vs[k][0], vs[k][1], -1))
             for k in p.get('RightLedgeVertexIndices') or []: self.ledges.append((vs[k][0], vs[k][1], 1))
         self.blast = (d['SideBlastzoneXPos'], d['TopBlastzoneZPos'], d['BottomBlastzoneZPos'])
+        # walls: vertical-ish edges of solid platforms, as (x, y_low, y_high, facing)
+        # facing +1 = the wall's open side is to the right (blocks a fighter's left side)
+        self.walls = []; self.solids = []
+        for i, p in enumerate(d['PlatformData']):
+            if not p['Solid']: continue
+            loc = p.get('PlatformLocation') or [0.0, 0.0]
+            if isinstance(loc, dict): loc = [loc.get('X', 0.0), loc.get('Y', 0.0)]
+            vs = [(loc[0] + v[0], loc[1] + v[1]) for v in p['RelativeVertices']]
+            if len(vs) < 3: continue
+            self.solids.append(vs)
+            for k in range(len(vs)):
+                (ax, ay), (bx, by) = vs[k], vs[(k + 1) % len(vs)]
+                if abs(bx - ax) < 1e-3 * max(1.0, abs(by - ay)) and abs(by - ay) > 1:
+                    self.walls.append((ax, min(ay, by), max(ay, by), 1 if by < ay else -1))
+
+    def inside_solid(self, x, y):
+        for vs in self.solids:
+            c = False
+            for k in range(len(vs)):
+                (ax, ay), (bx, by) = vs[k], vs[(k + 1) % len(vs)]
+                if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay): c = not c
+            if c: return True
+        return False
+
+    def push_out_of_walls(self, x, y, half_w, side_h):
+        """ResolveECBLeft/Right (RE S4): if an ECB side point is in a wall, move the
+        origin so that side sits 0.1 outside the wall face. Returns the new x."""
+        py = y + side_h
+        for wx, y0, y1, facing in self.walls:
+            if not (y0 <= py <= y1): continue
+            if facing > 0 and x - half_w < wx <= x + half_w and self.inside_solid(x - half_w, py):
+                x = wx + 0.1 + half_w                 # left side point pushed out to the right
+            elif facing < 0 and x - half_w <= wx < x + half_w and self.inside_solid(x + half_w, py):
+                x = wx - 0.1 - half_w
+        return x
 
     def surface_at(self, x, f):
         ax, ay, bx, by = f[:4]

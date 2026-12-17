@@ -413,3 +413,77 @@ moves 21.2 per axis. It applies at any hitpause length.
 | Victim 10 frames later | median position error 0.7 (was 5.4), exact 50.8% |
 | Victim 25 frames later | median position error 15.8 (was 20.1) |
 | 60-frame rollouts | 68.9% no state divergence, 55.7% within 1 unit |
+
+## Update: ECB from bones, attack residuals
+
+**ECB bottom from bones.**
+- The geometry data now carries the 9 `EcbBones`, and `ecb.from_bones`
+  applies the RE rule: lowest bone, damped above half the ECB height, capped
+  at MaxEcbBottomYOffset.
+- It is exact in tumble and in most aerials (Nair, Uair, Fspecial,
+  Nspecial), and close in hitstun.
+- It is about 2 units low in Fall, AirDodge and Bair, probably animation
+  blending.
+- Backward double jump uses an animation we don't have; its ECB is about 25
+  units above `AN_Lox_DJump`.
+- So the sim uses bones for hitstun and tumble, and the learned median
+  elsewhere.
+- During hitpause the victim's ECB now follows its hitstun pose, as in the
+  replays.
+
+**What's left in attacks.** Attack frames are 97.7% exact one step ahead. Most
+of the rest is:
+- **Push-apart between grounded fighters**: 1.5 or 3.0 per frame within
+  about 115 units. The rule is unknown; it's queued for RE.
+- **Walls**: wall techs and wall jumps.
+- Throws.
+
+## Update: RE Part 4 (smash DI, heavy landings, push-apart, walls)
+
+**Smash DI** (UpdateHitpause, RE S1). Both pushes happen only on the
+hitpause exit frame:
+- **SDI:** 60 × SDIMultiplier along the raw stick. It only fires if the
+  stick is "armed": the angle stored at the hit is cleared once the stick
+  returns to the deadzone or moves 45°.
+- **ASDI:** 30 × ASDIMultiplier along the stick snapped to 8 directions.
+- Ftilt's sour hitbox has ASDI 1.5, which explains the 45-unit exits.
+- Result: the victim's median position error 10 frames after a hit fell to
+  0.0 (58.6% exact). 25 frames after, it fell from 16.5 to 6.4.
+- Still open: for a victim hit on the ground, a straight-down push sometimes
+  lands them and sometimes moves them not at all (the ground raycast). A
+  knockback-size rule for this made things worse.
+
+**Landing out of heavy hitstun** (slot 0xd90, RE S2). KnockdownEnabled is on
+in these matches. So:
+- Light/Medium hitstun landings can't tech.
+- Heavy and Down hitstun bounce only when the vertical knockback is below −40
+  with more than 30 frames left; otherwise the result is a tech or
+  KnockdownStart.
+- The bounce speed (about 0.8 × the fall speed) is fitted from a single
+  replay case.
+
+**Push-apart** (ResolvePushboxes, RE S6).
+- Grounded fighters within half the sum of their ECB widths (120 for Lox),
+  and within 50 vertically, each get 1.5 apart, clamped to ±3.
+- A fighter already moving away at 5 or more per frame isn't pushed.
+- Fighters are processed in slot order. The second fighter checks against the
+  first one's new position, so it usually gets 3.0.
+- This reproduces 99% of grounded replay frame pairs.
+
+**Walls** (ResolveECBLeft/Right, RE S4).
+- Solid platform polygons supply vertical wall edges.
+- If an ECB side point (half the ECB width out, at the RE side height) is
+  inside a wall, the origin is moved so that side sits 0.1 outside the face.
+- Velocity is kept.
+- Air-dodge one-step errors against walls are gone (2024 exact frames).
+
+**Scores now**
+
+| | Result |
+|---|---|
+| Hits on the same frame | 83.2% |
+| Launch | 96.4% |
+| Victim same state 10 / 25 frames later | 93.2% / 82.0% |
+| Victim median position error 10 / 25 frames later | 0.0 / 6.4 |
+| 1-frame rollouts within 1 unit | 97.0% |
+| 60-frame rollouts | 68.9% no state divergence, 57.1% within 1 unit |

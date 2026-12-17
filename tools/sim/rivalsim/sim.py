@@ -21,12 +21,15 @@ AIRDODGE_SNAP_DEG = 20
 TECH_LOCKOUT = 20
 TECH_BUTTONS = B['Shield'] | B['Shield2'] | B['Shield3'] | B['Shield4'] | B['Parry']
 TECH_ROLL_STICK = 0.5
+KNOCKDOWN_ENABLED = True       # GameplayModifiers.KnockdownEnabled (on in these matches)
+BOUNCE_KEEP = 0.8
 TECH_CONSUMES = {'Tumble', 'HitstunLight', 'HitstunMedium', 'HitstunHeavy', 'HitstunUp', 'HitstunDown',
                  'HitstunBounce', 'HitstunBounceLight'}
 WAVELAND_SNAP_ABOVE = 35
 AIRDODGE_WINDOWS = [2, 18, 28]   # window starts (StateTimer) for windows 1..3; 3 = gravity back
 AIRDODGE_UP_TRACE = 20           # moving up/still with StateTimer <= 3: trace 20 down (RE Q2)
 AIRDODGE_TRACE_X = 0
+WALLS = True
 AIRDODGE_SNAP_FIRST = False
 WAVELAND_SNAP_BELOW = -100
 WAVELAND_SNAP_X = 60            # frames the ECB bottom stays put after touching ground
@@ -206,6 +209,11 @@ class Fighter:
                 ny = self.stage.surface_at(nx, f)
         if st[b['State']] == 'Dash' and b['StateTimer'] == 0:
             b['MovementData'] = dict(b['MovementData'], InitialDashSpeed=vx)
+        if WALLS and self.stage.walls:
+            locked = bool(b['bGrounded']) or freeze > 1
+            bot_now = 0.0 if b['bGrounded'] else bot2
+            m = ecb.side_height(self.character, b, bot_now, locked)
+            nx = self.stage.push_out_of_walls(nx, ny, self.cd['ECBDimensions'][0] / 2, m)
         _set_pos(b, nx, ny)
         _set_vel(b, vx, vy)
         if b['bGrounded']:
@@ -297,9 +305,11 @@ class Fighter:
         elif s in ('AirDodge',):
             ns = 'WaveLand' if a['Window'] < 2 else 'Land'
         elif s in model.HITSTUN:
+            self.bounce = False
             ns = self._hitstun_landing(a, b, inp)
-            kb = replay.vec(b, 'KnockbackVelocity')
-            b['KnockbackVelocity'] = [kb[0], 0.0]
+            if not self.bounce:
+                kb = replay.vec(b, 'KnockbackVelocity')
+                b['KnockbackVelocity'] = [kb[0], 0.0]
         else:
             ns = 'Land'
         b['MovementData'] = md
@@ -307,23 +317,38 @@ class Fighter:
         self.ctx.consume(ns)
 
     def _hitstun_landing(self, a, b, inp):
-        """Landing while in hitstun. Light/Medium: CheckLanding 0x146713220 (RE H4);
-        the tumble states' knockdown/bounce branch wasn't traced, so it uses the same
-        tech test and otherwise KnockdownStart."""
+        """Landing in hitstun (CheckLanding 0x146713220 + slot 0xd90, RE H4/S2), with
+        GameplayModifiers.KnockdownEnabled on, as in these matches."""
         s = replay.state_names()[a['State']]
         r = max(a['HitData']['HitstunDuration'] - (a['StateTimer'] + 1), 0)
-        light = s in ('HitstunLight', 'HitstunMedium')
-        if r <= 0 and s != 'Tumble': return 'Land'
-        if b.get('TechLockoutTimer', 0) > TECH_LOCKOUT and b['HitData'].get('bCanTechGround', True) is not False:
-            d = inp['stick'][0] * b['FacingDirection']
-            if d >= TECH_ROLL_STICK: return 'TechRollForward'
-            if d <= -TECH_ROLL_STICK: return 'TechRollBackward'
-            return 'TechGround'
-        if light:
+        vy = replay.vec(a, 'KnockbackVelocity')[1]
+        if s in ('HitstunLight', 'HitstunMedium'):
+            if r <= 0: return 'Land'
+            if not KNOCKDOWN_ENABLED and self._can_tech(b):
+                return self._tech(inp, b)
             lag = max(8, min(r, 16))
             b['HitData'] = dict(b['HitData'], HitstunDuration=lag)
             return 'HitstunLand' if lag >= 16 else 'HitstunLandLight'
-        return 'KnockdownStart'
+        if self._can_tech(b): return self._tech(inp, b)
+        T, L = (-40.0, 30) if KNOCKDOWN_ENABLED else (-8.5, 15)
+        if s in ('HitstunHeavy', 'HitstunDown') and vy < T and r > L:
+            b['HitData'] = dict(b['HitData'], HitstunDuration=r)
+            kx = replay.vec(a, 'KnockbackVelocity')[0]
+            b['KnockbackVelocity'] = [kx, -BOUNCE_KEEP * vy]      # bounce speed: one replay case, ~0.8
+            self.bounce = True
+            return 'HitstunBounce' if r >= 61 else 'HitstunBounceLight'
+        if KNOCKDOWN_ENABLED: return 'KnockdownStart'
+        b['HitData'] = dict(b['HitData'], HitstunDuration=30)
+        return 'HitstunLand'
+
+    def _can_tech(self, b):
+        return b.get('TechLockoutTimer', 0) > TECH_LOCKOUT and b['HitData'].get('bCanTechGround', True) is not False
+
+    def _tech(self, inp, b):
+        d = inp['stick'][0] * b['FacingDirection']
+        if d >= TECH_ROLL_STICK: return 'TechRollForward'
+        if d <= -TECH_ROLL_STICK: return 'TechRollBackward'
+        return 'TechGround'
 
     def warm(self, a, b):
         """Replay a recorded frame pair into the input buffer, including presses the

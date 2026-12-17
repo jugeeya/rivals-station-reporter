@@ -91,6 +91,7 @@ def build(character, export_dir):
         for h in att.get('HitboxAttributes') or []:
             for k in ('BoneName', 'OffsetBoneName', 'InitialInterpolationBoneName'):
                 if h.get(k): bones.add(h[k])
+    bones |= set(chardata.character(character).get('EcbBones') or [])      # the ECB reads these (RE Q1)
     bones = sorted(b for b in bones if b in idx)
     anims = {}
     adir = os.path.join(export_dir, 'anims')

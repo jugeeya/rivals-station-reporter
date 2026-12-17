@@ -1153,3 +1153,400 @@ true combos with the same move.
 
 The hitstun-landing path through slot 0xd90 (= 0x146723b60) and the exact SDI
 rule were **not traced**; I ran out of time.
+
+---
+
+# Part 4: SDI, hitstun landing, hitstun ECB, walls, throws
+
+All of this is static analysis of the 1.8.2 exe copy.
+
+## S1. Smash DI (UpdateHitpause 0x146742060)
+
+### Where it runs
+
+- UpdateHitpause runs every frame while HitpauseRemaining (value 0x65c) > 0.
+  Each frame it first decrements HitpauseRemaining.
+- **While frames remain**, it only does collision (0x146731e90: platforms and
+  ResolveECBBottomHitpause) and the wall-tech check. **There is no SDI
+  movement on these frames.**
+- **On the frame HitpauseRemaining reaches 0**, it applies two separate
+  displacements, **SDI** and then **ASDI**. Both are positional teleports
+  through SetPosition (slot 0x898), not velocity.
+- There is **no per-push accumulation**. The only per-frame work is an
+  "armed" check on the stored stick angle (below). So a victim gets at most
+  one SDI of 60 and one ASDI of 30 per hitpause.
+- The only other readers of the multipliers are ApplyKnockbackFromHitbox and
+  0x14671ee10. That pair is a trajectory predictor, a kill check with a margin
+  of `30·ASDI + 60·SDI + 14`; it doesn't move the victim.
+
+### The two multipliers
+
+SetLastHitboxData reads them from the hitbox's advanced on-hit properties:
+- **SDIMultiplier** (+0x4c) is stored at 0x1e70 (wrapper 0x1e38).
+- **ASDIMultiplier** (+0x50) is stored at 0x1e30 (wrapper 0x1df8). If
+  ASDIMultiplier is −1, SDIMultiplier is used instead.
+- Both are forced to 0 when the victim is Thrown by its grab partner, and in
+  ApplyKnockbackFromThrow. So **throws have no SDI or ASDI**.
+
+### The "fresh stick" arm (HitpauseJoystickAngle, value 0x204c)
+
+There is one stored angle per stick: left stick at 0x204c, right stick
+(HitpauseRightStickAngle) at 0x213c. These are integer degrees, with −1
+meaning "none". Every hitpause frame, before anything else:
+
+```c
+if (stored >= 0) {
+    if (StickInDeadzone()                                   // slot 0x838 (per-axis)
+        || sq((int)(stored - (int)cur_angle_deg)) >= 2025)  // moved >= 45 degrees, NO wraparound
+        stored = -1;
+}
+```
+
+- `cur_angle_deg` is `atan2` in degrees, rounded to 0.01 and wrapped to
+  [0, 360).
+- There is no wraparound in the difference, so going from 350° to 10° counts
+  as a 340° move and also disarms.
+- **What sets the angle at hit time was not found.** No direct reference to
+  0x2030/0x204c writes anything except −1 (the constructor and the reset
+  above). The replay behaviour, where a stick held from before the hit gets
+  no 60, implies it is set to the current stick angle when hitpause starts,
+  or −1 if the stick is neutral. **(inferred)**
+
+### Step 1: SDI, on the last hitpause frame
+
+```c
+if (RightStickAngle == -1 && !RightStickInDeadzone)      dir = normalize(right stick);
+else if (JoystickAngle == -1 && !LeftStickInDeadzone)    dir = normalize(left stick);
+else dir = (0,0);
+// CPUs (slot 0xc18) at some levels get (0,0) instead
+if (!FUN_146728b10(0) /* probably "on ground", uncertain */ && bWasHitWhileGrounded && KnockbackVelocity.y <= 0 && ConsecutiveGroundedWeakHits < 10)
+    dir.y = min(dir.y, 0);       // the ASDI dir gets the same clamp
+d = dir * (60 * SDIMultiplier);
+if (|d.x| > 1e-4 || |d.y| > 1e-4) {
+    p = ECBBottomPoint + d;                  // GetECBPosition(mode 4)
+    if (d.y < 0) p = GroundRaycast(ECBBottom -> p) hit point, if any;
+    sdi_dy = p.y - ECBBottom.y;              // vertical distance actually moved
+    SetPosition(p.x, p.y - EcbBottomYOffset);
+}
+```
+
+- The SDI direction is the **raw normalised stick, not quantised**. The
+  stick itself may already be notched by the input layer.
+- It needs the stick to be **armed** (stored angle −1).
+- Its magnitude is 60 × SDIMultiplier.
+
+### Step 2: ASDI, same frame, right after SDI
+
+The direction is the **current** stick (right stick first if it is out of its
+deadzone, else the left stick), quantised to 8 directions:
+
+```c
+a = round(angle_deg / 45) * 45;
+dir = a==0 ? (1,0) : a==90 ? (0,1) : a==180 ? (-1,0) : a==270 ? (0,-1) : (cos a, sin a);
+```
+
+Diagonals give 0.7071 × 30 = 21.2 per axis. ASDI does **not** need arming,
+so a stick held through hitpause still gets it.
+
+```c
+d = dir * (30 * ASDIMultiplier);
+if (dir.y < 0 && !bWasHitWhileGrounded && <stick magnitude == 0 path>)   // rarely true for humans
+    d.y = min(d.y - 0.5*sdi_dy, 0);
+p = ECBBottom + d;
+if (dir.y < -0.3) p = GroundRaycast hit point, if any;   // and fires an event (id 15)
+SetPosition(p.x, p.y - EcbBottomYOffset);
+```
+
+The ground clamp from step 1 also applies: when hit on the ground, `dir.y`
+is capped at 0.
+
+### Order on that frame
+
+1. hitstun DI (ChangeKnockbackWithDI)
+2. SDI
+3. ASDI
+4. leave hitpause
+
+### Checks against the replay observations
+
+| Observation | Explanation |
+|---|---|
+| Neutral, then pressed during hitpause | SDI 60 + ASDI 30 = **90** ✓ |
+| Held stick (not re-armed) | ASDI only = **30** ✓ |
+| Diagonal | 21.2 per axis ✓ |
+| `(0, −45)` with down held, hitpause 4 | Either the stick briefly read in the deadzone (which disarms it), or the move has a multiplier of 0.5 on one of SDI/ASDI. Check that hitbox's SDIMultiplier and ASDIMultiplier. |
+| `(63.5, −42.6)` | Also not 30/60 × unit; points to per-hitbox multipliers. |
+| `(0, −60)` with the stick held sideways | Probably **not SDI** (see below). |
+
+**Hitpause movement drag.** This is very likely the source of the `(0, −60)`
+case and other odd residuals. At the start of every hitpause frame, while the
+victim is in hitstun and FUN_146739580 is true:
+
+```
+pos = Attacker.pos + (HitpauseMovementOffsetFromHost.x * facing, .y) * HitpauseMovementStrength
+```
+
+- HitpauseMovementOffsetFromHost is at 0x1c50/0x1c58; HitpauseMovementStrength
+  is a float at 0x1cd0.
+- These come from the hitbox's HitpauseMovementType, OffsetFromHost and
+  Strength (on-hit +0x34/+0x38/+0x48).
+- Multi-hit moves drag the victim toward a point fixed to the attacker. This
+  is independent of the stick.
+
+### Other per-frame hitpause logic in the same function
+
+- **TechLockoutTimer:** if it is 0 and the shield/tech input is pressed
+  (button 0x12, or 0xd/0x11 for alternate binds), set it to **40** if fewer
+  than 2 hitpause frames have elapsed, else **20**.
+- **Attacker hitfall:** if the attacker presses input 6 during its own
+  hitpause while falling, each victim's remaining hitstun is multiplied by
+  HitfallHitstunMultiplier.
+
+## S2. Hitstun landing (CheckLanding 0x146713220 → slot 0xd90 = 0x146723b60)
+
+### When slot 0xd90 runs
+
+CheckLanding sends every grounded hitstun state **except**
+HitstunLight/HitstunMedium (covered in Part 2) to slot 0xd90. That includes
+HitstunHeavy, Up, Down, Bounce, Tumble, CeilingBounce, WallBounce and the
+knockdown hurt states.
+
+Definitions:
+- `r = max(HitstunDuration − StateTimer, 0)`
+- `vy = KnockbackVelocity.y` (value 0x2898)
+- `hitGrounded = bWasHitWhileGrounded && vy < 0`. A spike on a grounded
+  victim counts as "landing on frame 1".
+
+### The rule in slot 0xd90
+
+1. **Tech.** Only if `!hitGrounded`, CanTech is set and TechLockoutTimer > 20.
+   The result is TechRollForward (0x50) if forward is held, TechRollBackward
+   (0x51) if back is held, else TechGround (0x4f). There is no
+   KnockdownEnabled check here.
+2. **Bounce.** All of these must hold:
+   - the state is **HitstunHeavy (0x21) or HitstunDown (0x23)** only
+   - flag 0x2ed4 == 0
+   - `vy < T`, where T = **−8.5** (or −40 when KnockdownEnabled)
+   - `r > L`, where L = **15** (or 30 when KnockdownEnabled), or
+     `StateTimer == 1 && hitGrounded`
+
+   Then:
+   - HitstunDuration = r
+   - CanTech = 1
+   - the state is **HitstunBounce** (0x1b) if `r ≥ 61`, else
+     **HitstunBounceLight** (0x1c)
+   - the bounce effect plays
+
+   The upward bounce velocity comes from the state's own logic (not traced).
+3. **Otherwise:**
+   - with KnockdownEnabled: **KnockdownStart** (0x2f).
+   - without it: **HitstunDuration = 30**, state **HitstunLand** (0x1d). That
+     is a flat 30-frame landing, actionable per the state's own rules.
+     IsInHitstun is true only for its first 15 frames.
+
+```c
+bool hitGrounded = bWasHitWhileGrounded && KBvel.y < 0;
+if (!hitGrounded && CanTech && TechLockoutTimer > 20) { tech roll/ground; return; }
+T = KnockdownEnabled ? -40 : -8.5;  L = KnockdownEnabled ? 30 : 15;
+if ((state==HitstunHeavy||state==HitstunDown) && flag2ed4==0 && KBvel.y < T &&
+    (r > L || (StateTimer==1 && hitGrounded))) {
+    HitstunDuration = r; CanTech = 1; SetState(r < 61 ? HitstunBounceLight : HitstunBounce);
+} else if (KnockdownEnabled) SetState(KnockdownStart);
+else { HitstunDuration = 30; SetState(HitstunLand); }
+```
+
+### Settings referenced
+
+- **KnockdownEnabled** is `GameplayModifiers.KnockdownEnabled`, at match
+  settings +0x8f0 (GameplayModifiers is at +0x898).
+- **Correction to Part 2:** the "tech enabled globally" condition in the
+  Light/Medium landing is actually `KnockdownEnabled == false`.
+- **Correction to Part 2:** the "flat 8 under a game-mode setting" is
+  `GameplayModifiers.FloorhugSetting == 7` (+0x914).
+
+### Other CheckLanding cases
+
+- **Shield landing (state 0x46):** clears CanTech and goes to KnockdownStart.
+- **AirDodge landing** (0x01, with 0x8fc < 2): goes to state 0x5d. If it
+  happens within 4 frames, a timer at 0x2e80 is set to 1.
+
+## S3. ECB in hitstun
+
+- **There is no hitstun-specific ECB rule.**
+- UpdateECB (0x146741d30) runs every frame, including during hitpause, via
+  UpdateCharacterMeshLite at the start of the hitpause collision function. It
+  takes the lowest and highest of the ECB bones (Head_M, Chest_M, Root_M,
+  elbows, knees, plus character extras) relative to the origin.
+- Hitstun animations, especially tumbling ones with mesh rotation, put the
+  lowest bone 30–57 units above the origin. So the ECB bottom sits that high,
+  only damped above half height: `lo' = half + (lo − half)/2`, capped at
+  MaxEcbBottomYOffset.
+- The bottom is locked to 0 only when grounded, or when
+  FreezeEcbBottomTimer > 0.
+- **The origin snap is two steps:**
+  1. EcbBottomCollision sets `origin.y = floor + 0.01 − EcbBottomYOffset`, so
+     the origin lands below the floor line by the bottom offset.
+  2. Then grounded → locked → bottom 0, and the origin is snapped onto the
+     floor (grounded locking, plus the 15-frame freeze set on landing).
+- Model it with the **bone-based bottom from the hitstun animation**, or a
+  per-hitstun-state median. Don't use a fixed offset near 0.
+
+## S4. Walls and ECB sides
+
+### Order (ResolveECB 0x1466f8590)
+
+- If `vy ≥ −EcbRadius`: **Sides → Top → Bottom**.
+- If falling faster than that: **Bottom → Sides → Top**.
+- **Sides** (0x1466f9330): when facing right, ResolveECBRight then Left;
+  otherwise Left then Right.
+
+### Side points
+
+GetECBPosition modes:
+
+| Mode | Point |
+|---|---|
+| 1 | Left side point, `origin + (−EcbWidth/2, m)` |
+| 2 | Right side point, `origin + (+EcbWidth/2, m)` |
+| 4 | Bottom |
+
+Here `m` is the side height from Part 1: `m = clamp(top − 10, …)`, between
+`bottom + 1` and `cap` (70 when locked, else half height). EcbWidth is
+`CD.ECBDimensions.X` (CD+0x460). There are no bones for the sides; only the
+height `m` follows the bones.
+
+### ResolveECBLeft (0x1466f8f80); Right is the mirror
+
+1. **Trigger:** the left point L is inside solid geometry (movement-component
+   slot 0x1b0), **or** a ray from the right point R to L hits a wall. A
+   moving fighter can't tunnel through a wall narrower than its ECB.
+2. **Find the wall face:** cast from `(L.x + 200, L.y)` back to L. If it hits
+   at H, the wall's surface is at H.
+3. **Room check:** cast from `H − (hit offset)` to `(H.x + EcbRadius, H.y)`.
+   If that ray is blocked (no room), do nothing.
+4. **Otherwise push out:**
+
+   ```
+   origin.x += (H.x + 0.1) − L.x
+   origin.y += H.y − L.y        (≈ 0)
+   ```
+
+5. If `Velocity.x < 0` (moving into the wall), call **HitWall** (slot 0xa08).
+   For characters this **only records the wall entity index** (0x1928/0x1990,
+   GetLeft/RightWallEntityIndex) for walljump and cling logic.
+
+**Velocity is not zeroed.** The character keeps its velocity and is pushed
+back to `wall + 0.1` every frame. The visible effect is that the fighter
+stops at the wall while vx stays.
+
+### For the sim
+
+Each frame after movement:
+
+```
+if ECB side point is past the wall plane:
+    origin.x = wall_x ± (EcbWidth/2 + 0.1)
+```
+
+Leave vx unchanged. Wall bounce and wall tech in hitstun are separate
+(0x14670f880, Part 2).
+
+## S5. Throws and DuplicateAttackCount (ApplyKnockbackFromThrow 0x14670d2a0)
+
+```c
+Dup = (LastHitboxPlayerIndex == thrower.PlayerIndex && victim.HitData.Attack == thrower.CurrentAttack)
+      ? Dup + 1 : 0;
+HitData.Attack = thrower.CurrentAttack;
+LastHitboxPlayer/Index/... = thrower;  SDI = ASDI = 0;
+PrevAttackInstance(0x1b5c) = thrower.AttacksPerformed;
+```
+
+- Unlike hits, there is **no new-attack-instance test**.
+- Entering Grabbed already set Dup to −1. Grabbed and GrabbedHurt don't clear
+  HitData.Attack, but pummels overwrite it with the pummel attack.
+- So a throw usually gives **0**. It gives Dup+1 only when the victim's last
+  recorded attack is that same throw by the same player, for example a
+  regrab and the same throw in a chain.
+
+## S6. Push-apart between fighters (ResolvePushboxes 0x146732f80)
+
+### When it runs
+
+- **Frame start (slot 0x770, 0x146739f40).** Each entity's per-frame cache
+  is reset, including the push value at 0x2790 (set to 0, valid flag 0x2794
+  set to 1). This runs for every entity before anyone moves.
+- **Movement step (0x14670d810), per fighter in entity order:**
+  1. compute this frame's velocity
+  2. `ResolvePushboxes(self)`
+  3. `SetPosition(pos + Velocity(slot 0x160) + (push, 0))`
+
+  The push is a pure **x offset added to the position for that frame**. It
+  isn't velocity and it doesn't persist.
+
+### The push-box
+
+The push-box is **not bones**. It is the ECB width plus a fixed height band.
+For self S and each other fighter O:
+
+```c
+if (S.IsPushboxActive() && O.IsPushboxActive()) {          // slot 0xaa0 = 0x146729300
+    dx = S.pos.x - O.pos.x;  dy = S.pos.y - O.pos.y;        // origins (movement comp slot 0x18)
+    if (|dx| < (S.CD.ECBDimensions.X + O.CD.ECBDimensions.X) * 0.5   // CD+0x460 = EcbWidth
+        && |dy| < 50) {
+        dir = (S.x > O.x) ? +1 : -1;
+        if (dx == 0) dir = tie-break on slot 0x168 (probably prev x), then player index;
+        if ( dir * S.Velocity.x < 5) S.push = clamp(S.push + 1.5*dir, -3, 3);
+        if (-dir * O.Velocity.x < 5) O.push = clamp(O.push - 1.5*dir, -3, 3);
+    }
+}
+```
+
+- The trigger distance is half the **sum of the two ECB widths**, which is
+  character-dependent. That is your ~115.
+- `|dy| < 50` means both fighters must be about level.
+- Each side is skipped if that fighter is **already moving away at ≥ 5 per
+  frame**.
+- Velocity is the value at 0x898. It includes walk/dash velocity but not
+  KnockbackVelocity.
+
+### Why 1.5 versus 3.0
+
+Every call pushes **both** fighters, and the calls happen inside each
+fighter's movement step. With A processed before B:
+
+1. A's step runs `Resolve(A)`: A gets +1.5, B gets −1.5. A moves with
+   **1.5**.
+2. B's step runs `Resolve(B)` against A's *new* position. If they still
+   overlap, B gets another −1.5, for **−3.0**. A's extra +1.5 arrives after
+   A has already moved, and it is wiped at the next frame start.
+
+So **the first-processed fighter moves 1.5 and the second moves 3.0**. The
+second moves only 1.5 if A's move took them out of range, or if B's own call
+is gated by velocity. The processing order is probably entity/player order
+**(uncertain)**.
+
+### Where the 30–50% comes from
+
+- the ≥ 5 move-away velocity gate
+- the |dy| < 50 band
+- the state gate below
+- the shifting overlap after the first fighter moves
+
+The 2.2 case isn't a sum of 1.5 steps. It is likely the push combined with a
+later ECB, wall or teeter clamp **(unexplained)**.
+
+### IsPushboxActive (0x146729300)
+
+Both fighters must pass:
+- **Grounded** (movement-component slot 0x180). This is why it never happens
+  with an airborne opponent.
+- **False** in Dead, GetupRollF/B, **Grabbed, GrabbedHurt**, HitstunLand,
+  HitstunLandLight, KnockdownHurt, PlatDrop, Respawn, RollF/B, ShieldBreak,
+  SpotDodge, TechRollF/B, **Thrown**.
+- False in the ledge states LedgeGrab, LedgeHang, LedgeJumpStart, LedgeRoll
+  and LedgeStand (LedgeJump is allowed).
+- False in Attack when the attack enum is 0x22 or 0x23 (two specific
+  attacks; not resolved).
+- **ParryStun:** true only from StateTimer 5 on.
+- Custom states 0x61/0x62 ask Lua.
+- Every other state defers to slot 0xac8 (0x146530650, likely `true`).

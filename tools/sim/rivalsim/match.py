@@ -16,7 +16,7 @@ Each frame:
 Rules come from replays and docs/re-findings.md; see hits.resolve.
 """
 import copy, math
-from . import replay, hits, geometry, attacks, chardata
+from . import ecb, replay, hits, geometry, attacks, chardata
 from .sim import Fighter
 
 INTANGIBLE = {'SpotDodge', 'RollForward', 'RollBackward', 'AirDodge', 'TechRollForward', 'TechRollBackward',
@@ -30,8 +30,11 @@ NO_LAUNCH = {'Pummel', 'PummelSpecial'}
 # stick for each fresh push (stick crossing SDI_THRESHOLD from inside) during hitpause.
 DUP_RULE = True             # DuplicateAttackCount DI bonus (RE H7 + Part 3)
 PRIORITY_MAX_K = False      # one hitbox per attacker: the lowest HitboxID (RE Part 3); max-K only between attackers
+HITPAUSE_ECB = True
 SDI_OCTANTS = True
 SDI_OCTANT_PUSH = False     # counting octant changes as pushes made things worse
+STICK_DEADZONE = 0.2875
+SDI_GROUND_KBY = 0.0          # off: a "no down-SDI under 20 KB" rule broke more landings than it fixed
 SDI_EXIT = 30.0
 SDI_PUSH = 60.0
 SDI_THRESHOLD = 0.8
@@ -81,6 +84,9 @@ class Match:
         b['InputHistory'] = copy.deepcopy(input_frame['InputHistory'])
         fresh = F.ctx.push(a, b)
         b['HitpauseRemaining'] = a['HitpauseRemaining'] - 1
+        if HITPAUSE_ECB and not b['bGrounded'] and b['EcbData']['FreezeEcbBottomTimer'] <= 0:
+            # the mesh is posed (and the ECB updated) during hitpause too
+            b['EcbData'] = dict(b['EcbData'], EcbBottomYOffset=ecb.bottom(F.character, b))
         F._tech_input(a, b, fresh)
         F.fr = b
         return b
@@ -92,23 +98,38 @@ class Match:
         if SDI_OCTANTS: a = round(a / (math.pi / 4)) * (math.pi / 4)
         return math.cos(a), math.sin(a)
 
+    @staticmethod
+    def _deadzone(stick):
+        return abs(stick[0]) < STICK_DEADZONE and abs(stick[1]) < STICK_DEADZONE
+
+    @staticmethod
+    def _angle(stick):
+        return int(round(math.degrees(math.atan2(stick[1], stick[0])) % 360))
+
     def _sdi_push(self, s, stick):
+        """Per hitpause frame (UpdateHitpause, RE S1): the stick angle stored at the hit
+        is cleared ("armed") once the stick returns to the deadzone or moves 45 degrees."""
         d = self.sdi.get(s)
-        if d is None: return
-        m = math.hypot(*stick); pm = math.hypot(*d[1])
-        changed = pm < SDI_THRESHOLD or (SDI_OCTANT_PUSH and self._sdi_dir(stick) != self._sdi_dir(d[1]))
-        if m >= SDI_THRESHOLD and changed:
-            ux, uy = self._sdi_dir(stick)
-            d[2] = (d[2][0] + SDI_PUSH * ux, d[2][1] + SDI_PUSH * uy)
-        d[1] = stick
+        if d is None or d['stored'] < 0: return
+        if self._deadzone(stick) or (d['stored'] - self._angle(stick)) ** 2 >= 2025:
+            d['stored'] = -1
 
     def _sdi_exit(self, s, stick):
+        """Last hitpause frame: SDI (60 x mult along the raw stick, armed sticks only),
+        then ASDI (30 x mult along the stick snapped to 8 directions)."""
         d = self.sdi.get(s); self.sdi[s] = None
-        if d is None: return None
-        dx, dy = d[2]; m = math.hypot(*stick)
-        if d[0] >= SDI_MIN_HITPAUSE and m >= SDI_THRESHOLD:
-            ux, uy = self._sdi_dir(stick)
-            dx += SDI_EXIT * ux; dy += SDI_EXIT * uy
+        if d is None or self._deadzone(stick): return None
+        m = math.hypot(*stick)
+        dx = dy = 0.0
+        if d['stored'] < 0:
+            ux, uy = stick[0] / m, stick[1] / m
+            if d['clamp_up']: uy = min(uy, 0.0)
+            if d['no_down']: uy = max(uy, 0.0)
+            dx += SDI_PUSH * d['sdi'] * ux; dy += SDI_PUSH * d['sdi'] * uy
+        ux, uy = self._sdi_dir(stick)
+        if d['clamp_up']: uy = min(uy, 0.0)
+        if d['no_down']: uy = max(uy, 0.0)
+        dx += SDI_EXIT * d['asdi'] * ux; dy += SDI_EXIT * d['asdi'] * uy
         return (dx, dy)
 
     def _group(self, s, fr):
@@ -169,9 +190,43 @@ class Match:
                 if n > 0:
                     if n == 1: del self.hit_by[s][v]
                     else: self.hit_by[s][v] = n - 1
+        if PUSH_APART: self._push_apart(prev, new)
         self._hits(prev, new)
         self.frame += 1
         return {s: self.f[s].fr for s in self.slots}
+
+    def _pushbox_active(self, fr):
+        st = replay.state_names()[fr['State']]
+        if not fr['bGrounded'] or fr['HitpauseRemaining'] or st in NO_PUSHBOX: return False
+        if st == 'ParryStun' and fr['StateTimer'] < 5: return False
+        return True
+
+    def _push_apart(self, prev, new):
+        """ResolvePushboxes (RE S6). Each fighter, in entity order, checks against the
+        other just before moving: both get 1.5 apart (clamped to +-3) unless already
+        moving away at >= 5. The first fighter has moved by the time the second checks,
+        so the second usually ends up with 3.0 and the first with 1.5."""
+        order = sorted(self.slots, reverse=PUSH_ORDER_REVERSED)
+        if len(order) != 2: return
+        push = {s: 0.0 for s in order}
+        pos = {s: list(replay.pos(prev[s])) for s in order}
+        for i, me in enumerate(order):
+            o = order[1 - i]
+            A, O = new[me], new[o]
+            if self._pushbox_active(A) and self._pushbox_active(O):
+                dx = pos[me][0] - pos[o][0]; dy = pos[me][1] - pos[o][1]
+                w = (self.cd[me]['ECBDimensions'][0] + self.cd[o]['ECBDimensions'][0]) * 0.5
+                if abs(dx) < w and abs(dy) < PUSH_DY:
+                    d = 1.0 if dx > 0 else -1.0
+                    if d * replay.vec(A, 'Velocity')[0] < PUSH_AWAY_SPEED:
+                        push[me] = max(-3.0, min(3.0, push[me] + PUSH_STEP * d))
+                    if -d * replay.vec(O, 'Velocity')[0] < PUSH_AWAY_SPEED:
+                        push[o] = max(-3.0, min(3.0, push[o] - PUSH_STEP * d))
+            # `me` moves now (its push is final); later pushes to it are wiped next frame
+            if push[me]:
+                p = list(new[me]['_SimulatedOrSpectatedPosition']); p[0] += push[me]
+                new[me]['_SimulatedOrSpectatedPosition'] = p
+            pos[me] = list(replay.pos(new[me]))
 
     def _hits(self, prev, new):
         st = replay.state_names()
@@ -224,7 +279,15 @@ class Match:
         if name in NO_LAUNCH:
             V['HitpauseRemaining'] = hp
             return
-        self.sdi[v] = [hp, replay.inputs(V)['stick'], (0.0, 0.0)]
+        adv = p.get('AdvancedOnHitProperties') or {}
+        sm = adv.get('SDIMultiplier', 1.0); am = adv.get('ASDIMultiplier', -1.0)
+        stick = replay.inputs(V)['stick']
+        self.sdi[v] = dict(stored=-1 if self._deadzone(stick) else self._angle(stick),
+                           sdi=sm, asdi=sm if am == -1 else am,
+                           clamp_up=bool(vprev['bGrounded']) and res['launch'][1] <= 0,
+                           # replays: a grounded victim launched up by less than this can't
+                           # SDI down (the ground raycast from the ECB bottom stops it)
+                           no_down=bool(vprev['bGrounded']) and 0 < res['launch'][1] < SDI_GROUND_KBY)
         V['State'] = st.index(res['state']); V['StateTimer'] = 0
         V['Window'] = 0; V['WindowTimer'] = 0
         V['HitpauseRemaining'] = hp; V['HitpauseDuration'] = hp
@@ -249,6 +312,17 @@ def _in_hitstun(fr):
     if s in _HITSTUN: return True
     if s in _HALF_HITSTUN: return fr['StateTimer'] < (fr['HitData'].get('HitstunDuration') or 0) / 2
     return False
+
+
+PUSH_APART = True
+PUSH_ORDER_REVERSED = False
+PUSH_STEP = 1.5
+PUSH_DY = 50.0
+PUSH_AWAY_SPEED = 5.0
+NO_PUSHBOX = {'Dead', 'GetupRollForward', 'GetupRollBackward', 'Grabbed', 'GrabbedHurt', 'HitstunLand',
+              'HitstunLandLight', 'KnockdownHurt', 'PlatDrop', 'Respawn', 'RollForward', 'RollBackward',
+              'ShieldBreak', 'SpotDodge', 'TechRollForward', 'TechRollBackward', 'Thrown',
+              'LedgeGrab', 'LedgeHang', 'LedgeJumpStart', 'LedgeRoll', 'LedgeStand'}
 
 
 def _groundedness_ok(attrs, victim):

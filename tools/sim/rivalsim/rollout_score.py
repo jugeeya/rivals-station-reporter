@@ -3,7 +3,7 @@ H frames with the recorded inputs and compare state and position.
 Windows that contain hits/grabs/deaths in the recording are skipped (those need
 the opponent)."""
 import collections, sys
-from . import harness, replay, sim, stage
+from . import harness, replay, sim, stage, controls
 
 SKIP = ('Hitstun', 'Flinch', 'Grabbed', 'Thrown', 'Knockdown', 'Dead', 'Respawn', 'Tech', 'Shield', 'Parry',
         'Ledge', 'Wall', 'Getup', 'Tumble', 'HitstunLand')
@@ -19,7 +19,8 @@ def score(files, character, horizons=(1, 5, 10, 30, 60), every=37, show=0):
     first_div = collections.Counter(); ex = []; vdiv = collections.Counter()
     for f in files:
         S = stage.stage_of(f)
-        for slot, fr in replay.load(f, character).items():
+        fb = replay.load(f, character); controls.assign(f, fb, files, character)
+        for slot, fr in fb.items():
             for i in range(10, len(fr) - H - 1, every):
                 if not clean(fr, i, H, st): continue
                 out = sim.rollout(fr, i, H, character, S)

@@ -7,7 +7,7 @@ simulation from any recorded frame.
 """
 import copy
 import math
-from . import replay, model, states, attacks, ecb, stage as stagemod
+from . import replay, model, states, attacks, ecb, stage as stagemod, controls as controlsmod
 
 B = replay.BIT
 FLAG = {'CanAerialDrift': 1 << 0, 'DisableGravity': 1 << 13, 'PreventFastfalls': 1 << 23}
@@ -55,8 +55,9 @@ def _set_vel(fr, vx, vy):
 
 class Fighter:
     """Simulation state for one fighter beyond the frame dict: the input buffer."""
-    def __init__(self, frame, character, stage_key):
+    def __init__(self, frame, character, stage_key, controls=None):
         self.fr = copy.deepcopy(frame)
+        self.controls = controls or controlsmod.DEFAULT
         self.cd = __import__('rivalsim.chardata', fromlist=['x']).character(character)
         self.character = character
         self.stage = stagemod.Stage(stage_key)
@@ -121,6 +122,7 @@ class Fighter:
     def step(self, input_frame):
         """Advance one frame. `input_frame` supplies InputHistory (a recorded
         frame, or one built by a script)."""
+        controlsmod.current = self.controls
         a = self.fr
         b = copy.deepcopy(a)
         b['InputHistory'] = copy.deepcopy(input_frame['InputHistory'])
@@ -493,7 +495,7 @@ class Fighter:
 def rollout(frames, start, n, character, stage_key):
     """Simulate n frames from recorded frame `start` using the recorded inputs.
     Returns the list of simulated frames (aligned with frames[start+1:])."""
-    f = Fighter(frames[start], character, stage_key)
+    f = Fighter(frames[start], character, stage_key, controlsmod.infer(frames, character))
     # warm the input buffer with the frames before start
     for a, b in zip(frames[max(0, start - 7):start], frames[max(0, start - 6):start + 1]):
         f.warm(a, b)

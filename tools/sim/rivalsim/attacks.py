@@ -41,6 +41,7 @@ def movement(w, key):
 
 # ---- which attack an input starts
 from . import replay as _r
+from . import controls
 _B = _r.BIT
 HARD = _B['LeftHard'] | _B['RightHard'] | _B['UpHard'] | _B['DownHard']
 RS = _B['RSLeft'] | _B['RSRight'] | _B['RSUp'] | _B['RSDown']
@@ -73,12 +74,15 @@ def choose(state, grounded, inp, buf, face, hard_recent=0, rs_newest=None):
     d = stick_dir(sx, sy, face)
     if rs_newest is not None: buf = (buf & ~RS) | rs_newest
     ds = stick_dir(sx, sy, face, SPECIAL_DEAD, SPECIAL_VBIAS)
+    ctl = controls.current
     if not grounded or state == 'JumpSquat':
         if buf & _B['Special']: return SPECIAL[ds], ds == 'B'
         r = rs_dir(buf, face)
-        if r: return AIR[r], False
-        if buf & _B['Grab']: return 'Zair', False
-        if not buf & _B['Attack'] and buf & _B['Parry']: return 'Nair', False
+        if r: return (SPECIAL[r], r == 'B') if ctl.right_stick == 'Special' else (AIR[r], False)
+        if not buf & _B['Attack']:
+            # forced air Grab/Parry: neutral whatever the stick says
+            for btn in ('Grab', 'Parry'):
+                if buf & _B[btn] and ctl.air_action(btn) in ('Nair', 'Nspecial'): return ctl.air_action(btn), False
         return AIR[d], False
     if state.startswith('Ledge'):
         return ('LedgeSpecial' if buf & _B['Special'] else 'LedgeAttack'), False
@@ -90,7 +94,10 @@ def choose(state, grounded, inp, buf, face, hard_recent=0, rs_newest=None):
         return ('DashGrab' if run else 'Grab'), False
     if buf & _B['Strong']: return STRONG[d], d == 'B'
     r = rs_dir(buf, face)
-    if r: return ('DAttack' if run and r == 'F' else TILT[r]), False
-    if hard_recent and d != 'N': return STRONG[d], d == 'B'
+    if r:
+        if ctl.right_stick in ('Strong', 'Adaptive'): return STRONG[r], r == 'B'
+        if ctl.right_stick == 'Special': return SPECIAL[r], r == 'B'
+        return ('DAttack' if run and r == 'F' else TILT[r]), False
+    if ctl.tap_strong and hard_recent and d != 'N': return STRONG[d], d == 'B'
     if run and d == 'F': return 'DAttack', False
     return TILT[d], False

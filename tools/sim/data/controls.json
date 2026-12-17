@@ -1,0 +1,24 @@
+{
+ "_comment": "Control settings per player display name, from their tag (ControlSettings in Rivals2_PlayerTagSaveSlot.sav). Players not listed are inferred from replays.",
+ "jugeeya": {
+  "bAutoWalk": false,
+  "bDoubleTapDash": false,
+  "bDpadMovement": false,
+  "RightStickSetting": "ERivalsRightStickSetting::Attack",
+  "AirGrabSetting": "ERivalsAirGrabParrySetting::Nspecial",
+  "AirParrySetting": "ERivalsAirGrabParrySetting::Nair",
+  "ItemTossSetting": "ERivalsItemTossSetting::Grab",
+  "bTapJumpEnabled": false,
+  "bTapStrongEnabled": false,
+  "bTapWalljumpEnabled": false,
+  "bAutoShorthopAerial": false,
+  "bDiAssist": true,
+  "bDisableAirdodgeInTumble": false,
+  "bDisableItemPickupWithAttacks": false,
+  "bOnlyDashAttackWhenHoldingForward": true,
+  "RollSetting": "ERivalsRollSetting::RightStickOnly",
+  "bWavedashAssist": false,
+  "AirdodgeCardinalRoundingAngle": 20.0,
+  "HoldToTaunt": false
+ }
+}

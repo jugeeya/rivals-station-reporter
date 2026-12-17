@@ -526,3 +526,52 @@ These are measured from replay hits against hitbox overlaps that didn't hit
 
 The misses left are split between drift before the hit (49) and the hit test
 (28).
+
+## Update: per-player control settings
+
+Replays record inputs as game actions (Attack, Parry, Grab, RSLeft…). The
+player's control settings, saved per tag as ControlSettings in
+`Rivals2_PlayerTagSaveSlot.sav`, decide what those actions do. Replays don't
+carry these settings: the replay schema has no control-settings field, only
+ruleset ones (DriftDiSetting, FloorhugSetting, TiltCancelSetting,
+WhifflagSetting).
+
+`rivalsim/controls.py` adds a `Controls` object per fighter, using the save's
+own field names:
+
+| Setting | Values | Default |
+|---|---|---|
+| right_stick | Attack / Strong / Special / Adaptive / Reverse | Strong |
+| air_grab, air_parry | Nair / Nspecial / Airdodge / None | Airdodge, Nspecial |
+| tap_jump | on/off | off |
+| tap_strong | on/off | off |
+| auto_shorthop_aerial | on/off | off |
+| disable_airdodge_in_tumble | on/off | off |
+| only_dash_attack_forward | on/off | on |
+| roll | Default / LeftStickOnly / RightStickOnly / DoubleShieldLock | Default |
+| airdodge_rounding | angle | 20 |
+
+Some of these are not used by the sim yet: tap_jump, auto_shorthop_aerial,
+disable_airdodge_in_tumble, roll and airdodge_rounding.
+
+Where the settings come from:
+- `data/controls.json` holds a player's tag settings when they're known
+  (jugeeya's JUGZ! tag).
+- Otherwise the settings are inferred from what that player's presses did,
+  pooled across all their replays. For example, Zhura: tap strong on, right
+  stick Attack, no air Parry or Grab evidence.
+
+The game's defaults differ from dragdown in one place: Air Grab defaults to
+Airdodge, not Nair.
+
+What the sim now uses:
+- Air Grab and Air Parry are forced neutral moves.
+- Right-stick mode applies on the ground and in the air.
+- Tap strong is per player. Before this, every fighter had tap strong.
+- A Grab press that drops from the ledge is used up. It was firing as a
+  buffered Nspecial during jugeeya's ledge dashes.
+
+Scores are unchanged, because the old hardcoded behaviour happened to match
+these two players: state machine 200,287 of 201,995 frames (was 200,285),
+match hits 88.5%. The change matters for other players and for scripted
+fighters, which now get the game defaults unless they're given settings.

@@ -16,7 +16,7 @@ Each frame:
 Rules come from replays and docs/re-findings.md; see hits.resolve.
 """
 import copy, math
-from . import ecb, replay, hits, geometry, attacks, chardata
+from . import ecb, replay, hits, geometry, attacks, chardata, controls as controlsmod
 from .sim import Fighter
 
 INTANGIBLE = {'LedgeGrab', 'Respawn', 'Dead'}
@@ -62,11 +62,12 @@ def _decel_multiplier(angle):
 
 
 class Match:
-    def __init__(self, frames, characters, stage_key, warm=None):
+    def __init__(self, frames, characters, stage_key, warm=None, controls=None):
         """frames: {slot: starting frame}; characters: {slot: name}; warm: {slot: [frames
-        before start]} to fill the input buffers."""
+        before start]} to fill the input buffers; controls: {slot: controls.Controls}."""
         self.slots = sorted(frames)
-        self.f = {s: Fighter(frames[s], characters[s], stage_key) for s in self.slots}
+        controls = controls or {}
+        self.f = {s: Fighter(frames[s], characters[s], stage_key, controls.get(s)) for s in self.slots}
         self.char = dict(characters)
         self.cd = {s: chardata.character(characters[s]) for s in self.slots}
         # EntitiesHitDuringWindow (RE H2): victim -> frames until it can be hit again
@@ -357,7 +358,8 @@ def from_replay(frames_by_slot, char_by_slot, stage_key, start_record):
     from the 7 frames before. Returns (match, {slot: index of start frame})."""
     idx = {s: next(i for i, x in enumerate(F) if x['_record'] == start_record) for s, F in frames_by_slot.items()}
     warm = {s: frames_by_slot[s][max(0, i - 7):i] for s, i in idx.items()}
-    m = Match({s: frames_by_slot[s][i] for s, i in idx.items()}, char_by_slot, stage_key, warm)
+    ctl = {s: controlsmod.infer(F, char_by_slot[s]) for s, F in frames_by_slot.items()}
+    m = Match({s: frames_by_slot[s][i] for s, i in idx.items()}, char_by_slot, stage_key, warm, ctl)
     return m, idx
 
 
@@ -375,6 +377,7 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
     for f in files:
         S = stage.stage_of(f)
         fb = replay.load(f, character)
+        controlsmod.assign(f, fb, files, character)
         if len(fb) != 2: continue
         chars = {s: character for s in fb}
         recmap = {s: {x['_record']: i for i, x in enumerate(F)} for s, F in fb.items()}

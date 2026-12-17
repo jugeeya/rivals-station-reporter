@@ -9,7 +9,7 @@ Input notes (from the replays): InputsPressed is a 6-slot ring of presses
 that have NOT been consumed; a press used on the frame it happens is cleared
 at once, so presses are rebuilt from InputsDown edges plus the ring."""
 import collections
-from . import replay
+from . import replay, controls
 
 B = replay.BIT
 JUMPS = B['Jump'] | B['FullHop'] | B['ShortHop']
@@ -40,11 +40,12 @@ HITSTUN_END = {'HitstunHeavy': 'Tumble', 'HitstunUp': 'Tumble', 'HitstunDown': '
                'HitstunMedium': 'Fall', 'HitstunLight': 'Fall', 'HitstunBounceLight': 'Fall'}
 
 # What entering a state uses up from the input buffer.
-CONSUMES = {'JumpSquat': JUMPS, 'DoubleJump': JUMPS, 'DoubleJumpBackward': JUMPS, 'LedgeJumpStart': JUMPS,
-            'WallJumpSquat': JUMPS, 'Attack': ATTACKS | B['Parry'], 'ShieldStart': SHIELD, 'AirDodge': SHIELD, 'WaveLand': SHIELD,
+CONSUMES = {'JumpSquat': JUMPS, 'DoubleJump': JUMPS | B['Grab'], 'DoubleJumpBackward': JUMPS | B['Grab'], 'LedgeJumpStart': JUMPS,
+            'WallJumpSquat': JUMPS, 'Attack': ATTACKS | B['Parry'], 'ShieldStart': SHIELD, 'AirDodge': SHIELD | B['Parry'] | B['Grab'], 'WaveLand': SHIELD,
             'SpotDodge': SHIELD | B['DownHard'], 'RollForward': SHIELD | B['LeftHard'] | B['RightHard'],
             'RollBackward': SHIELD | B['LeftHard'] | B['RightHard'], 'LedgeRoll': SHIELD,
-            'Dash': B['LeftHard'] | B['RightHard'], 'RunTurn': B['LeftHard'] | B['RightHard']}
+            'Dash': B['LeftHard'] | B['RightHard'], 'RunTurn': B['LeftHard'] | B['RightHard'],
+            'Fall': B['Grab']}      # a ledge drop by Grab uses the press up
 
 class Ctx:
     """Input buffer for one fighter: fresh presses of the last BUFFER frames,
@@ -89,7 +90,14 @@ def actionable_air(a, inp, buf, face):
     md = a['MovementData']
     if buf & JUMPS and md['DoubleJumpsPerformed'] < 1:
         return 'DoubleJump' + ('Backward' if inp['stick'][0] * face < 0 else '')
-    if buf & (ATTACKS & ~B['Grab'] | B['Parry']): return 'Attack'      # Parry in the air is a Nair
+    if buf & (ATTACKS & ~B['Grab']): return 'Attack'
+    # Grab and Parry in the air do what the player's control settings say
+    for btn in ('Grab', 'Parry'):
+        if buf & B[btn]:
+            act = controls.current.air_action(btn)
+            if act == 'AirDodge':
+                if md['bHasAirDodge']: return 'AirDodge'
+            elif act: return 'Attack'
     if buf & SHIELD and md['bHasAirDodge']: return 'AirDodge'
     return None
 
@@ -239,6 +247,8 @@ def statescore(files, cd, character='loxodont', show=0):
     ok = tot = 0; conf = collections.Counter(); ex = collections.defaultdict(list)
     for f, slot, fr in harness.frames(files, character):
         ctx = Ctx()
+        name = controls.players_in(f).get(slot)
+        controls.current = controls.player(name, files, character) if name else controls.infer(fr, character)
         for a, b in zip(fr, fr[1:]):
             fresh = ctx.push(a, b)
             if b['HitpauseRemaining'] or a['HitpauseRemaining']: continue

@@ -30,10 +30,12 @@ NO_LAUNCH = {'Pummel', 'PummelSpecial'}
 # stick for each fresh push (stick crossing SDI_THRESHOLD from inside) during hitpause.
 DUP_RULE = True             # DuplicateAttackCount DI bonus (RE H7 + Part 3)
 PRIORITY_MAX_K = False      # one hitbox per attacker: the lowest HitboxID (RE Part 3); max-K only between attackers
+SDI_OCTANTS = True
+SDI_OCTANT_PUSH = False     # counting octant changes as pushes made things worse
 SDI_EXIT = 30.0
 SDI_PUSH = 60.0
 SDI_THRESHOLD = 0.8
-SDI_MIN_HITPAUSE = 4
+SDI_MIN_HITPAUSE = 0          # replays: exit SDI applies even at hitpause 3
 
 
 def _decel_multiplier(angle):
@@ -70,7 +72,7 @@ class Match:
                 self.last_hit[v] = (o[0], attacks.attack_enum()[hd['Attack']], self.dup[v], 0 if same_swing else -1)
         for s, prev in (warm or {}).items():
             for a, b in zip(prev, prev[1:] + [frames[s]]):
-                self.f[s].ctx.push(a, b)
+                self.f[s].warm(a, b)
 
     # ------------------------------------------------------------------
     def _freeze(self, s, input_frame):
@@ -83,12 +85,21 @@ class Match:
         F.fr = b
         return b
 
+    @staticmethod
+    def _sdi_dir(stick):
+        """Smash DI direction: the stick snapped to the nearest of 8 directions."""
+        a = math.atan2(stick[1], stick[0])
+        if SDI_OCTANTS: a = round(a / (math.pi / 4)) * (math.pi / 4)
+        return math.cos(a), math.sin(a)
+
     def _sdi_push(self, s, stick):
         d = self.sdi.get(s)
         if d is None: return
-        m = math.hypot(*stick)
-        if m >= SDI_THRESHOLD and math.hypot(*d[1]) < SDI_THRESHOLD:
-            d[2] = (d[2][0] + SDI_PUSH * stick[0] / m, d[2][1] + SDI_PUSH * stick[1] / m)
+        m = math.hypot(*stick); pm = math.hypot(*d[1])
+        changed = pm < SDI_THRESHOLD or (SDI_OCTANT_PUSH and self._sdi_dir(stick) != self._sdi_dir(d[1]))
+        if m >= SDI_THRESHOLD and changed:
+            ux, uy = self._sdi_dir(stick)
+            d[2] = (d[2][0] + SDI_PUSH * ux, d[2][1] + SDI_PUSH * uy)
         d[1] = stick
 
     def _sdi_exit(self, s, stick):
@@ -96,7 +107,8 @@ class Match:
         if d is None: return None
         dx, dy = d[2]; m = math.hypot(*stick)
         if d[0] >= SDI_MIN_HITPAUSE and m >= SDI_THRESHOLD:
-            dx += SDI_EXIT * stick[0] / m; dy += SDI_EXIT * stick[1] / m
+            ux, uy = self._sdi_dir(stick)
+            dx += SDI_EXIT * ux; dy += SDI_EXIT * uy
         return (dx, dy)
 
     def _group(self, s, fr):
@@ -272,7 +284,7 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
     SKIP = {'Uspecial', 'Nspecial', 'Fspecial', 'Dspecial', 'Pummel', 'PummelSpecial', 'Fthrow', 'Bthrow',
             'Uthrow', 'Dthrow', 'Grab', 'DashGrab', 'PivotGrab'}
     c = collections.Counter(); err = collections.defaultdict(list); bad = collections.Counter(); ex = []
-    diverge = collections.Counter()
+    diverge = collections.Counter(); cause = collections.Counter(); drifts = collections.Counter()
     for f in files:
         S = stage.stage_of(f)
         fb = replay.load(f, character)
@@ -293,11 +305,19 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
             if any(start not in recmap[s] for s in fb): continue
             if any(fb[s][recmap[s][start]]['HitpauseRemaining'] for s in fb): continue
             m, idx = from_replay(fb, chars, S, start)
-            got = None
+            got = None; drift = []
             for k in range(1, lead + tail + 1):
                 ins = {s: fb[s][idx[s] + k] for s in fb if idx[s] + k < len(fb[s])}
                 if len(ins) < 2: break
                 out = m.step(ins)
+                if k == lead - 1:
+                    # did either fighter already drift before the hit frame?
+                    drift = []
+                    for s2 in fb:
+                        r2 = fb[s2][idx[s2] + k]; x2 = out[s2]
+                        if x2['State'] != r2['State'] or math.dist(replay.pos(x2), replay.pos(r2)) > 2:
+                            drift.append(('att' if s2 == e['attacker'] else 'vic', st[r2['State']], st[x2['State']],
+                                          round(math.dist(replay.pos(x2), replay.pos(r2)))))
                 if got is None and m.events:
                     got = (k, m.events[0])
                     if k == lead:
@@ -311,10 +331,16 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
                         if x['State'] != r['State']: diverge[(k - lead, st[r['State']], st[x['State']])] += 1
             c['events'] += 1
             if got is None:
-                c['no hit'] += 1; bad[('no hit', name, st[e['before']['State']])] += 1; continue
+                c['no hit'] += 1; bad[('no hit', name, st[e['before']['State']])] += 1
+                cause[('no hit', 'drift' if drift else 'geometry')] += 1
+                if drift: drifts[drift[0][:3]] += 1
+                continue
             k, ev = got
             if k != lead:
-                c['wrong frame'] += 1; bad[('frame %+d' % (k - lead), name)] += 1; continue
+                c['wrong frame'] += 1; bad[('frame %+d' % (k - lead), name)] += 1
+                cause[('early' if k < lead else 'late', 'drift' if drift else 'geometry')] += 1
+                if drift: drifts[drift[0][:3]] += 1
+                continue
             c['same frame'] += 1
             h = e['hit']
             c['damage'] += abs(ev['victim'] == e['victim'] and m.f[e['victim']].fr is not None and
@@ -338,7 +364,8 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
     for k, v in bad.most_common(show): print(f'  {v:4}  {k}')
     print('  victim state after the hit (frames after, replay, sim):')
     for k, v in diverge.most_common(show): print(f'  {v:4}  {k}')
-    for k in sorted(x for x in c if str(x).startswith('dup')): print(f'  {c[k]:4}  {k}')
+    print('  misses by cause:', dict(cause))
+    for k, v in drifts.most_common(show): print(f'  {v:4}  drift {k}')
     return c
 
 

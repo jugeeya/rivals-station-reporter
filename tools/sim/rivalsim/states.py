@@ -145,9 +145,15 @@ def next_state(a, inp, cd, b, ctx, fresh):
             return 'Land'
         if s in HITSTUN_END:
             if t >= a['HitData']['HitstunDuration'] - 1:
-                return actionable_air(a, inp, buf, face) or HITSTUN_END[s]
+                return actionable_air(a, inp, buf & ~SHIELD, face) or HITSTUN_END[s]
             return s
-        if s in AIR_FREE:
+        if s == 'Tumble':
+            # out of tumble a held shield is a tech; the air dodge comes on release
+            n = actionable_air(a, inp, buf & ~SHIELD, face)
+            if n: return n
+            if a['InputHistory']['InputsDown'] & SHIELD and not inp['down'] & SHIELD and a['MovementData']['bHasAirDodge']:
+                return 'AirDodge'
+        elif s in AIR_FREE:
             n = actionable_air(a, inp, buf, face)
             if n: return n
         if s in AIR_TIMED:

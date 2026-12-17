@@ -372,3 +372,44 @@ as charging a strong:
 |---|---|---|
 | 1 frame | 97.1% | 95.9% |
 | 60 frames | 67.8% | 53.9% |
+
+## Update: air dodge, tumble, smash DI
+
+**Air dodge** now follows the windows seen in the replays and the RE notes:
+
+| Window | Frames | Movement |
+|---|---|---|
+| 0 | 2 | full speed |
+| 1 | 16 | slows by AirDodgeFriction along the vector |
+| 2 | 10 | stopped |
+| 3 | from frame 28 | gravity returns |
+
+- The floor check runs every frame at the new position, not only on frame 0.
+  It catches a floor up to 100 above, so a dodge carried past a stage edge
+  from below snaps up onto it the frame it crosses.
+- Landing in window 0 or 1 is a WaveLand; later it is a Land.
+- One-step accuracy inside air dodge went from 1252 to 1877 exact frames. The
+  remaining errors are mostly walls, which aren't modelled.
+
+**Tumble**
+- A shield press that starts the tech timer is used up by the tech.
+- The air dodge out of tumble comes when shield is *released*. This matched
+  10/10 cases, with no false dodges.
+
+**Smash DI** snaps the stick to the nearest of 8 directions, so a diagonal
+moves 21.2 per axis. It applies at any hitpause length.
+- This is what makes grounded victims hit with weak upward knockback land at
+  once when they hold down-forward.
+- The exact push rule is still a fit. Pushes are counted from neutral only;
+  counting direction changes made things worse.
+- The replays also show a 45-unit straight-down exit and some vertical
+  residuals that don't fit the rule. These are flagged for RE.
+
+**Scores now**
+
+| | Result |
+|---|---|
+| Hits on the same frame | 82.6% |
+| Victim 10 frames later | median position error 0.7 (was 5.4), exact 50.8% |
+| Victim 25 frames later | median position error 15.8 (was 20.1) |
+| 60-frame rollouts | 68.9% no state divergence, 55.7% within 1 unit |

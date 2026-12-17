@@ -6,6 +6,7 @@ can be compared field by field with a recorded one, and a script can start a
 simulation from any recorded frame.
 """
 import copy
+import math
 from . import replay, model, states, attacks, ecb, stage as stagemod
 
 B = replay.BIT
@@ -20,7 +21,13 @@ AIRDODGE_SNAP_DEG = 20
 TECH_LOCKOUT = 20
 TECH_BUTTONS = B['Shield'] | B['Shield2'] | B['Shield3'] | B['Shield4'] | B['Parry']
 TECH_ROLL_STICK = 0.5
+TECH_CONSUMES = {'Tumble', 'HitstunLight', 'HitstunMedium', 'HitstunHeavy', 'HitstunUp', 'HitstunDown',
+                 'HitstunBounce', 'HitstunBounceLight'}
 WAVELAND_SNAP_ABOVE = 35
+AIRDODGE_WINDOWS = [2, 18, 28]   # window starts (StateTimer) for windows 1..3; 3 = gravity back
+AIRDODGE_UP_TRACE = 20           # moving up/still with StateTimer <= 3: trace 20 down (RE Q2)
+AIRDODGE_TRACE_X = 0
+AIRDODGE_SNAP_FIRST = False
 WAVELAND_SNAP_BELOW = -100
 WAVELAND_SNAP_X = 60            # frames the ECB bottom stays put after touching ground
 # grounded states that stop at a ledge instead of sliding off it
@@ -130,6 +137,10 @@ class Fighter:
             restart = act == 'Attack'
         self._enter(a, b, s, ns, inp, face, restart)
 
+        if st[b['State']] == 'AirDodge':
+            t = b['StateTimer']; w = sum(t >= e for e in AIRDODGE_WINDOWS)
+            b['Window'] = w; b['WindowTimer'] = t - ([0] + AIRDODGE_WINDOWS)[w]
+
         # 2. velocity
         v = self._override_velocity(a, b, inp)
         if v is None: v = model.predict(a, inp, self.cd, b)
@@ -146,14 +157,29 @@ class Fighter:
 
         # 3. position and collision
         x, y = _pos(a)
-        if st[b['State']] == 'AirDodge' and b['StateTimer'] == 0:
+        snap = None
+        if st[b['State']] == 'AirDodge' and b['StateTimer'] == 0 and AIRDODGE_SNAP_FIRST:
             snap = self._waveland_snap(x, y)
             if snap is not None:
                 b['State'] = st.index('WaveLand'); b['bGrounded'] = 1
                 self.ctx.consume('WaveLand')
                 y = snap; vy = 0.0; kbx = kby = 0.0
                 vx = self._airdodge_vector(inp)[0]
+        if snap is None and st[b['State']] == 'AirDodge' and b['StateTimer'] == 0 and not AIRDODGE_SNAP_FIRST:
+            vx, vy = self._airdodge_vector(inp); kby = 0.0
+            b['KnockbackVelocity'] = [kbx, 0.0]
         nx, ny = x + vx + kbx, y + vy + kby
+        if snap is None and st[b['State']] == 'AirDodge' and b['Window'] < 2:
+            # per-frame ground trace during the dodge (RE Q2), at the new position
+            t = b['StateTimer']
+            above = WAVELAND_SNAP_ABOVE if t == 0 else (AIRDODGE_UP_TRACE if t <= 3 and vy >= 0 else 0.0)
+            s2 = self._floor_near(nx, ny, above)
+            if s2 is not None:
+                b['State'] = st.index('WaveLand' if b['Window'] < 2 else 'Land'); b['StateTimer'] = 0
+                b['Window'] = 0; b['WindowTimer'] = 0; b['bGrounded'] = 1
+                self.ctx.consume('WaveLand')
+                ny = y = s2; vy = 0.0; kbx = kby = 0.0
+                b['KnockbackVelocity'] = [0.0, 0.0]
         if self.offset:                    # e.g. smash DI applied as hitpause ends
             nx += self.offset[0]; ny += self.offset[1]; self.offset = None
         bot = a['EcbData']['EcbBottomYOffset']
@@ -269,7 +295,7 @@ class Fighter:
             md['LandingLagIASAFrame'] = lag; md['LandingLagDuration'] = 2 * lag     # game: LandingLagDuration = 2 x IASA
             ns = 'LandingLag' if not can else (states.actionable_ground(b, inp, self.ctx.buffered(), b['FacingDirection']) or 'Land')
         elif s in ('AirDodge',):
-            ns = 'WaveLand'
+            ns = 'WaveLand' if a['Window'] < 2 else 'Land'
         elif s in model.HITSTUN:
             ns = self._hitstun_landing(a, b, inp)
             kb = replay.vec(b, 'KnockbackVelocity')
@@ -299,6 +325,13 @@ class Fighter:
             return 'HitstunLand' if lag >= 16 else 'HitstunLandLight'
         return 'KnockdownStart'
 
+    def warm(self, a, b):
+        """Replay a recorded frame pair into the input buffer, including presses the
+        tech input used up."""
+        self.ctx.push(a, b)
+        if replay.state_names()[a['State']] in TECH_CONSUMES and not a.get('TechLockoutTimer') and b.get('TechLockoutTimer'):
+            for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~TECH_BUTTONS
+
     def _tech_input(self, a, b, fresh):
         """TechLockoutTimer (RE H4): a buffered Shield press with the timer at 0 sets it
         to 40 (20 if pressed in hitpause after its 2nd frame); a tech works while > 20."""
@@ -307,6 +340,9 @@ class Fighter:
             hp = b['HitpauseRemaining']
             late_hitpause = hp and (b.get('HitpauseDuration') or 0) - hp >= 2
             t = TECH_LOCKOUT if late_hitpause else 2 * TECH_LOCKOUT
+            if replay.state_names()[a['State']] in TECH_CONSUMES:
+                # in tumble/hitstun the press goes to the tech, not an air dodge
+                for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~TECH_BUTTONS
         b['TechLockoutTimer'] = max(0, t - 1)
 
     def _airdodge_vector(self, inp):
@@ -320,6 +356,16 @@ class Fighter:
         ang = round(ang)                                       # the game rounds to a whole degree
         sp = self.cd['AirDodgeSpeed']
         return sp * math.cos(math.radians(ang)), sp * math.sin(math.radians(ang))
+
+    def _floor_near(self, x, y, above):
+        """A floor under x whose surface is within 100 above y or `above` below it."""
+        best = None
+        for f in self.stage.floors:
+            if not (f[0] - AIRDODGE_TRACE_X <= x <= f[2] + AIRDODGE_TRACE_X): continue
+            sfc = self.stage.surface_at(min(max(x, f[0]), f[2]), f)
+            d = y - sfc
+            if WAVELAND_SNAP_BELOW <= d <= above and (best is None or abs(d) < abs(y - best)): best = sfc
+        return best
 
     def _waveland_snap(self, x, y):
         best = None
@@ -407,8 +453,13 @@ class Fighter:
             vx, vy = self._airdodge_vector(inp)
             return {'vx': vx, 'vy': vy}
         if sb == 'AirDodge':
-            f = cd['AirDodgeFriction']
-            return {'vx': model.approach(vx, 0, abs(vx) * 0 + f), 'vy': model.approach(vy, 0, f)}
+            w = b['Window']
+            if w == 0: return {'vx': vx, 'vy': vy}
+            if w == 3: return {'vx': vx, 'vy': model.gravity(vy, cd)}
+            sp = math.hypot(vx, vy)
+            if sp < 1: return {'vx': 0.0, 'vy': 0.0}
+            k = (sp - cd['AirDodgeFriction']) / sp
+            return {'vx': vx * k, 'vy': vy * k}
         vx = model.air_drift(vx, inp['stick'][0], cd, inp['down'])
         return {'vx': vx, 'vy': model.gravity(vy, cd)}
 
@@ -419,7 +470,7 @@ def rollout(frames, start, n, character, stage_key):
     f = Fighter(frames[start], character, stage_key)
     # warm the input buffer with the frames before start
     for a, b in zip(frames[max(0, start - 7):start], frames[max(0, start - 6):start + 1]):
-        f.ctx.push(a, b)
+        f.warm(a, b)
     out = []
     for k in range(1, n + 1):
         if start + k >= len(frames): break

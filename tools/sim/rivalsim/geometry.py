@@ -22,6 +22,9 @@ StateTimer, looping.
 import functools, gzip, json, math, os, re, sys
 from . import attacks, chardata, replay
 
+# states whose animation cycles; every other animation holds its last frame
+LOOPING = {'Idle', 'Walk', 'Run', 'Fall', 'Tumble', 'Shield', 'Crouch', 'LedgeHang', 'Teeter', 'Fidget1', 'Fidget2',
+           'Grabbed', 'Knockdown', 'ParryFall'}
 PREFIX_SKIP = ('Swipe', 'SwipeTemplate', 'LavaPool', 'Throne', 'CSS', 'Photobooth', 'Intro', 'Victory', 'Taunt')
 STATE_ALIAS = {
     'fullhop': 'jump', 'shorthop': 'jump', 'fullhopbackward': 'jump', 'shorthopbackward': 'jump',
@@ -119,24 +122,55 @@ def data(character):
     return d
 
 
+# Non-attack animation timing (RE H6, GetStateLength 0x146721980). LOOPING states play
+# 1:1 and wrap; states listed here stretch their animation over the state length;
+# everything else plays 1:1 and holds its last frame.
+HITSTUN_LIKE = {'HitstunLight', 'HitstunMedium', 'HitstunHeavy', 'HitstunUp', 'HitstunDown', 'HitstunBounce',
+                'HitstunBounceLight', 'FlinchLight', 'FlinchHeavy', 'CeilingBounce', 'WallBounce',
+                'HitstunLand', 'HitstunLandLight'}
+FIXED_LENGTH = {'JumpSquat': 4, 'ShieldStart': 4, 'CrouchStart': 6, 'WalkStop': 6, 'LedgeGrab': 7,
+                'KnockdownHurt': 14, 'LedgeJumpStart': 14, 'GrabbedHurt': 20, 'KnockdownStart': 27,
+                'Grabbed': 60, 'Respawn': 210}
+LOOPING = {'Crouch', 'Dead', 'Fall', 'Idle', 'Knockdown', 'LedgeHang', 'ParryFall', 'Respawn', 'Run', 'Shield',
+           'Teeter', 'Tumble', 'Walk', 'CubedSpinHorizontal', 'CubedSpinVertical'}
+
+
+def state_length(fr, cd=None):
+    s = replay.state_names()[fr['State']]
+    if s in HITSTUN_LIKE: return fr['HitData'].get('HitstunDuration') or None
+    if s in FIXED_LENGTH: return FIXED_LENGTH[s]
+    if s == 'LandingLag': return fr['MovementData'].get('LandingLagDuration') or None
+    if s == 'ShieldStun': return fr['HitData'].get('ShieldStunDuration') or None
+    if cd is not None and s == 'Dash': return cd.get('DashFrames')
+    if cd is not None and s == 'RunTurn': return cd.get('RunTurnFrames')
+    return None
+
+
 def animation_frame(fr, character):
-    """(animation name, frame) the fighter is showing on a replay or sim frame."""
+    """(animation name, frame, loops) the fighter is showing on a replay or sim frame."""
     d = data(character)
     s = replay.state_names()[fr['State']]
     if s == 'Attack':
         name, att, w = attacks.current(fr, character)
-        if not att: return None, 0
+        if not att: return None, 0, False
         an = att.get('AerialAnimation') or att.get('GroundedAnimation')
-        if not w: return an, fr['StateTimer']
+        if not w: return an, fr['StateTimer'], False
         L = w['WindowLengthFrames']
-        return an, w.get('AnimationStartFrame', 0) + fr['WindowTimer'] * w.get('AnimationLengthFrames', L) / max(1, L)
+        return an, w.get('AnimationStartFrame', 0) + fr['WindowTimer'] * w.get('AnimationLengthFrames', L) / max(1, L), False
+    an = None
     if s == 'LandingLag':
         # aerial landing lag plays the aerial's own landing animation when it has one
         name, att, _ = attacks.current(fr, character)
         an = (att or {}).get('LandingLagAnimation')
-        if an in d['anims']: return an, fr['StateTimer']
-    k = s.lower()
-    return d['by_state'].get(STATE_ALIAS.get(k, k)), fr['StateTimer']
+        if an not in d['anims']: an = None
+    if an is None:
+        k = s.lower(); an = d['by_state'].get(STATE_ALIAS.get(k, k))
+    if an is None: return None, 0, False
+    if s in LOOPING: return an, fr['StateTimer'], True
+    L = state_length(fr, chardata.character(character) if s in ('Dash', 'RunTurn') else None)
+    if L:
+        return an, (len(d['anims'][an]) - 1) * fr['StateTimer'] / L, False
+    return an, fr['StateTimer'], False
 
 
 def _pose(character, an, f, loop):
@@ -146,24 +180,46 @@ def _pose(character, an, f, loop):
     return frames[f % n if loop else max(0, min(n - 1, f))]
 
 
-def hitboxes(fr, character, damage=None):
-    """Active hitboxes as [(x, y, radius, attributes, on-hit props)] in world space."""
+def _hitbox_point(pose, bi, at, ax, ay, face):
+    b = bi.get(at['BoneName'])
+    if b is None:
+        if at['BoneName'] not in ('Root', '', None): return None
+        P, Q = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0)        # 'Root': the actor origin
+    else:
+        P, Q = pose[b][:3], pose[b][3:]
+    o = at.get('Offset')
+    r = qrot(Q, o) if isinstance(o, list) and any(o) else (0, 0, 0)
+    y = 0.0 if at.get('bClampToGameplayPlane', True) else P[1] + r[1]
+    return (ax + face * (P[0] + r[0]), y, ay + P[2] + r[2])
+
+
+def hitboxes(fr, character, damage=None, prev=None):
+    """Active hitboxes as [(now (x, depth, y), prev (x, depth, y), radius, attributes,
+    on-hit props)]. With the attacker's previous frame, each hitbox is swept from
+    where its bone was at last frame's animation time (RE H1); on a hitbox's first
+    active frame (InitialInterpolationMode None) it is a sphere."""
     name, hb = _active(fr, character)
     if not hb: return []
-    an, t = animation_frame(fr, character)
-    pose = _pose(character, an, t, False)
+    an, t, loop = animation_frame(fr, character)
+    pose = _pose(character, an, t, loop)
     if pose is None: return []
+    ppose = None; prev_names = set()
+    if prev is not None and replay.state_names()[prev['State']] == 'Attack' and not prev['HitpauseRemaining']:
+        pan, pt, ploop = animation_frame(prev, character)
+        ppose = _pose(character, pan, pt, ploop)
+        prev_names = {a['Name'] for a, _ in _active(prev, character)[1]}
     bi = data(character)['bone_index']
     ax, ay = replay.pos(fr); face = fr['FacingDirection']
     out = []
     for at, p in hb:
         if damage is not None and abs(p['Damage'] - damage) > 0.01: continue
-        b = bi.get(at['BoneName'])
-        if b is None: continue
-        P, Q = pose[b][:3], pose[b][3:]
-        o = at.get('Offset')
-        r = qrot(Q, o) if isinstance(o, list) and any(o) else (0, 0, 0)
-        out.append((ax + face * (P[0] + r[0]), ay + P[2] + r[2], at['Radius'], at, p))
+        now = _hitbox_point(pose, bi, at, ax, ay, face)
+        if now is None: continue
+        before = now
+        first = at['Name'] not in prev_names
+        if ppose is not None and not (first and not at.get('InitialInterpolationMode')):
+            before = _hitbox_point(ppose, bi, at, ax, ay, face) or now
+        out.append((now, before, at['Radius'], at, p))
     return out
 
 
@@ -172,37 +228,72 @@ def _active(fr, character):
     return hits.active_hitboxes(fr, character)
 
 
+DEPTH_SCALE = 0.33      # hurtbox depth (world Y) squash, RE H1
+
+
 def hurtboxes(fr, character):
-    """Hurtbox capsules as [((x1, y1), (x2, y2), radius)] in world space."""
+    """Hurtbox capsules as [((x, depth, y), (x, depth, y), radius)] in world space."""
     d = data(character)
-    an, t = animation_frame(fr, character)
-    pose = _pose(character, an, t, replay.state_names()[fr['State']] != 'Attack')
+    an, t, loop = animation_frame(fr, character)
+    pose = _pose(character, an, t, loop)
     if pose is None: return []
     ox, oy = replay.pos(fr); face = fr['FacingDirection']
     out = []
     for c in d['hurtboxes']:
         b = d['bone_index'][c['bone']]
         P, Q = pose[b][:3], pose[b][3:]
-        C = qrot(Q, c['center']); C = (P[0] + C[0], P[2] + C[2])
+        C = qrot(Q, c['center']); C = (P[0] + C[0], P[1] + C[1], P[2] + C[2])
         ax = qrot(qmul(Q, c['rot']), (0, 0, 1)); h = c['half']
-        out.append(((ox + face * (C[0] - ax[0] * h), oy + C[1] - ax[2] * h),
-                    (ox + face * (C[0] + ax[0] * h), oy + C[1] + ax[2] * h), c['radius']))
+        out.append(((ox + face * (C[0] - ax[0] * h), (C[1] - ax[1] * h) * DEPTH_SCALE, oy + C[2] - ax[2] * h),
+                    (ox + face * (C[0] + ax[0] * h), (C[1] + ax[1] * h) * DEPTH_SCALE, oy + C[2] + ax[2] * h), c['radius']))
     return out
 
 
-def _seg_dist(p, a, b):
-    dx, dy = b[0] - a[0], b[1] - a[1]; L = dx * dx + dy * dy
-    t = 0.0 if L == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L))
-    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+def seg_seg_dist(p1, q1, p2, q2):
+    """Closest distance between 3D segments p1q1 and p2q2."""
+    d1 = [q1[i] - p1[i] for i in range(3)]; d2 = [q2[i] - p2[i] for i in range(3)]; r = [p1[i] - p2[i] for i in range(3)]
+    dot = lambda u, v: u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
+    a, e, f = dot(d1, d1), dot(d2, d2), dot(d2, r)
+    if a <= 1e-9 and e <= 1e-9: return math.sqrt(dot(r, r))
+    if a <= 1e-9:
+        s_, t = 0.0, max(0.0, min(1.0, f / e))
+    else:
+        c = dot(d1, r)
+        if e <= 1e-9:
+            t, s_ = 0.0, max(0.0, min(1.0, -c / a))
+        else:
+            b = dot(d1, d2); den = a * e - b * b
+            s_ = max(0.0, min(1.0, (b * f - c * e) / den)) if den > 1e-9 else 0.0
+            t = (b * s_ + f) / e
+            if t < 0: t, s_ = 0.0, max(0.0, min(1.0, -c / a))
+            elif t > 1: t, s_ = 1.0, max(0.0, min(1.0, (b - c) / a))
+    c1 = [p1[i] + d1[i] * s_ for i in range(3)]; c2 = [p2[i] + d2[i] * t for i in range(3)]
+    return math.sqrt(sum((c1[i] - c2[i]) ** 2 for i in range(3)))
 
 
-def gap(attacker_fr, victim_fr, achar, vchar, damage=None):
+def gaps(hb, caps):
+    """Per hitbox: smallest (distance - radii) to any hurtbox; < 0 means a hit (strict)."""
+    return [min(seg_seg_dist(now, before, a, b) - r - hr for a, b, hr in caps) for now, before, r, _, _ in hb]
+
+
+def gap(attacker_fr, victim_fr, achar, vchar, damage=None, attacker_prev=None):
     """Smallest (distance - radii) between the attacker's active hitboxes and the
-    victim's hurtboxes; <= 0 means they overlap. None when either is unknown."""
-    hb = hitboxes(attacker_fr, achar, damage)
+    victim's hurtboxes; < 0 means they overlap. None when either is unknown."""
+    hb = hitboxes(attacker_fr, achar, damage, attacker_prev)
     caps = hurtboxes(victim_fr, vchar)
     if not hb or not caps: return None
-    return min(_seg_dist((x, y), a, b) - r - hr for x, y, hr, _, _ in hb for a, b, r in caps)
+    return min(gaps(hb, caps))
+
+
+def victim_at_hit(before, hit):
+    """The victim as the hit test sees it on the hit frame: one frame on from `before`,
+    at the hit frame's position (the replay's hit frame already shows the hitstun)."""
+    import copy
+    v = copy.deepcopy(before)
+    v['_SimulatedOrSpectatedPosition'] = hit['_SimulatedOrSpectatedPosition']
+    v['StateTimer'] += 1
+    if replay.state_names()[v['State']] == 'Attack': v['WindowTimer'] += 1
+    return v
 
 
 def score(files, character='loxodont', show=10):
@@ -219,15 +310,18 @@ def score(files, character='loxodont', show=10):
         fb = replay.load(f, character); slots = sorted(fb)
         evs = list(hits.events(fb, {s: character for s in fb}))
         hitrec = {(e['victim'], e['hit']['_record']) for e in evs}
+        prevof = {s: {x['_record']: fb[s][i - 1] for i, x in enumerate(fb[s]) if i} for s in fb}
         for e in evs:
             name = attacks.current(e['att'], character)[0]
             if name in SKIP_SPECIAL: continue
             dmg = e['hit']['HitData']['Damage'] - e['before']['HitData']['Damage']
-            g = gap(e['att'], e['before'], character, character, dmg)
-            if g is None: g = gap(e['att'], e['before'], character, character)
+            ap = prevof[e['attacker']].get(e['att']['_record'])
+            vh = victim_at_hit(e['before'], e['hit'])
+            g = gap(e['att'], vh, character, character, dmg, ap)
+            if g is None: g = gap(e['att'], vh, character, character, None, ap)
             if g is None: continue
-            hit_n += 1; hit_ok += g <= 0
-            if g > 0: bad.append(('missed hit', name, round(g), st[e['before']['State']]))
+            hit_n += 1; hit_ok += g < 0
+            if g >= 0: bad.append(('missed hit', name, round(g), st[e['before']['State']]))
         for v in slots:
             o = [s for s in slots if s != v][0]; V = {x['_record']: x for x in fb[v]}; A = fb[o]
             already = False
@@ -242,10 +336,10 @@ def score(files, character='loxodont', show=10):
                 if 'Hitstun' in st[vp['State']] or st[vp['State']] in UNHITTABLE: continue
                 name = attacks.current(a, character)[0]
                 if name in SKIP_SPECIAL: continue
-                g = gap(a, vp, character, character)
+                g = gap(a, vv, character, character, None, pa)
                 if g is None or g > 150: continue
-                miss_n += 1; miss_ok += g > 0
-                if g <= 0: bad.append(('false overlap', name, round(g), st[vp['State']]))
+                miss_n += 1; miss_ok += g >= 0
+                if g < 0: bad.append(('false overlap', name, round(g), st[vp['State']]))
     print(f'hit frames overlapping: {hit_ok}/{hit_n} = {100 * hit_ok / max(1, hit_n):.1f}%')
     print(f'near-miss frames apart: {miss_ok}/{miss_n} = {100 * miss_ok / max(1, miss_n):.1f}%')
     for b in bad[:show]: print(' ', *b)

@@ -69,14 +69,15 @@ def active_hitboxes(fr, character):
     props = {p['Name']: p for p in att.get('HitboxOnHitProperties') or []}
     out = []
     for hw in w.get('HitboxWindows') or []:
-        if hw['StartFrame'] <= fr['WindowTimer'] < hw['StartFrame'] + hw['LengthInFrames']:
+        length = hw['LengthInFrames'] or (w['WindowLengthFrames'] - hw['StartFrame'])   # 0 = rest of the window
+        if hw['StartFrame'] <= fr['WindowTimer'] < hw['StartFrame'] + length:
             a = attrs.get(hw['HitboxName'])
             p = props.get(a['OnHitPropertiesName']) if a else None
             if a and p:
                 fb = (p.get('AdvancedOnHitProperties') or {}).get('FinalBaseKnockback') or 0
-                if fb and hw['LengthInFrames'] > 1:
+                if fb and length > 1:
                     # base knockback slides to FinalBaseKnockback across the hitbox's active frames
-                    frac = (fr['WindowTimer'] - hw['StartFrame']) / (hw['LengthInFrames'] - BKB_LERP_DEN)
+                    frac = (fr['WindowTimer'] - hw['StartFrame']) / (length - BKB_LERP_DEN)
                     p = dict(p, BaseKnockback=p['BaseKnockback'] + (fb - p['BaseKnockback']) * min(1.0, frac))
                 out.append((a, p))
     return name, out
@@ -172,12 +173,11 @@ def score(files, character='loxodont', show=10):
 
 
 def di_cap(launch_deg, repeat_hits=0):
-    a = launch_deg % 360
-    if 200 <= a <= 340: cap = 24.0
-    elif 180 <= a < 200: cap = 18 + 6 * (a - 180) / 20
-    elif 340 < a < 360: cap = 24 - 6 * (a - 340) / 20
-    else: cap = 18.0
-    return cap + min(DI_REPEAT_MAX, DI_REPEAT_STEP * repeat_hits)
+    """MaxDIAngle (RE H7): 24 near vertical-down, 18 near horizontal/up, +3 per
+    DuplicateAttackCount (0..2)."""
+    a = int(round(launch_deg)) % 360
+    d = min(90, max(70, abs(270 - a)))
+    return 24 - (d - 70) * 0.3 + 3 * max(0, min(2, repeat_hits))
 
 
 def di_rotation(launch_deg, stick, repeat_hits=0):
@@ -227,3 +227,43 @@ def di_score(files, character='loxodont', show=10):
             else: bad.append((round(a0, 1), round(rot, 2), round(p, 2), f"{rep} cap {abs(rot) / max(1e-6, abs(p)) * di_cap(a0):.2f} kbmult {a['HitData']['KnockbackDecelerationMultiplier']:.2f}", [round(v, 2) for v in replay.inputs(a)['stick']]))
     print(f'DI: {ok}/{n} = {100 * ok / n:.1f}% within 0.3 degrees')
     for b in bad[:show]: print('  launch', b[0], 'measured', b[1], 'predicted', b[2], 'repeat', b[3], 'stick', b[4])
+
+
+def hitstun_state(k, angle, grounded, reflected=False, kby=None, ignore=None, hitstun_frames=0, force_tumble=False):
+    """Victim state on the hit frame (RE H3, ApplyKnockback 0x14670b480).
+    `angle` is the launch angle actually used (after any grounded-spike reflection)."""
+    a = int(round(angle)) % 360
+    T = tumble_threshold(angle, grounded) if is_down(angle) else TUMBLE
+    if k > T or force_tumble:
+        if reflected: return 'HitstunBounce' if hitstun_frames >= 61 else 'HitstunBounceLight'
+        if 66 <= a <= 114: return 'HitstunUp'
+        if 246 <= a <= 294: return 'HitstunDown'
+        return 'HitstunHeavy'
+    up = math.sin(math.radians(angle)) > 1e-9
+    if not grounded or up:
+        return 'HitstunLight' if k <= T / 2 else 'HitstunMedium'
+    return 'FlinchLight' if k <= T / 2 else 'FlinchHeavy'
+
+
+def resolve(props, attacker_fr, victim_fr, attack_name, victim_cd, percent_after):
+    """Everything a connecting hitbox does to the victim, before DI.
+    Returns dict(k, angle, hitstun, hitpause, state, launch=(kx, ky))."""
+    st = replay.state_names()
+    crouch = st[victim_fr['State']] in ('Crouch', 'CrouchStart')
+    throw = attack_name in THROWS
+    grounded = bool(victim_fr['bGrounded'])
+    adv = props.get('AdvancedOnHitProperties') or {}
+    a0 = launch_angle(props, attacker_fr['FacingDirection'], replay.pos(attacker_fr)[0], replay.pos(victim_fr)[0])
+    spike = a0 if grounded and is_down(a0) else None
+    k = knockback(props, percent_after, victim_cd, crouch, throw, spike)
+    reflected = False
+    if spike is not None and k >= tumble_threshold(a0, True):
+        a0 = -a0; reflected = True                          # launched up off the ground (bounce)
+    hs = hitstun(k, props, a0, not grounded)
+    state = hitstun_state(k, a0, grounded, reflected, hitstun_frames=hs, force_tumble=bool(adv.get('ForceTumble')))
+    if state.startswith('Flinch'):
+        hs = int(2 * hs)                                    # flinch hitstun is doubled (RE H3)
+        k = 0.0                                             # and the victim stays put
+    r = math.radians(a0)
+    return dict(k=k, angle=a0, hitstun=hs, hitpause=hitpause(props, throw), state=state,
+                launch=(k * math.cos(r), k * math.sin(r)))

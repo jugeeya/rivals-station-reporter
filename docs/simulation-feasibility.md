@@ -304,3 +304,71 @@ From `docs/re-findings.md`, applied and rescored:
 
 Rollouts (no state divergence / position within 1 unit): 30 frames 80.8% / 70.5%,
 60 frames 67.3% / 53.6% (was 53.1%).
+
+## Update: two fighters hitting each other (`rivalsim/match.py`)
+
+`Match` steps two `Fighter`s together and resolves hits between them each frame:
+
+1. Freeze both fighters through hitpause. Smash DI collects during the freeze.
+2. Apply DI and the smash DI offset on the frame hitpause ends.
+3. Run the attacker's active hitboxes against the victim's hurtboxes. The
+   hitboxes are swept from where the same bone was on the previous animation
+   frame. Both sides are 3D capsules; the hurtbox depth is squashed by 0.33 and
+   the hitbox is clamped to the play plane. The test is strict, as found by RE.
+   - If several hitboxes overlap, the first one listed is used.
+   - Rehits are tracked per victim with `CanRehitAfterXFrames` counters.
+4. Apply knockback, hitstun, hitpause and the hitstun state.
+   - Flinch hitstun is doubled.
+   - Landing out of Light/Medium hitstun lasts `clamp(remaining, 8, 16)`.
+   - Techs use the game's `TechLockoutTimer`.
+
+Non-attack animations follow the game's timing:
+- Hitstun-type states stretch their animation over HitstunDuration.
+- Fixed-length states stretch it over their state length.
+- Looping states play 1:1 and wrap.
+
+**Scores.** Each replay hit is simulated from 6 frames before it, from both
+fighters' recorded inputs (667 hits in the Lox dittos):
+
+| | Result |
+|---|---|
+| Same frame as the replay | 81.1% |
+| Wrong frame | 56 |
+| No hit | 70 |
+| Launch | 96.1% |
+| Hitstun state | 98.0% |
+| Hitstun frames | 97.4% |
+| Hitpause | 98.5% |
+| Victim 10 frames later | same state 92.4%, median position error 5.4 |
+| Victim 25 frames later | same state 80.6%, median position error 20.1 |
+
+Geometry checked directly against replay frames: 96.1% of hit frames overlap,
+and 94.9% of near-misses stay apart.
+
+**Two RE corrections**
+
+The replays first disagreed with the RE findings in two places. RE Part 3
+resolved both.
+
+- **Hitbox priority.** The hit queue keeps one hitbox per attacker: the one
+  with the lowest HitboxID, which is the first listed. Max knockback only
+  decides between different attackers. That matches the replays 194/206.
+- **DuplicateAttackCount.**
+  - It goes up by 1 only on a new swing (a new attack start, not the next jab
+    or Nair hit) of the same move by the same attacker.
+  - The victim must not have left hitstun since the last hit. Flinch and
+    HitstunLand count as hitstun for half their duration.
+  - Starting an attack resets the count.
+  - The sim's count matches the replay on 539/541 hits. The DI bonus is +3°
+    per count, up to 2.
+
+With the DI bonus, the victim's median position error 25 frames after a hit
+is 20.1.
+
+Single-fighter rollouts (no hits) improved after counting a held Attack button
+as charging a strong:
+
+| Horizon | No state divergence | Position error < 1 |
+|---|---|---|
+| 1 frame | 97.1% | 95.9% |
+| 60 frames | 67.8% | 53.9% |

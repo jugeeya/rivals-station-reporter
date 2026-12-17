@@ -498,3 +498,658 @@ priority and ordering rules.
    model counts the timer before changing it.
 8. **The Dash SLIDE 0.2 case** isn't in Dash entry. Look for it in the WaveLand
    exit or in friction ordering before removing it.
+
+---
+
+# Part 2: the hit layer
+
+These sections were added after the first pass, with the same method and
+verdict labels. The new decompiles are in the scratchpad (`dc/`), as before.
+
+**Small leaf functions.** REA can't open some small functions because they
+aren't in `.pdata`; for example IsInvincible and SetIntangibility both fail
+with "No procedure exists". I disassembled those with
+`python -P tools/re/dis.py`. The `-P` flag matters: `dis.py` shares its name
+with the stdlib `dis` module, and capstone imports that module, so without
+`-P` the script shadows it.
+
+**Hitbox record (`FRivalsActiveHitbox`).** These are the 0x70-byte entries in
+the victim's hit queue at entity+0x788:
+
+| Offset | Field |
+|---|---|
+| +0 | bActive |
+| +1 | Attack |
+| +4 | FramesSinceHitboxCreation |
+| +8 | → HitboxAttributes |
+| +0x10 | → OnHitProperties |
+| +0x20 | HitboxLocation |
+| +0x38 | HitboxLocationPrev |
+| +0x58 | owner (the attacker's interface at entity+0x2a8) |
+| +0x60 | HitboxID |
+| +0x64 | FreezeLocationPrev |
+
+**Attribute offsets** (`RivalsHitboxAttributes`):
+
+| Offset | Field |
+|---|---|
+| +0x08 | BoneName |
+| +0x10 | OffsetBoneName |
+| +0x18 | Offset (3 doubles) |
+| +0x30 | bClampToGameplayPlane |
+| +0x31 | InitialInterpolationMode (0 None, 1 Auto, 2 Manual, 3 ManualPermanent) |
+| +0x34 | InitialInterpolationBoneName |
+| +0x3c | InitialInterpolationOffsetBoneName |
+| +0x48 | InitialInterpolationOffset |
+| +0x60 | UseCurrentFrameForInterpolation |
+| +0x64 | Radius |
+| +0x68 | CanRehitAfterXFrames |
+| +0x6c | HitResponse (0 Hit, 1 Grab, 2 HitGrab, 3 Detect, 4 DetectAll, 5 KillProjectiles) |
+| +0x78 | Groundedness |
+
+**On-hit offsets**, absolute in `RivalsHitboxOnHitProperties`. The advanced
+block starts at +0x28.
+
+| Offset | Field |
+|---|---|
+| +0x08 | Damage |
+| +0x57 | bForceFlinch |
+| +0x58 | GroundTechable |
+| +0x59 | bIgnoresWeight |
+| +0x5c | ProjectileInteraction |
+| +0x68 | ParryReaction |
+| +0x6c | ExtraShieldStun |
+| +0x70 | ShieldDamageMultiplier |
+| +0x74 | ShieldPushbackMultiplier |
+| +0x78 | ShieldHitpauseMultiplier |
+| +0x80 | FullChargeDamageMultiplier |
+| +0x84 | DriftDiMultiplier |
+| +0x88 | FinalBaseKnockback |
+| +0x8c | ForceTumble |
+| +0x90 | IgnoreInvincibility |
+| +0x92 | bIsWindbox |
+| +0x93 | bReflectProjectiles |
+| +0xa4 | HitstunAnimationStateOverride |
+
+## H1. Hit test
+
+### Pipeline
+
+1. **Hitbox position update, 0x146763400 → 0x14675c880.** Sets each hitbox's
+   HitboxLocationPrev.
+2. **Query, 0x14685eff0.** An AABB broad phase, then the narrow test
+   0x14685e820, against the hurtbox list.
+3. **Filter, OnHitboxOverlap 0x14675c2d0.** If the overlap passes, the
+   victim's interface slot 0x1f0 (0x14672c990) appends the hitbox to the
+   victim's queue at entity+0x788.
+4. **Resolve, ProcessHitboxes 0x14672f660** (character version; the sol name
+   is ProcessHitboxes). Runs in GameplayTickProcessHitboxes.
+
+### Shape: 3D capsule vs capsule, swept hitbox, strict inequality
+
+- **Hitbox.** A capsule from `HitboxLocationPrev` to `HitboxLocation` with
+  radius `Radius` (attr+0x64). With no previous location it is a sphere.
+
+  ```c
+  half   = (Loc - LocPrev) * 0.5;   center = Loc - half;   r = *(float*)(attrs + 100);
+  ```
+- **Hurtbox, built in 0x14685db50.** A physics-asset capsule:
+  - `half = 0.5·Length·maxScale` along the body axis, and
+    `radius = Radius·maxScale`.
+  - It is placed through the bone transform, with x mirrored by facing.
+  - Its **depth (world Y) is scaled by 0.33**, for both the center and the
+    half-axis:
+
+    ```c
+    dVar3 = (dVar3 + dStack_2a0) * 0.33;      // center.y
+    dVar22 = dStack_2b8 * 0.33;               // halfAxis.y
+    ```
+  - Per-hurtbox overrides of radius (+0x1c0), offset (+0x110) and half-axis
+    (+0x200) apply when their flags are set.
+  - Hurtboxes defined as 2D or Lua shapes use `OffsetFromOrigin`/`2`, take
+    the same 0.33 on y, and use HurtboxRadius.
+  - **Inactive** hurtboxes (state 13) are skipped. Each hurtbox carries its
+    own state, which the filter reads.
+- **Narrow test, 0x14685e820.** The full 3D closest distance between the two
+  segments. The test is `hit ⇔ dist² < (r_hit + r_hurt)²`, which is
+  **strict**. When either half-axis is ≈0 (below 1e-4), it falls back to
+  sphere vs capsule (0x14685ef10).
+
+  ```c
+  bVar9 = fVar13 * fVar13 == fVar14;  bVar8 = fVar13 * fVar13 < fVar14;  return !bVar8 && !bVar9;
+  ```
+- **bClampToGameplayPlane applies to the hitbox only.** GetHitboxLocation
+  (0x146760ac0) and the previous-location function (0x146760f90) both end
+  with:
+
+  ```c
+  if (*(char *)(attrs + 0x30) != '\0') loc.y = 0.0;
+  ```
+
+  Hurtboxes are never clamped; they get the 0.33 depth squash instead. So the
+  test is 3D but close to planar.
+- **Hitbox location.** The socket transform of BoneName, plus `Offset`
+  rotated by OffsetBoneName (or the bone itself), times the mesh scale.
+
+### Interpolation: how HitboxLocationPrev is chosen
+
+The rule is in 0x14675c880 and 0x146760f90:
+
+- **First frame** (`FramesSinceHitboxCreation == 0`) with mode **None** and
+  FreezeLocationPrev unset: `Prev = Loc`, so the hitbox is a sphere.
+- **FreezeLocationPrev:** Prev keeps its stored value.
+- **Mode Manual or ManualPermanent with UseCurrentFrameForInterpolation:**
+  Prev is the InitialInterpolationBone/OffsetBone/Offset point evaluated on
+  the **current** pose (0x146763400).
+- **Every other case:** Prev is the bone point evaluated on the animation
+  sampled at `FrameStartAnimationPosition` (entity+0x468), with
+  `FrameStartMeshRotation`. In other words, it is the same bone at last
+  frame's animation time.
+  - The bone used is the InitialInterpolation one for ManualPermanent, or
+    for Manual on frame 0. Otherwise it is the normal BoneName/Offset.
+  - The actor position used for Prev looks like the current one, not the
+    previous one **(uncertain)**.
+- A non-finite result falls back to `Prev = Loc`.
+
+### Priority and order
+
+In ProcessHitboxes 0x14672f660:
+
+- **Global hurtbox state Shielding (5):** every queued hitbox goes to
+  ShieldHitbox.
+- **Parrying (6):** they go to ParryHitbox.
+- **Countering (11):** they go to CounterHitbox.
+- **Invulnerable (`GlobalHurtboxState == 1` or `InvulnerabilityFrames > 0`)**
+  with no hitbox in the queue having IgnoreInvincibility: the attacker only
+  gets "hit something" (type 1) plus hitpause. The victim takes nothing.
+- **Otherwise:**
+  - Every queued hitbox gets slot 0x8b8 (per-hitbox on-hit).
+  - **Exactly one** hitbox applies knockback: the one with the **largest
+    knockback speed**. The score is interface slot 0x40, which is
+    0x14670db90, the knockback-speed function from Q4.
+  - The comparison is `fVar18 < fVar17`, strict, so a tie keeps the earlier
+    queue entry. Queue order is the order overlaps were found: attacker
+    hitbox order times hurtbox order.
+  - Damage is not the tie-break, and neither is hitbox index.
+
+  ```c
+  fVar17 = (float)(**(code **)(*plVar8 + 0x40))(plVar8,pcVar14,auStackX_8);
+  if (fVar18 < fVar17) { pcVar11 = pcVar14; fVar18 = fVar17; ... }
+  ...  ApplyKnockbackFromHitbox(param_1,pcVar11,fVar18,uVar16);
+  ```
+
+Verdict: **DIFFERS** from `geometry.py` in three places:
+- Hurtboxes are 3D capsules with y×0.33, not projected to X/Z.
+- Hitboxes are swept from last frame's pose.
+- The test is strict.
+
+The near-miss and overlap disagreements (about 7–9%) are probably sweeps on
+fast moves and the y-depth term.
+
+## H2. Who can be hit
+
+### Filter: OnHitboxOverlap 0x14675c2d0
+
+Let `hs` be the overlapped hurtbox's own state (result+0x20) and `resp` the
+HitResponse.
+
+- **Intangible (2)** and `resp != DetectAll`: skipped, unless the hitbox has
+  **IgnoreInvincibility** (+0x90) or is a projectile-reflecting hitbox.
+- **Same team / self:** skipped, unless one side has a friendly-fire flag.
+- **Grab (resp 1):** skipped on hurtbox states Invulnerable (1) and
+  Unhitgrabbable (4). Ungrabbable (3) blocks a grab unless the victim passes
+  the slot 0x188 check and the hitbox attack isn't 0x17–0x19.
+- **HitGrab (2):** skipped on Invulnerable. On Unhitgrabbable it needs
+  `CanHitgrabKnockedDownOpponents` and the victim in a knockdown state.
+- **Already-hit check:** skipped if the attacker's slot 0x170 (0x146762180)
+  finds the victim in its **EntitiesHitDuringWindow** list.
+- **Groundedness** (attr+0x78), checked against the victim:
+  - GroundOnly needs `IsGrounded`.
+  - AirOnly needs `!IsGrounded`.
+  - GroundOrAir has no check.
+  - GroundedAtFrameStartOnly needs `WasGroundedAtFrameStart`
+    (0x27bf valid && 0x27be).
+
+  ```c
+  if (((g != 0) || IsGrounded) && ((g != 1) || !IsGrounded)) EnqueueHit(...);
+  ```
+
+### Invincibility flags
+
+- IsInvincible (0x146728f60):
+
+  ```
+  GlobalHurtboxState == Intangible(2) || IntangibilityFrames > 0 || GlobalHurtboxState == Invulnerable(1) || InvulnerabilityFrames > 0
+  ```
+- IsInvulnerable (0x146728f90):
+
+  ```
+  GlobalHurtboxState == 1 || InvulnerabilityFrames > 0
+  ```
+- Where the values live:
+  - `GlobalHurtboxState`: wrapper 0x5a8, value 0x5c4.
+  - `IntangibilityFrames`: 0x698, value 0x6b4.
+  - `InvulnerabilityFrames`: 0x2800, value 0x281c.
+- SetIntangibility (0x1467644a0) and SetInvulnerability (0x146736850) both
+  keep `max(new, current)`. SetIntangibility(0) clears.
+
+**Native writers of GlobalHurtboxState on state entry** (SetState
+0x146723e30):
+
+| State | Global hurtbox state |
+|---|---|
+| GetupRollF/B | Intangible |
+| GrabbedEscapeJump | Intangible |
+| LedgeGrab | Intangible, then Default if a modifier flag is set |
+| LedgeRoll / LedgeStand | Intangible |
+| Respawn | Intangible |
+| LedgeHang | Ungrabbable, plus SetIntangibility(**30**) while the ledge-grab count is under the NumIntangibleLedgeGrabs modifier |
+| Grabbed / GrabbedHurt / Knockdown / KnockdownHurt / Thrown | Unhitgrabbable |
+| ShieldStart | Shielding |
+| Parry | Parrying or ProjectileParrying, from StateTimer 2 (0x1467459d0) |
+
+Other native sources of intangibility:
+- Wall tech, ceiling tech and the hitpause wall tech: **14** frames
+  (0x14670f880, 0x146712a80).
+- Parry success (0x1466f7a17 and nearby).
+
+**Not found in native code:** RollForward/Back, SpotDodge, AirDodge,
+TechGround/TechRoll and GetupNeutral never touch these fields in
+SetState or the state update. Their intangibility must come from data: the
+per-state animation windows (`RivalsHurtboxStateData`
+{WindowFrame, HurtboxName, HurtboxState}), or Lua calling SetIntangibility
+**(uncertain)**. The data is likely in the state animation assets, which
+`tools/sim` hasn't decoded.
+
+### Rehit bookkeeping
+
+- **On a hit**, attacker slot 0x1f8 (0x146735a60) appends
+  `{victim entity index, counter = CanRehitAfterXFrames}` to
+  **EntitiesHitDuringWindow** (entity+0x370, entries 0xa0 bytes). It also
+  sets StateFlags HasHitPlayer, HasHitShield or HasHitObject.
+- **Each frame**, 0x146765240 runs this for every entry:
+  - if `counter > 0` and the **attacker isn't in hitpause**: `counter −= 1`;
+    on reaching 0 the entry is removed and the victim can be hit again.
+  - Entries with `CanRehitAfterXFrames = 0` never expire: one hit per window.
+- The whole list is cleared in 0x14675dc00. The name says per window; the
+  call site was not traced **(uncertain)**.
+- Because the already-hit check matches by victim, **any** hitbox of the
+  attacker is blocked once one of them has hit, until the entry expires or the
+  list is cleared.
+
+## H3. Which hitstun state
+
+ApplyKnockback 0x14670b480. The inputs are K (knockback speed) and the integer
+angle `a`.
+
+- **Tumble threshold** `T = 26·ratio`.
+  - `ratio` is 1, except for downward angles with `d = |a − 270| < 90`:
+    - airborne: `ratio = 0.75 + 0.25·d/90`
+    - grounded: `ratio = 0.875 + 0.125·d/90`
+- **Tumble branch**, taken if `K > T` or ForceTumble (+0x8c):
+  - If the victim was hit while grounded and KnockbackVelocity.y < 0 (not
+    FarFromECB and so on): **HitstunBounce** (0x1b) if HitstunDuration ≥ 61,
+    else **HitstunBounceLight** (0x1c). Either way CanTech = 1.
+  - Otherwise, by angle:
+    - `a ∈ [66, 114]`: **HitstunUp** (0x22)
+    - `a ∈ [246, 294]`: **HitstunDown** (0x23)
+    - anything else: **HitstunHeavy** (0x21)
+  - Tumble (0x56) is not entered here. It follows once these states end.
+- **Below the threshold:**
+  - In Grabbed or GrabbedHurt: GrabbedHurt.
+  - In KnockdownStart, Knockdown or KnockdownHurt with a weak hit
+    (`!(param_6 > 0.2 && K > T/2)`): **KnockdownHurt** (0x31).
+  - Airborne, or KnockbackVelocity.y > 0: **HitstunLight** (0x1f) if
+    `K ≤ T/2`, else **HitstunMedium** (0x20).
+  - Grounded with non-upward knockback: **FlinchLight** (0x10) if `K ≤ T/2`,
+    else **FlinchHeavy** (0x11). **Flinch hitstun is doubled:**
+    `HitstunDuration = floor(2·HitstunDuration·f)`, with `f = 0.7` when
+    re-flinched by a new attack instance while already flinching, else 1.
+
+  ```c
+  uVar16 = 0x11;  if (param_4 <= fVar23 * 0.5) uVar16 = 0x10;  SetState(uVar16);
+  SetInt(HitstunDuration, (int)((HitstunDuration + HitstunDuration) * fVar25));
+  ```
+- **HitstunAnimationStateOverride** (+0xa4), in ApplyKnockbackFromHitbox
+  0x14670c130: when non-zero it is written to HitData's override (value
+  0x1a2c). That only changes **which animation plays** (0x14671cfc0 uses it in
+  place of State). The logic state is unchanged.
+- CanTech is set from the hitbox's GroundTechable, except in the bounce
+  states, which always set it.
+
+## H4. Landing in hitstun, tech, knockdown
+
+### Tech input
+
+The input code is 0x146718d90 normally, and 0x146742060 during hitpause.
+
+- **What counts as a press:** Shield (18) in the 6-frame buffer. Two ruleset
+  options (+0xcc, +0x114) also allow Grab (13) or Parry (17) in the air.
+- **Effect:** if `TechLockoutTimer == 0` (0x2fc4), the timer is set to
+  **40**.
+  - During hitpause it is set to 40 only within the first 2 frames of
+    hitpause (`HitpauseDuration − remaining < 2`). Later in hitpause it is
+    set to **20**, which is only a lockout.
+- **Countdown:** the timer drops by 1 per frame in the timer tick
+  (0x14673b462).
+- **Success test:** a tech succeeds while `TechLockoutTimer > 20`. That gives
+  a **20-frame window after the press, then a 20-frame lockout**.
+
+  ```c
+  if (TechLockoutTimer == 0) SetInt(TechLockoutTimer, (HitpauseDuration - remaining < 2) ? 40 : 20);
+  ...  if (0x14 < TechLockoutTimer) { /* tech */ }
+  ```
+
+### Ground landing, CheckLanding 0x146713220
+
+This branch covers only HitstunLight and HitstunMedium (0x1f/0x20). The other
+hitstun states go through slot 0xd90 (bounce or knockdown) **(not traced)**.
+
+Let `r = max(HitstunDuration − StateTimer, 0)`.
+
+- **Landing after the first frames** (`StateTimer > 1` or vy < 0):
+  - **Tech** when tech is enabled globally, CanTech is set and
+    TechLockoutTimer > 20: TechRollForward (0x50) if forward is held,
+    TechRollBackward (0x51) if back is held, else TechGround (0x4f).
+  - **Otherwise**, compute the lag:
+    - `lag = max(8, min(r, 16))`, when vy ≥ 0 or a float at 0x2780 ≤ −5.333
+    - `lag = max(8, 2r)` otherwise
+
+    The float at 0x2780 is InputListener+0x40, possibly stick Y
+    **(uncertain)**.
+  - HitstunDuration is set to `lag`. The state is **HitstunLand** (0x1d) if
+    `lag ≥ 16`, else **HitstunLandLight** (0x1e).
+- **Landing on the frame of the hit** (`StateTimer ≤ 1` and vy ≥ 0):
+  - `lag = max(8, min(r, 16))`. The cap is 10 if flag 0x2ed4 == 1, and the
+    lag is a flat 8 under a game-mode setting.
+  - The state is HitstunLand or HitstunLandLight by the same 16 rule. With
+    flag 0x2f0c, a knockdown happens instead.
+- **Verdict: DIFFERS** from "remaining hitstun halved, capped at 8". The game
+  clamps the remaining hitstun to [8, 16], or doubles it with a floor of 8.
+
+### Walls and ceilings in hitstun (0x14670f880)
+
+- Needs TechLockoutTimer > 20.
+- **Wall tech:** gives 14 intangibility frames. The result is TechWall
+  (0x52), or WallJumpSquat (0x5c) if jump is buffered.
+- **Ceiling tech:** TechCeiling (0x4e).
+- **No tech:**
+  - Velocity is reflected, then `KnockbackVelocity = (0.8·x, 0.8·y + 20)`.
+  - HitstunDuration = `max(25, remaining·f)`.
+  - The state is WallBounce, HitstunHeavy or HitstunDown.
+
+### Knockdown
+
+State lengths from GetStateLength 0x146721980:
+- KnockdownStart: **27**
+- KnockdownHurt: **14**
+- Knockdown: loops 1:1 until an input or a timeout
+
+The getup options are animation-driven, so their lengths come from animation
+length **(not traced further)**.
+
+## H5. Shield and parry
+
+### ShieldHitbox 0x1467384a0
+
+Let `D` be the hitbox damage after charge, from 0x146701a20 (float) and
+0x1467013d0 (int):
+
+```
+D = Damage·((FullChargeDamageMultiplier − 1)·charge + 1)
+```
+
+- **Perfect shield:** ShieldStart with `StateTimer < 4` (and a flag), or
+  `PerfectShieldTimer > 0`. Then there is no shield damage and
+  PerfectShieldTimer is set to 5.
+- **Shield damage:** unless the shield is infinite,
+
+  ```
+  ShieldHP −= GlobalShieldDamageMult(+0xb88)·ShieldDamageMultiplier·(0.045·D + 0.68)·D
+  ```
+- **Pushback**, only while ShieldHP > 0:
+  - defender: `(D + 4)·ShieldPushbackMultiplier`, along KnockbackVelocity.x,
+    away from the attacker.
+  - attacker: `(0.75·D + 1)·ShieldPushbackMultiplier`, applied to a grounded
+    attacker that isn't in hitstun.
+  - Both values are halved for hit types 0x20 and 0x22.
+  - The defender's Velocity.x is halved.
+  - An attacker moving toward the defender has its Velocity.x multiplied by
+    `1 − 0.5·ShieldPushbackMultiplier`.
+- **Shield stun:**
+
+  ```
+  stun = max(ExtraShieldStun + max(floor(0.8·D), 1) + 1, 2)
+  ```
+
+  It keeps the larger of this and the remaining stun if already in
+  ShieldStun. It is stored in ShieldStunDuration (value 0x1ee4), and the state
+  becomes ShieldStun (0x4a). The sound tier is picked by stun < 6, 6–8 and
+  ≥ 9.
+
+  ```c
+  dVar20 = floor((double)iD * 0.8);  if (dVar20 <= 1.0) dVar20 = 1.0;
+  dVar20 = ExtraShieldStun + dVar20 + 1.0;  if (dVar20 <= 2.0) dVar20 = 2.0;
+  ```
+
+### UpdateShieldHP 0x1467458f0
+
+- **Maximum:** 50.
+- **Drain:**
+  - Shield or ShieldStart: −5/24 per frame (0.20833)
+  - ShieldStun: −5/48 per frame (0.10417)
+- **Regeneration:** otherwise +1/30 per frame.
+- **Break:** at HP ≤ 0, ShieldHP is set to **25** and the state becomes
+  ShieldBreak.
+  - ShieldBreak lasts **100** frames.
+  - ShieldBreakStun lasts **180** frames.
+
+### Parry
+
+- **Hurtbox state:** Parry sets the hurtbox state to Parrying (or
+  ProjectileParrying, by a global setting) at **StateTimer == 2**.
+- **State length:** `max(43, animation frames)`.
+- **Parry stun:** ParryStun length is `max(40, round(animFrames·x·0.025))`,
+  where `x` is stored at 0x2a9c.
+- **ParryHitbox** (0x14672e2f0) calls ParrySuccess, slot 0xe30.
+- The end of the active window was not found in native code. It is probably
+  data **(uncertain)**.
+
+## H6. Animation playback
+
+AnimationPos comes from slot 0x790 = 0x14671cfc0, in seconds, assuming 60 fps.
+
+- **Attack:**
+
+  ```
+  pos = (window.AnimStartFrame + window.AnimFrames·(WindowTimer/WindowLength)) / 60
+  ```
+
+  So each attack window's animation slice is stretched to the window's length.
+- **Looping 1:1 states:** Crouch, Dead, Fall, Idle, Knockdown, LedgeHang,
+  ParryFall, Respawn, Run, Shield, Teeter, Tumble, Walk and CubedSpin*. These
+  play 1 animation frame per game frame and loop (jump table in 0x146717a90):
+
+  ```
+  pos = fmod(StateTimer, animLen)/60
+  ```
+- **Every other state:**
+
+  ```
+  pos = AnimFrames·StateTimer / StateLength(state) / 60
+  ```
+
+  `StateLength` is 0x146721980:
+
+  | States | StateLength |
+  |---|---|
+  | All hitstun, flinch and bounce states, CeilingBounce, WallBounce | **HitstunDuration** (animation stretched to hitstun) |
+  | Dash | DashFrames |
+  | RunTurn | RunTurnFrames |
+  | LandingLag | LandingLagDuration |
+  | ShieldStun | ShieldStunDuration |
+  | JumpSquat, ShieldStart | 4 |
+  | CrouchStart, WalkStop | 6 |
+  | LedgeGrab | 7 |
+  | KnockdownHurt, LedgeJumpStart | 14 |
+  | GrabbedHurt | 20 |
+  | KnockdownStart | 27 |
+  | Grabbed | 60 |
+  | Respawn | 210 |
+  | WallJumpSquat | 5 or 60 |
+  | Everything else (jumps, rolls, AirDodge, Land, WaveLand, techs, getups, ledge actions, …) | the animation's own frame count, so 1:1 |
+- **Overrides:** ShieldBreak after frame 0 uses the HitstunBounce animation,
+  and HitstunAnimationStateOverride replaces the state used to pick the
+  animation.
+- **Order:** UpdateCharacterMesh (0x14673d6b0) poses the mesh at AnimationPos
+  and **then** calls UpdateECB (slot 0xeb8). So the ECB uses the same pose,
+  with the bones from `CD.EcbBones` (Part 1, Q1).
+
+## H7. DI bonus on repeated hits
+
+MaxDIAngle 0x14671f500:
+
+```
+MaxDI = 6 − (clamp(|270 − a|, 70, 90) − 70)·0.3 + 18 + 3·clamp(DuplicateAttackCount, 0, 2)
+```
+
+- **The counter** is **HitData.DuplicateAttackCount** (wrapper 0x1888,
+  value 0x18a4). SetLastHitboxData 0x1467368a0 updates it on each hit that
+  belongs to a *new attack instance*. An attack instance is the attacker's
+  +0x314 counter; consecutive hitboxes of one swing don't count.
+  - If the attacker is the same player as the previous hit **and** the attack
+    is the same one that hit last time (HitData.Attack), the count goes up
+    by 1.
+  - Otherwise it resets to 0.
+  - Entering Grabbed sets it to −1.
+
+  ```c
+  if (newInstance) SetInt(DuplicateAttackCount, (samePlayer && hit.Attack == LastAttack) ? Dup + 1 : 0);
+  ```
+- **Effect:** the second consecutive use of the same move gives +3°, and the
+  third and later give +6°.
+- **Base:** 24° for angles within 70° of straight down or up
+  (|270 − a| ≤ 70), falling to 18° at horizontal.
+- **Verdict: NEW.** This explains the measured "+3° sometimes".
+
+## Corrections to Part 1
+
+- **Q4, grounded knockback decay.** The doubled-friction condition uses the
+  movement component's slot 0xe8, the global hurtbox state. The `== 5` case is
+  **Shielding**, not Knockdown. The knockdown states are the separate `0x2f/0x30`
+  test. So shield pushback decays at 2×FrictionGround.
+
+## Model changes this suggests
+
+1. **Hurtboxes.** Make them 3D capsules with y×0.33. Sweep each hitbox from
+   its previous-pose position (FrameStartAnimationPosition). Clamp hitbox
+   y = 0 when bClampToGameplayPlane is set. Use a strict `<` test.
+2. **Hit priority.** Apply only the max-knockback hitbox per victim per frame.
+   Block any rehit from the same attacker through EntitiesHitDuringWindow,
+   with counters paused during hitpause.
+3. **Hitstun state.**
+   - Threshold T = 26·ratio.
+   - Flinch on the ground (doubled hitstun), Light/Medium in the air.
+   - Tumble states split by angle (66–114 up, 246–294 down).
+   - Bounce when hit downward while grounded.
+4. **HitstunLand.** Lag = clamp(remaining, 8, 16), or max(8, 2·remaining).
+   HitstunLandLight below 16.
+5. **Tech.** Window of 20 frames after a Shield press, then a 20-frame
+   lockout. A press during hitpause after its 2nd frame is only a lockout.
+6. **Shield.** Use the formulas above, HP 50, and break reset to 25.
+7. **DI.** Add +3° per DuplicateAttackCount, capped at 2.
+8. **Animation time.** Stretch hitstun animations over HitstunDuration and
+   other fixed-length states over their StateLength. All other states play
+   1:1.
+9. **Roll, spot-dodge, air-dodge and tech intangibility.** Still unknown; it
+   needs the state animation data assets, not the exe.
+
+---
+
+# Part 3: re-checks
+
+## A. Hit priority (corrects H1 "Priority and order")
+
+- **Slot 0x40 (0x14670db90) is the knockback speed, as stated in H1.** It
+  computes weight modifier × charge × crouch × spike boost, the same as
+  CalculateUnarmoredKnockbackSpeed.
+- **The missing step is a dedupe at enqueue time,** in slot 0x1f0 =
+  0x14672c990. It runs before ProcessHitboxes, for a HitResponse Hit (0)
+  overlap:
+  1. Scan the victim's queue.
+  2. For an entry from the **same owner** (or one the owner's slot 0xd0 says
+     is linked):
+     - if the existing entry's **HitboxID** (+0x60) is **lower** than the
+       new one's, drop the new hitbox;
+     - otherwise remove the existing entry and append the new one.
+
+  ```c
+  if (entry.owner == new.owner || owner->vt0xd0(new.owner)) {
+      if (entry.HitboxID < new.HitboxID) return;      // keep lower id
+      RemoveAt(queue, i);                              // replace
+  }
+  ... Append(queue, new);
+  ```
+- **Result:** the queue holds **at most one hitbox per attacker: the lowest
+  HitboxID**, which is the first listed one. The max-knockback choice in
+  ProcessHitboxes only decides between different attackers or owners, such
+  as a character and its projectile when they aren't linked.
+- This matches the replays' first-listed winner (194/206). The remaining
+  cases are probably HitboxID order not matching list order, or a
+  linked-owner case **(uncertain)**.
+- **Other responses:**
+  - Grab and HitGrab (1/2) go to a separate grab list, sorted by squared XZ
+    distance (+10000 if slot 0xa90 is false).
+  - Detect and DetectAll (3/4) call the owner's slot 0x30 directly.
+
+## B. DuplicateAttackCount gating (corrects H7)
+
+`HitData.Attack` (value 0x1714, slot 0x788) is **shared**: it holds both the
+entity's own current attack and the last attack that hit it.
+
+| Writer | What it writes |
+|---|---|
+| SetState 0x146736d60, given an attack (3rd argument ≠ 0, i.e. the entity starts its own attack) | `HitData.Attack = attack` **and DuplicateAttackCount = −1**. Starting **any** attack resets the count. |
+| SetState, any new state ≠ Attack | If `!IsInHitstun()` for the new state, and it isn't Grabbed, GrabbedHurt, LandingLag, ParryStun or Thrown: `HitData.Attack = 0` (cleared; the count is untouched). |
+| ApplyKnockbackFromHitbox 0x14670c130 | After SetLastHitboxData, sets `HitData.Attack = hitbox.Attack` (not in GrabbedHurt). |
+| SetState case Grabbed (0x146723e30) | DuplicateAttackCount = −1. |
+| ApplyKnockbackFromThrow 0x14670d2a0 | Also reads and writes it (not decoded). |
+
+IsInHitstun (0x146728920) is true for:
+- CeilingBounce, HitstunBounce/Light, HitstunLight, Medium, Heavy, Up and
+  Down, KnockdownStart, KnockdownHurt, Tumble, WallBounce;
+- FlinchLight/Heavy and HitstunLand/Light, **only while
+  `StateTimer < HitstunDuration/2`**.
+
+```asm
+cmp sil, 2 ; je skip            ; new state == Attack -> skip
+call IsInHitstun ; jne skip
+bt 0x4000004010000009, state-0x17 ; jb skip   ; Grabbed/GrabbedHurt/LandingLag/ParryStun/Thrown
+SetInt(HitData.Attack, 0)
+```
+
+**Rule.** SetLastHitboxData runs before Attack is overwritten. On a hit from a
+new attack instance:
+
+```
+Dup = (samePlayer && hit.Attack == HitData.Attack) ? Dup + 1 : 0
+```
+
+so +1 needs **all** of:
+1. the same player as the previous hit;
+2. a new attack instance (the attacker's AttacksPerformed differs from the
+   victim's stored last instance);
+3. the same attack enum;
+4. the victim has **not left hitstun to a non-hitstun state** since the last
+   hit, and has **not started any attack** of its own.
+
+Leaving hitstun clears Attack, so the next hit gives 0. Starting an attack
+gives −1, and the next hit then gives 0.
+
+This explains "−1 before, 0 after" and the 9/109 rate: +1 only happens in
+true combos with the same move.
+
+## C. Not done
+
+The hitstun-landing path through slot 0xd90 (= 0x146723b60) and the exact SDI
+rule were **not traced**; I ran out of time.

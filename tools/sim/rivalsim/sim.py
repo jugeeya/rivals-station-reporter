@@ -17,6 +17,9 @@ PIVOT_KEEP = 0.2           # entering WalkTurn keeps 20% of the old state's step
 HOLD_VELOCITY = {('Dash', 'DashStop'), ('Run', 'RunStop'), ('Run', 'JumpSquat'), ('RunStop', 'JumpSquat'),
                  ('DashStop', 'JumpSquat')}
 AIRDODGE_SNAP_DEG = 20
+TECH_LOCKOUT = 20
+TECH_BUTTONS = B['Shield'] | B['Shield2'] | B['Shield3'] | B['Shield4'] | B['Parry']
+TECH_ROLL_STICK = 0.5
 WAVELAND_SNAP_ABOVE = 35
 WAVELAND_SNAP_BELOW = -100
 WAVELAND_SNAP_X = 60            # frames the ECB bottom stays put after touching ground
@@ -48,6 +51,7 @@ class Fighter:
         self.stage = stagemod.Stage(stage_key)
         self.ctx = states.Ctx()
         self.hard = []
+        self.offset = None
 
     # ------------------------------------------------------------ helpers
     def _attack_elapsed(self, fr):
@@ -63,8 +67,20 @@ class Fighter:
             keys = [x['StringTableKey'] for x in att['Windows']]
             if nxt in keys:
                 b['Window'] = keys.index(nxt); b['WindowTimer'] = 0
-        conds = {'SpecialReleased': not inp['down'] & B['Special'], 'Aerial': not b['bGrounded']}
-        return self._window_cancel(b, conds)
+        buf = self.ctx.buffered(); down = inp['down']
+        hit = getattr(self, 'attack_hit', False)
+        conds = {'SpecialReleased': not down & B['Special'], 'Aerial': not b['bGrounded'],
+                 'StrongReleased': not down & (B['Strong'] | B['Attack'] | B['RSLeft'] | B['RSRight'] | B['RSUp'] | B['RSDown']),
+                 'AttackPressed': bool(buf & B['Attack']), 'AttackDown': bool(down & B['Attack']),
+                 'SpecialPressed': bool(buf & B['Special']), 'SpecialDown': bool(down & B['Special']),
+                 'JumpPressed': bool(buf & (B['Jump'] | B['FullHop'] | B['ShortHop'])),
+                 'DoubleJumpPressed': bool(buf & (B['Jump'] | B['FullHop'] | B['ShortHop'])) and not b['bGrounded'],
+                 'ShieldPressed': bool(buf & (B['Shield'] | B['Parry'])), 'ShieldDown': bool(down & B['Shield']),
+                 'OnPlayerHit': hit, 'OnAnyHit': hit}
+        r = self._window_cancel(b, conds)
+        if conds['AttackPressed'] and b['Window'] != a['Window'] and b['WindowTimer'] == 0:
+            for i in range(len(self.ctx.hist)): self.ctx.hist[i] &= ~B['Attack']
+        return r
 
     def _window_cancel(self, b, conds):
         """Apply the current window's cancels whose condition holds. Returns
@@ -101,6 +117,7 @@ class Fighter:
         st = replay.state_names()
         fresh = self.ctx.push(a, b)
         self.hard = (self.hard + [fresh & attacks.HARD])[-4:]
+        self._tech_input(a, b, fresh)
         s = st[a['State']]; face = a['FacingDirection']
         b['HitpauseRemaining'] = 0
 
@@ -122,6 +139,9 @@ class Fighter:
         if v is None:
             v = self._fallback_velocity(a, b, st[b['State']], vx, vy, inp)
         vx, vy = v['vx'], v['vy']
+        if 'kbx' in v: b['KnockbackVelocity'] = [v['kbx'], v['kby']]
+        elif a['bGrounded'] and b['bGrounded'] and replay.vec(a, 'KnockbackVelocity') != (0.0, 0.0):
+            b['KnockbackVelocity'] = list(model.knockback_decay_ground(replay.vec(a, 'KnockbackVelocity'), self.cd, st[b['State']]))
         kbx, kby = replay.vec(b, 'KnockbackVelocity')
 
         # 3. position and collision
@@ -134,6 +154,8 @@ class Fighter:
                 y = snap; vy = 0.0; kbx = kby = 0.0
                 vx = self._airdodge_vector(inp)[0]
         nx, ny = x + vx + kbx, y + vy + kby
+        if self.offset:                    # e.g. smash DI applied as hitpause ends
+            nx += self.offset[0]; ny += self.offset[1]; self.offset = None
         bot = a['EcbData']['EcbBottomYOffset']
         freeze = a['EcbData']['FreezeEcbBottomTimer']
         bot2 = bot if freeze > 1 else ecb.bottom(self.character, b)
@@ -249,12 +271,43 @@ class Fighter:
         elif s in ('AirDodge',):
             ns = 'WaveLand'
         elif s in model.HITSTUN:
-            ns = 'HitstunLand'
+            ns = self._hitstun_landing(a, b, inp)
+            kb = replay.vec(b, 'KnockbackVelocity')
+            b['KnockbackVelocity'] = [kb[0], 0.0]
         else:
             ns = 'Land'
         b['MovementData'] = md
         b['State'] = st.index(ns); b['StateTimer'] = 0; b['PreviousState'] = a['State']
         self.ctx.consume(ns)
+
+    def _hitstun_landing(self, a, b, inp):
+        """Landing while in hitstun. Light/Medium: CheckLanding 0x146713220 (RE H4);
+        the tumble states' knockdown/bounce branch wasn't traced, so it uses the same
+        tech test and otherwise KnockdownStart."""
+        s = replay.state_names()[a['State']]
+        r = max(a['HitData']['HitstunDuration'] - (a['StateTimer'] + 1), 0)
+        light = s in ('HitstunLight', 'HitstunMedium')
+        if r <= 0 and s != 'Tumble': return 'Land'
+        if b.get('TechLockoutTimer', 0) > TECH_LOCKOUT and b['HitData'].get('bCanTechGround', True) is not False:
+            d = inp['stick'][0] * b['FacingDirection']
+            if d >= TECH_ROLL_STICK: return 'TechRollForward'
+            if d <= -TECH_ROLL_STICK: return 'TechRollBackward'
+            return 'TechGround'
+        if light:
+            lag = max(8, min(r, 16))
+            b['HitData'] = dict(b['HitData'], HitstunDuration=lag)
+            return 'HitstunLand' if lag >= 16 else 'HitstunLandLight'
+        return 'KnockdownStart'
+
+    def _tech_input(self, a, b, fresh):
+        """TechLockoutTimer (RE H4): a buffered Shield press with the timer at 0 sets it
+        to 40 (20 if pressed in hitpause after its 2nd frame); a tech works while > 20."""
+        t = a.get('TechLockoutTimer', 0)
+        if t == 0 and fresh & TECH_BUTTONS:
+            hp = b['HitpauseRemaining']
+            late_hitpause = hp and (b.get('HitpauseDuration') or 0) - hp >= 2
+            t = TECH_LOCKOUT if late_hitpause else 2 * TECH_LOCKOUT
+        b['TechLockoutTimer'] = max(0, t - 1)
 
     def _airdodge_vector(self, inp):
         import math

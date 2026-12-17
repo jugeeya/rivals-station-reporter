@@ -212,6 +212,8 @@ def next_state(a, inp, cd, b, ctx, fresh):
         return s
     if s in TIMED or s == 'LandingLag':
         iasa, n = TIMED.get(s, (None, None))
+        if s in ('HitstunLand', 'HitstunLandLight') and a['HitData'].get('HitstunDuration'):
+            n = a['HitData']['HitstunDuration'] // 2; iasa = n - 1        # lasts half its landing lag
         if s == 'LandingLag':
             n = a['MovementData']['LandingLagDuration']; iasa = a['MovementData']['LandingLagIASAFrame'] - 1
         if s == 'CrouchStart' and buf & ATTACKS: return 'Attack'

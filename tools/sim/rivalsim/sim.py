@@ -128,6 +128,9 @@ class Fighter:
         a = self.fr
         b = copy.deepcopy(a)
         b['InputHistory'] = copy.deepcopy(input_frame['InputHistory'])
+        if '_record' in a:
+            b['_record'] = a['_record'] + 1
+            self.stage.set_record(b['_record'])          # moving platforms
         inp = replay.inputs(b)
         st = replay.state_names()
         fresh = self.ctx.push(a, b)
@@ -190,6 +193,11 @@ class Fighter:
             vx, vy = self._airdodge_vector(inp); kby = 0.0
             b['KnockbackVelocity'] = [kbx, 0.0]
         nx, ny = x + vx + kbx, y + vy + kby
+        if a['bGrounded'] and self.stage.tracks:
+            f0 = self.stage.ground_under(x, y, tol=1.0)
+            if f0 is not None:                             # ride a moving platform
+                pv = self.stage.platform_velocity(f0[6], b.get('_record', 0))
+                nx += pv[0]; ny += pv[1]
         if snap is None and st[b['State']] == 'AirDodge' and b['Window'] < 2:
             # per-frame ground trace during the dodge (RE Q2), at the new position
             t = b['StateTimer']

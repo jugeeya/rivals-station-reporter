@@ -38,6 +38,9 @@ class Stage:
             for k in p.get('LeftLedgeVertexIndices') or []: self.ledges.append((vs[k][0], vs[k][1], -1))
             for k in p.get('RightLedgeVertexIndices') or []: self.ledges.append((vs[k][0], vs[k][1], 1))
         self.blast = (d['SideBlastzoneXPos'], d['TopBlastzoneZPos'], d['BottomBlastzoneZPos'])
+        self.base_floors = list(self.floors); self.base_ledges = list(self.ledges)
+        self.tracks = {i: _track(p) for i, p in enumerate(d['PlatformData']) if p.get('Windows')}
+        self.record = None
         # walls: vertical-ish edges of solid platforms, as (x, y_low, y_high, facing)
         # facing +1 = the wall's open side is to the right (blocks a fighter's left side)
         self.walls = []; self.solids = []
@@ -52,6 +55,26 @@ class Stage:
                 (ax, ay), (bx, by) = vs[k], vs[(k + 1) % len(vs)]
                 if abs(bx - ax) < 1e-3 * max(1.0, abs(by - ay)) and abs(by - ay) > 1:
                     self.walls.append((ax, min(ay, by), max(ay, by), 1 if by < ay else -1))
+
+    def set_record(self, r):
+        """Move platforms with windows (moving/disappearing platforms) to where they
+        are on replay record `r` (record 0 = window 0, timer 1)."""
+        if not self.tracks or r == self.record: return
+        self.record = r
+        fl = []
+        for f in self.base_floors:
+            t = self.tracks.get(f[6])
+            if t:
+                dx, dy, active, _ = _track_at(t, r)
+                if not active: continue
+                f = (f[0] + dx, f[1] + dy, f[2] + dx, f[3] + dy) + tuple(f[4:])
+            fl.append(f)
+        self.floors = fl
+
+    def platform_velocity(self, index, r):
+        """How far platform `index` moves on record r (fighters standing on it ride along)."""
+        t = self.tracks.get(index)
+        return _track_at(t, r)[3] if t else (0.0, 0.0)
 
     def inside_solid(self, x, y):
         for vs in self.solids:
@@ -98,3 +121,29 @@ class Stage:
             s = self.surface_at(x, f)
             if s is not None and abs(s - y) <= tol: return f
         return None
+
+
+def _vec(v):
+    if isinstance(v, dict): return (v.get('X', 0.0), v.get('Y', 0.0))
+    return (v[0], v[1]) if v else (0.0, 0.0)
+
+
+def _track(p, frames=40000):
+    """Per record: (dx, dy, active, (vx, vy)) for a platform's window schedule."""
+    ws = p['Windows']; keys = [w['StringTableKey'] for w in ws]
+    out = []; x = y = 0.0; wi = 0; t = 0
+    for r in range(frames):
+        w = ws[wi]
+        vx, vy = _vec(w.get('Velocity'))
+        x += vx; y += vy
+        out.append((x, y, bool(w.get('Active', True)), (vx, vy)))
+        t += 1
+        if t >= w['WindowLength']:
+            t = 0
+            nxt = w.get('NextWindowStringTableKey')
+            wi = keys.index(nxt) if nxt in keys else wi
+    return out
+
+
+def _track_at(t, r):
+    return t[max(0, min(r, len(t) - 1))]

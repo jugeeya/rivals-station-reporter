@@ -25,12 +25,36 @@ INTANGIBLE = {'LedgeGrab', 'Respawn', 'Dead'}
 INTANGIBLE_WINDOWS = {'AirDodge': (2, 17), 'SpotDodge': (1, 18), 'RollForward': (2, 18), 'RollBackward': (2, 18),
                       'TechGround': (1, 19), 'TechRollForward': (1, 19), 'TechRollBackward': (1, 19),
                       'GetupRollForward': (1, 20), 'GetupRollBackward': (1, 20), 'LedgeRoll': (1, 29),
-                      'Parry': (5, 12)}
+                      'Parry': (5, 12), 'LedgeStand': (1, 29)}
 
 
-def _intangible(fr):
+ATTACK_HURTBOX_STATES = True
+
+
+def hurtbox_states(fr, character):
+    """Per-hurtbox states set by the current attack's windows (ATT HurtboxStateChanges,
+    RE H1 'each hurtbox carries its own state'). {name or 'None' (= all): (state, active)}.
+    A change holds until another one overrides it; WindowFrame -1 means window start."""
+    if replay.state_names()[fr['State']] != 'Attack': return {}
+    name, att, _ = attacks.current(fr, character)
+    if not att: return {}
+    out = {}
+    for wi, w in enumerate((att.get('Windows') or [])[:fr['Window'] + 1]):
+        for c in w.get('HurtboxStateChanges') or []:
+            if wi == fr['Window'] and c.get('WindowFrame', 0) > fr['WindowTimer']: continue
+            st = c.get('HurtboxState')
+            st = st.split('::')[-1] if isinstance(st, str) else 'Default'
+            if c.get('HurtboxName') == 'None': out = {}
+            out[c.get('HurtboxName')] = (st, c.get('HurtboxActive', True))
+    return out
+
+
+def _intangible(fr, character='loxodont'):
     s = replay.state_names()[fr['State']]
     if s in INTANGIBLE: return True
+    if ATTACK_HURTBOX_STATES and s == 'Attack':
+        a = hurtbox_states(fr, character).get('None')
+        if a and (a[0] == 'Intangible' or not a[1]): return True
     w = INTANGIBLE_WINDOWS.get(s)
     return bool(w) and w[0] <= fr['StateTimer'] <= w[1]
 
@@ -38,6 +62,7 @@ def _intangible(fr):
 SHIELD = {'Shield', 'ShieldStart', 'ShieldStun'}     # ShieldRelease takes normal hits (replays)
 SHIELD_HITS = True
 SHIELD_SHAPE = True
+DRIFT_EX = False
 SHIELD_SDI_TAP = {False: replay.BIT['LeftHard'], True: replay.BIT['RightHard']}   # RE P5 actions 4/5 (inferred): hard taps fit best
 SHIELD_SDI = 20                     # replays: SDI and ASDI on shield, x only
 SHIELD_HITPAUSE_MULT = 1.2          # replays: shield hitpause = floor(D * HitpauseMultiplier * 1.2)
@@ -103,6 +128,7 @@ class Match:
         b['InputHistory'] = copy.deepcopy(input_frame['InputHistory'])
         fresh = F.ctx.push(a, b)
         b['HitpauseRemaining'] = a['HitpauseRemaining'] - 1
+        if '_record' in a: b['_record'] = a['_record'] + 1
         if HITPAUSE_ECB and not b['bGrounded'] and b['EcbData']['FreezeEcbBottomTimer'] <= 0:
             # the mesh is posed (and the ECB updated) during hitpause too
             b['EcbData'] = dict(b['EcbData'], EcbBottomYOffset=ecb.bottom(F.character, b))
@@ -267,11 +293,17 @@ class Match:
             for v in self.slots:
                 if v == s or v in self.hit_by[s]: continue
                 V = new[v]
-                if _intangible(V) or V['HitpauseRemaining']: continue
+                if _intangible(V, self.char[v]) or V['HitpauseRemaining']: continue
                 shielding = st[V['State']] in SHIELD
                 if shielding and not SHIELD_HITS: continue
                 hb = geometry.hitboxes(A, self.char[s], prev=prev[s])
                 caps = geometry.hurtboxes(V, self.char[v])
+                if ATTACK_HURTBOX_STATES:
+                    hs = hurtbox_states(V, self.char[v])
+                    if hs:
+                        names = [c['bone'] for c in geometry.data(self.char[v])['hurtboxes']]
+                        caps = [c for n, c in zip(names, caps)
+                                if not (n in hs and (hs[n][0] == 'Intangible' or not hs[n][1]))]
                 if shielding and SHIELD_SHAPE: caps = caps + self._shield_caps(v, V)
                 if not hb or not caps: continue
                 hb = [h for h in hb if _groundedness_ok(h[3], V)]
@@ -562,13 +594,17 @@ def score(files, character='loxodont', lead=6, tail=25, show=10):
                 if not drift:
                     geo[(name, st[e['before']['State']])] += 1
                     if len(ex) < 12: ex.append((f[-11:], e['hit_i'], name, st[e['before']['State']]))
-                if drift: drifts[drift[0][:3]] += 1
+                if drift:
+                    drifts[drift[0][:3]] += 1
+                    if DRIFT_EX: print('   drift ex', f[-12:], e['hit_i'], name, drift[0], 'at', len(drift))
                 continue
             k, ev = got
             if k != lead:
                 c['wrong frame'] += 1; bad[('frame %+d' % (k - lead), name)] += 1
                 cause[('early' if k < lead else 'late', 'drift' if drift else 'geometry')] += 1
-                if drift: drifts[drift[0][:3]] += 1
+                if drift:
+                    drifts[drift[0][:3]] += 1
+                    if DRIFT_EX: print('   drift ex', f[-12:], e['hit_i'], name, drift[0], 'at', len(drift))
 
                 continue
             c['same frame'] += 1

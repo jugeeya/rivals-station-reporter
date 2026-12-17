@@ -651,3 +651,47 @@ ground at an edge. Now:
 | Shield hits blocked on the same frame | — | 84.4% |
 | Shield hitpause / stun / perfect / shield HP | — | 97 / 95 / 99 / 94% |
 | Defender median position error 10 / 20 frames after a block | 8.4 / 29.6 | 0.0 / 0.0 (81% / 56% within 1) |
+
+## Moving platforms, attack hurtbox states
+
+**Moving platforms.** Six of the 14 shield hits the sim never blocked had the
+defender standing on a side platform that the stage data put somewhere else.
+Julesvale's and Tempest Peak's side platforms move: each platform in
+`stages.json` has `Windows`, a looping schedule of
+{length, velocity, active, next window}.
+- `stage.Stage.set_record(r)` moves those floors to where they are on replay
+  record r. The replays confirm the timing: record 0 is window 0, timer 1, and
+  the platform's `Window`/`WindowTimer` fields match.
+- Fighters standing on a moving platform ride along at its velocity (replays:
+  idle fighters on Julesvale's side platform move ±2.2 per frame).
+- Fighters now carry `_record` forward, including through hitpause, so the
+  stage knows the frame.
+- Still unexplained: about 110 grounded Julesvale frames stand at y=90, a
+  surface the stage data doesn't have.
+
+**Attack hurtbox states.** Attack windows can change hurtbox states through
+`HurtboxStateChanges` (RE H1: "each hurtbox carries its own state").
+- A change to "None" applies to the whole body. The sim treats Intangible or
+  inactive as unhittable.
+- For Lox this covers GetupAttack, LedgeAttack, GetupSpecial and LedgeSpecial
+  startup, the Dtilt elbow and the Uspecial elbows.
+- Fitted from replays: LedgeStand is intangible through StateTimer 29. There
+  were 6 overlaps without a hit at timers 18–29, and hits at 30 and 35.
+
+| Score | Before | After |
+|---|---|---|
+| Hits on the same frame (667) | 88.9% | 90.7% |
+| Victim position error median, 25 frames after a hit | 4.1 | 3.2 |
+| Shield hits blocked on the same frame (122) | 84.4% | 89.3% |
+| Shield hitpause / stun / shield HP | 97 / 95 / 94% | 98 / 96 / 95% |
+| Rollouts, h=60 with no state divergence | 68.9% | 71.2% |
+| Rollouts, h=30 with no state divergence | 81.6% | 84.0% |
+
+**What's left in the hit misses (62):**
+- 24 hits land early. Five are the other fighter's attack connecting first in
+  the sim. Several are one frame early with overlaps under 1 unit, probably
+  hit-test precision. A few have deep overlaps on victims in HitstunBounceLight
+  or HitstunLight that the game didn't hit.
+- 14 hits never land, and 10 land late, with no drift beforehand (the hit test
+  itself).
+- 14 cases where a fighter had already drifted before the hit.

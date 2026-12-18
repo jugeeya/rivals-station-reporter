@@ -165,7 +165,11 @@ def animation_frame(fr, character):
         an = (att or {}).get('LandingLagAnimation')
         if an not in d['anims']: an = None
     if an is None:
-        k = s.lower(); an = d['by_state'].get(STATE_ALIAS.get(k, k))
+        k = s.lower()
+        if k in ('fullhopbackward', 'shorthopbackward'):
+            an = d['by_state'].get('jumpbackward')
+        if an is None:
+            an = d['by_state'].get(STATE_ALIAS.get(k, k))
     if an is None: return None, 0, False
     if s in LOOPING: return an, fr['StateTimer'], True
     L = state_length(fr, chardata.character(character) if s in ('Dash', 'RunTurn') else None)
@@ -239,6 +243,11 @@ def hurtboxes(fr, character):
     pose = _pose(character, an, t, loop)
     if pose is None: return []
     ox, oy = replay.pos(fr); face = fr['FacingDirection']
+    # Lox's backward hops use AN_Lox_Jump_Backward in replays. When only
+    # the forward pose is available, mirror its capsules as an approximation.
+    # This affects contact geometry only, never the fighter's facing.
+    if an == 'AN_Lox_Jump' and replay.state_names()[fr['State']] in ('FullHopBackward', 'ShortHopBackward'):
+        face = -face
     out = []
     for c in d['hurtboxes']:
         b = d['bone_index'][c['bone']]

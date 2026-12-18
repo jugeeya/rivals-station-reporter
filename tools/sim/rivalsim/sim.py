@@ -534,17 +534,23 @@ class Fighter:
         return {'vx': vx, 'vy': model.gravity(vy, cd)}
 
 
-def rollout(frames, start, n, character, stage_key):
-    """Simulate n frames from recorded frame `start` using the recorded inputs.
-    Returns the list of simulated frames (aligned with frames[start+1:])."""
-    f = Fighter(frames[start], character, stage_key, controlsmod.infer(frames, character))
-    # warm the input buffer with the frames before start
-    for a, b in zip(frames[max(0, start - 7):start], frames[max(0, start - 6):start + 1]):
-        f.warm(a, b)
-    out = []
+def rollout(frames, start, n, characters, stage_key):
+    """Simulate n frames from recorded frame `start` for all players using the
+    recorded inputs. Returns {slot: [simulated frame, ...]}."""
+    fighters = {slot: Fighter(frames[slot][start], char, stage_key, controlsmod.infer(frames[slot], char))
+                for slot, char in characters.items()}
+    # Rebuild buffers
+    history = {slot: frames[slot][max(0, start - 7):start + 1] for slot in characters}
+    for i in range(len(next(iter(history.values()))) - 1):
+        for slot, f in fighters.items():
+            f.warm(history[slot][i], history[slot][i+1])
+            if history[slot][i+1]['State'] != history[slot][i]['State'] or history[slot][i+1]['StateTimer'] == 0:
+                f.ctx.consume(replay.state_names()[history[slot][i+1]['State']])
+    out = {slot: [] for slot in characters}
     for k in range(1, n + 1):
-        if start + k >= len(frames): break
-        out.append(f.step(frames[start + k]))
+        for slot, f in fighters.items():
+            if start + k >= len(frames[slot]): continue
+            out[slot].append(f.step(frames[slot][start + k]))
     return out
 
 

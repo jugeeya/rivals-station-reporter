@@ -746,3 +746,129 @@ table, which needs 3 replay samples per (attack, window, frame).
 - Buffered actions out of attacks: JumpSquat or SpotDodge right after an
   attack ends.
 - Dash→WalkTurn.
+
+## Single-fighter replay starts and buffered presses (Dec 16)
+
+The starting snapshot can be just after an action used a buffered press.
+`sim.rollout` replayed the input edges leading up to it, so the same press
+could trigger again. Now it also calls `Ctx.consume` on recorded state
+changes and timer resets, using the existing `statescore` convention.
+Only records through the start are used. For starts in the first seven
+records, the two slices used to pair a frame with itself. Now they always
+pair adjacent records. The rollout benchmark starts at index 10 or later.
+
+**Evidence:** replay comparison on the 11 files selected by
+`harness.lox_dittos()` at 9265db7. No new thresholds or fits.
+At five frames, 35 starts gained full state agreement and none lost it.
+In 16 of those, the first difference was a spurious DoubleJump instead
+of ShortHop (9) or FullHop (7).
+
+| Score | Before | After |
+|---|---|---|
+| Rollouts within 1, h=1 (1,297 starts) | 98.1% | 98.9% |
+| No state divergence, h=5 / 10 / 30 | 95.1 / 93.5 / 85.2% | 97.8 / 96.1 / 87.7% |
+| No state divergence, h=60 | 72.3% | 74.3% |
+| Within 1, h=60 | 59.5% | 61.2% |
+| Same-frame hits (667) / launch | 91.5 / 96.6% | 91.5 / 96.6% |
+| Victim same state +10 / +25, median error +25 | 93.0 / 82.5%, 3.2 | 93.0 / 82.5%, 3.2 |
+| Same-frame blocks (122) / hitpause / stun | 90.2 / 98.2 / 95.5% | 90.2 / 98.2 / 95.5% |
+| Defender median error +10 / +20 (within 1) | 0.0 / 0.0 (78 / 55%) | 0.0 / 0.0 (78 / 55%) |
+| State machine (201,995 frames) | 200,323 | 200,323 |
+
+**Trials left out.** Applying the same change to two-fighter starts
+improved same-frame hits from 610 to 611 and median victim error at +25
+from 3.2 to 2.9. Launch agreement fell from 96.6 to 96.4% and hitpause
+from 98.9 to 98.7%. Shield and state scores stayed the same. Also restoring
+four frames of hard-stick history gave the same headline scores as that
+trial. Two-fighter starts still use the previous logic.
+
+## Replay start audit and two interacting errors (Dec 16)
+
+At 9265db7 with the single-fighter buffer change above, all 22 fighter
+tracks have continuous record numbers and six entries in both input rings.
+Checking both stick axes supported the existing 127 grid for the analog
+player in all 11 files. The other player had no samples between 0.05 and
+0.99 in magnitude on either axis. An instrumented run found the expected
+attacker in all 610 same-frame hits and 110 same-frame blocks.
+
+**Starting from the recorded presses.** RE Q5 documents the six slots,
+their order and the jump aliases. Replacing the reconstructed buffer with
+the recorded one changed the first contact through frame +6 in just two
+of the 667 hit tests. Both involve an already-used jump. File numbers here
+are zero-based indices into `harness.lox_dittos()`.
+
+- File 0, start 1442. Jump was held from 1440 and absent from the remaining
+  presses. Reusing it predicts DoubleJump at 1445 and Nair at 1447. Clearing
+  it reproduces FullHop and the hit at 1448 with the right launch.
+- File 5, start 4780. Clearing the jump correctly keeps ShortHopBackward at
+  4785. Position at 4786 improves from about 29 units off to under 0.02.
+  With the corrected position the analyzer picks Jab 1 Mid (3 hitpause)
+  instead of Jab 1 Head (5). The replay has 5 and launch (1.57, 17.93).
+  The spurious DoubleJumpBackward had hidden this error. The remaining
+  question is why the contact selection disagrees at the recorded position.
+
+| Trial | Before | Trial result |
+|---|---|---|
+| Recorded buffer, same-frame hits / launch / hitpause | 610 / 96.6% / 98.9% | 611 / 96.4% / 98.7% |
+| Recorded buffer, h=1 within 1 | 98.9% | 98.8% |
+| Recorded buffer, h=60 no divergence / within 1 | 74.3 / 61.2% | 74.0 / 61.0% |
+| Keep only presses present in both buffers, h=60 | 74.3 / 61.2% | 74.0 / 61.0% |
+| Previous record's buffer for each one-frame state prediction | 200,323 | 200,128 |
+| Clear only spent jumps at two-fighter starts, same-frame hits / launch / hitpause | 610 / 96.6% / 98.9% | 611 / 96.4% / 98.7% |
+| Same jump trial, median victim error +25 | 3.2 | 2.9 |
+
+Restricting the jump trial to JumpSquat starts gave the same scores.
+Seeding prior contacts from `EntitiesHitDuringWindow` (RE H2) and the
+entity index from the dump key left hit scores unchanged. One shield miss
+moved from two frames early to three late. All two-fighter trials kept
+110/122 blocks and 98.2% hitpause / 95.5% stun. No trial was retained.
+
+## Spent jump presses and backward-hop contact estimates (Dec 16)
+
+**Jab 1, file 5 record 4786.** Re-ran REA 7.1.0 with Ghidra on a
+private copy of the existing project. The two results matched the earlier
+analysis byte for byte. The same-owner queue prefers the lower hitbox ID
+(RE Part 3 A, 0x14672c990). The hurtbox builder scales depth by 0.33
+(RE H1, 0x14685db50). Neither finding justifies changing priority.
+
+The replay names `AN_Lox_Jump_Backward` in `FrameStartAnimation`.
+The geometry data lacks that sequence and used the forward jump. At timer
+2 the median facing-relative AverageBoneOffset is (-17.81, 150.64) for
+backward hops versus (0.03, 130.23) for forward hops. These are different
+poses. The forward pose puts the right elbow 13.18 units inside Jab 1 Mid.
+
+- `geometry.hurtboxes` mirrors the forward jump capsules for Loxodont's
+  backward short and full hops when the backward animation is missing.
+  This is a replay-based approximation, **not an exact pose from REA**.
+  It leaves facing, movement and double jumps alone. A real backward
+  sequence takes precedence if present.
+- At the recorded position the gap to Mid becomes +15.23 and Head still
+  overlaps by 79.38. Jab 1 Head gives 5 hitpause and launch (1.57, 17.93).
+  Only one recorded hit in this set had a backward hop immediately before
+  contact and usable hitboxes. More examples are needed.
+- `match.from_replay` checks each reconstructed jump press against the
+  corresponding slot of the starting frame's six-slot ring (RE Q5).
+  It drops spent jump presses without clearing other inputs or looking at
+  later records. File 0 now stays in FullHop through 1447 and takes Nair
+  at 1448. File 5 stays in ShortHopBackward through 4785.
+
+| Score | Before | Jump only | Mirror only | Both |
+|---|---|---|---|---|
+| Same-frame hits (667) | 610 | 611 | 610 | 611 |
+| Launch / hitpause | 96.6 / 98.9% | 96.4 / 98.7% | 96.6 / 98.9% | 96.6 / 98.9% |
+| Victim same state +10 / +25 | 93.0 / 82.5% | 93.0 / 82.5% | 93.0 / 82.5% | 93.0 / 82.5% |
+| Victim median error +25 | 3.2 | 2.9 | 3.2 | 2.9 |
+| Victim within 1 at +10 / +25 | 59.2 / 45.9% | 59.6 / 46.2% | 59.2 / 45.9% | 59.6 / 46.2% |
+
+Shield scores stayed at 110/122 same-frame, 98.2% hitpause, 95.5% stun,
+median defender error 0.0 / 0.0 at +10 / +20 (78 / 55% within 1).
+Single-fighter rollouts before and after were 98.9% within 1 at h=1,
+74.3% without state divergence and 61.2% within 1 at h=60. The state
+machine stayed at 200,323 / 201,995.
+
+**Separate geometry check.** Hit overlaps stayed 760/791. Near misses
+apart went from 872/919 to 871/918 (both 94.9%, 47 false overlaps).
+All six backward-hop near misses in the union of the two samples remained
+apart. File 8 record 11667 moved from 138.43 to 158.31 units away, beyond
+the scorer's 150-unit cutoff. Short histories and ring wraparound were
+also checked with a spent FullHop, a pending ShortHop and a Special press.

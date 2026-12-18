@@ -16,7 +16,7 @@ Each frame:
 Rules come from replays and docs/re-findings.md; see hits.resolve.
 """
 import copy, math
-from . import ecb, replay, hits, geometry, attacks, chardata, controls as controlsmod
+from . import ecb, replay, hits, geometry, attacks, chardata, states, controls as controlsmod
 from .sim import Fighter
 
 INTANGIBLE = {'LedgeGrab', 'Respawn', 'Dead'}
@@ -377,7 +377,7 @@ class Match:
         for h in touching:
             pct_h = vprev['HitData']['Damage'] + h[4]['Damage']
             r_h = hits.resolve(h[4], A, vprev, name, self.cd[v], pct_h)
-            if best is None or (PRIORITY_MAX_K and r_h["k"] > best[1]["k"]): best = (h, r_h, pct_h)
+            if best is None or (PRIORITY_MAX_K and r_h["k"] > best[1]["k"]) or (not PRIORITY_MAX_K and r_h["hitpause"] > best[1]["hitpause"]): best = (h, r_h, pct_h)
         (now, before, r, at, p), res, pct = best
         # DI bonus counter: same attacker, same move as the previous hit (new attack instance)
         last = self.last_hit.get(v)
@@ -467,6 +467,15 @@ def from_replay(frames_by_slot, char_by_slot, stage_key, start_record):
     warm = {s: frames_by_slot[s][max(0, i - 7):i] for s, i in idx.items()}
     ctl = {s: controlsmod.infer(F, char_by_slot[s]) for s, F in frames_by_slot.items()}
     m = Match({s: frames_by_slot[s][i] for s, i in idx.items()}, char_by_slot, stage_key, warm, ctl)
+    # Held-button edges can restore a jump already spent before the clip.
+    # Keep only jump presses still present at the same age in the starting
+    # record (RE Q5). Leave the reconstructed history of other actions alone.
+    for fighter in m.f.values():
+        ih = fighter.fr['InputHistory']
+        hist = fighter.ctx.hist
+        for age in range(len(hist)):
+            slot = (ih['LatestInputIndex'] - age) % len(ih['InputsPressed'])
+            hist[-1 - age] &= ~states.JUMPS | ih['InputsPressed'][slot]
     return m, idx
 
 

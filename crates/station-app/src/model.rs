@@ -27,8 +27,6 @@ pub struct SnapshotPlayer {
     #[serde(default)]
     pub wins: i64,
     #[serde(default)]
-    pub slot: i64,
-    #[serde(default)]
     pub won: bool,
     /// Public tag database's resolved start.gg handle, when known.
     #[serde(default)]
@@ -39,8 +37,6 @@ pub struct SnapshotPlayer {
 pub struct SnapshotSet {
     #[serde(default, rename = "startEpoch")]
     pub start_epoch: i64,
-    #[serde(default)]
-    pub complete: bool,
     #[serde(default)]
     pub mode: Option<String>,
     #[serde(default)]
@@ -78,8 +74,6 @@ pub struct Health {
     pub replays_path: String,
     #[serde(default, rename = "replaysExists")]
     pub replays_exists: bool,
-    #[serde(default, rename = "outDir")]
-    pub out_dir: String,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -127,8 +121,6 @@ pub struct EventSummary {
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct AvailableEntrant {
-    #[serde(default)]
-    pub id: Value,
     #[serde(default)]
     pub name: String,
 }

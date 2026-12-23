@@ -12,7 +12,7 @@ use iced::{Alignment, Element, Length, Task};
 
 use super::{blocking, format, App, Message};
 use crate::engine::commands;
-use crate::model::{id_str, AvailableSet, AvailableSets};
+use crate::model::{AvailableSet, AvailableSets};
 use crate::theme;
 
 const STARTGG_STATE_ONGOING: i64 = 2;

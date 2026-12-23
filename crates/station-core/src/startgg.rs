@@ -35,11 +35,6 @@
 //!   game_data)` — GraphQL IDs may arrive as JSON numbers or strings, so ids
 //!   are `&Value`, and `game_data` is dynamic `Value` (a JSON array of
 //!   `BracketSetGameDataInput` objects), never a typed struct.
-//!
-//! `character_map` needs `matching.norm`; `matching.rs` is still a stub, so a
-//! private byte-equivalent copy lives here (see [`norm`]). Once the matching
-//! module is ported, this can switch to `crate::matching::norm` (same
-//! behaviour: lowercase, strip everything that isn't `a-z0-9`).
 
 use std::collections::HashMap;
 use std::fmt;
@@ -47,6 +42,9 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use serde_json::{json, Value};
+
+use crate::matching::norm;
+use crate::value::{int, truthy};
 
 pub const API_URL: &str = "https://api.start.gg/gql/alpha";
 // start.gg allows ~80 requests/60s per token; stay well under it.
@@ -297,7 +295,7 @@ impl Startgg {
                 .and_then(|e| e.get(0))
                 .and_then(|e0| e0.get("message"))
             {
-                Some(m) if truthy(Some(m)) => match m {
+                Some(m) if truthy(m) => match m {
                     Value::String(s) => s.clone(),
                     other => other.to_string(),
                 },
@@ -306,7 +304,7 @@ impl Startgg {
             return Err(StartggError(msg));
         }
         Ok(match out.get("data") {
-            Some(d) if truthy(Some(d)) => d.clone(),
+            Some(d) if truthy(d) => d.clone(),
             _ => json!({}),
         })
     }
@@ -412,15 +410,15 @@ impl Startgg {
             .unwrap_or(&empty);
         let mut cmap = serde_json::Map::new();
         for c in chars {
-            if truthy(Some(c)) {
+            if truthy(c) {
                 if let Some(name) = c.get("name").filter(|n| !n.is_null()) {
-                    let key = norm(&value_str(name));
+                    let key = norm(name);
                     cmap.insert(key, c.get("id").cloned().unwrap_or(Value::Null));
                 }
             }
         }
         let cmap = Value::Object(cmap);
-        if truthy(Some(&cmap)) {
+        if truthy(&cmap) {
             self.chars
                 .lock()
                 .unwrap()
@@ -544,7 +542,7 @@ impl Startgg {
         // honest if the field is ever missing.
         Ok(data
             .pointer("/markSetInProgress/id")
-            .filter(|v| truthy(Some(v)))
+            .filter(|v| truthy(*v))
             .cloned()
             .unwrap_or_else(|| set_id.clone()))
     }
@@ -647,7 +645,7 @@ fn parse_station_set(data: &Value, station: i64) -> Value {
     let mut found: Option<&Value> = None;
     for n in nodes {
         let st = n.get("station").and_then(|s| s.get("number"));
-        if let Some(st_num) = st.and_then(as_int) {
+        if let Some(st_num) = st.and_then(int) {
             if st_num == station {
                 found = Some(n);
                 break;
@@ -659,7 +657,7 @@ fn parse_station_set(data: &Value, station: i64) -> Value {
             let mut entrants: Vec<Value> = Vec::new();
             if let Some(slots) = f.get("slots").and_then(|s| s.as_array()) {
                 for s in slots {
-                    if let Some(e) = s.get("entrant").filter(|e| truthy(Some(e))) {
+                    if let Some(e) = s.get("entrant").filter(|e| truthy(*e)) {
                         entrants.push(json!({
                             "id": e.get("id").cloned().unwrap_or(Value::Null),
                             "name": or_empty_string(e.get("name")),
@@ -706,7 +704,7 @@ fn parse_available_sets(data: &Value) -> Value {
         };
         let mut entrants: Vec<Value> = Vec::new();
         for s in slots {
-            match s.get("entrant").filter(|e| truthy(Some(e))) {
+            match s.get("entrant").filter(|e| truthy(*e)) {
                 Some(e) => entrants.push(json!({
                     "id": e.get("id").cloned().unwrap_or(Value::Null),
                     "name": or_empty_string(e.get("name")),
@@ -789,51 +787,12 @@ fn now() -> f64 {
         .unwrap_or(0.0)
 }
 
-/// Python truthiness for a JSON value (`if x:`); `None` (absent key) is falsy.
-fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64().map(|f| f != 0.0).unwrap_or(true),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(o)) => !o.is_empty(),
-    }
-}
-
 /// Python `x or ''`: keep a truthy value as-is, anything falsy becomes `""`.
 fn or_empty_string(v: Option<&Value>) -> Value {
     match v {
-        Some(val) if truthy(Some(val)) => val.clone(),
+        Some(val) if truthy(val) => val.clone(),
         _ => Value::String(String::new()),
     }
-}
-
-/// Python `int(x)` for the shapes start.gg actually returns (number or
-/// numeric string); `None`/other shapes yield `None` (the caller skips them).
-fn as_int(v: &Value) -> Option<i64> {
-    match v {
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f as i64)),
-        Value::String(s) => s.trim().parse::<i64>().ok(),
-        _ => None,
-    }
-}
-
-/// Python `str(x)` for the values we feed to `norm` (character names).
-fn value_str(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
-    }
-}
-
-/// Local mirror of `matching.norm` (matching.rs is not ported yet):
-/// lowercase, strip everything that isn't a letter or digit.
-fn norm(s: &str) -> String {
-    s.to_lowercase()
-        .chars()
-        .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
-        .collect()
 }
 
 #[cfg(test)]
@@ -920,13 +879,6 @@ mod tests {
     fn startgg_is_usable_as_a_trait_object() {
         let sg: Box<dyn StartggApi> = Box::new(Startgg::new(Some("tok".to_string())));
         assert!(sg.enabled());
-    }
-
-    #[test]
-    fn norm_matches_the_python_helper() {
-        assert_eq!(norm("JUGZ!"), "jugz");
-        assert_eq!(norm("Mr. Game & Watch 2"), "mrgamewatch2");
-        assert_eq!(norm(""), "");
     }
 
     /// Real shapes confirmed live: a ready set has `entrant:{id,name}` on

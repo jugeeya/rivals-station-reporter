@@ -62,6 +62,7 @@ pub struct Placed<'a> {
 #[derive(Debug, Clone)]
 pub struct Column<'a> {
     /// Signed round, straight from start.gg.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub round: i64,
     /// `fullRoundText` ("Winners Quarter-Final"), taken from the first set.
     pub title: &'a str,

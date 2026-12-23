@@ -94,6 +94,20 @@ impl Config {
     pub fn is_operator(&self) -> bool {
         self.mode == "operator" || self.mode == "both"
     }
+
+    /// The stats save: the configured one, else the detected one.
+    pub fn save_path(&self) -> PathBuf {
+        configured(&self.save).unwrap_or_else(|| default_save_paths().0)
+    }
+
+    /// The replays folder: the configured one, else the detected one.
+    pub fn replays_path(&self) -> PathBuf {
+        configured(&self.replays).unwrap_or_else(|| default_save_paths().1)
+    }
+}
+
+fn configured(path: &str) -> Option<PathBuf> {
+    (!path.is_empty()).then(|| PathBuf::from(path))
 }
 
 /// Standard %LOCALAPPDATA% locations for the stats save and replays folder.

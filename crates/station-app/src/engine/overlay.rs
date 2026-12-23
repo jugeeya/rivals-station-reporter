@@ -84,9 +84,7 @@ pub fn save_session(dir: &Path, games: u64, tallies: &HashMap<String, Tally>) ->
         .collect();
     let body = json!({ "t": station_core::now_sec(), "games": games, "tallies": tallies });
     std::fs::create_dir_all(dir)?;
-    let tmp = dir.join(format!("{SESSION_FILE}.tmp"));
-    std::fs::write(&tmp, body.to_string())?;
-    std::fs::rename(&tmp, dir.join(SESSION_FILE))
+    station_core::write_atomic(&dir.join(SESSION_FILE), &body.to_string())
 }
 
 /// The saved session, if it changed within [`SESSION_GAP_S`] of `now`.
@@ -200,10 +198,7 @@ pub fn write(
     let mut full = body.clone();
     full["updatedAt"] = json!(now);
     let js = format!("window.RSR_OVERLAY = {};\n", full);
-    let data_path = out_dir.join("overlay-data.js");
-    let tmp = out_dir.join("overlay-data.js.tmp");
-    std::fs::write(&tmp, js)?;
-    std::fs::rename(&tmp, &data_path)?;
+    station_core::write_atomic(&out_dir.join("overlay-data.js"), &js)?;
     *last_written = Some((body_str, now));
     Ok(())
 }

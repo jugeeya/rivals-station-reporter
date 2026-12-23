@@ -7,9 +7,9 @@
 //! re-keyed and re-bound on every ingest, so a restart or a later session can
 //! override them — the splitter must never depend on it.)
 //!
-//! A set file carries the station's own save-diff-measured `startEpoch` /
-//! `endEpoch` — when games actually started and ended — plus each player's
-//! character. What it does NOT carry is a start.gg set id (matching happens
+//! A set file carries when each of its games started and ended, plus each
+//! player's character. (Its set-level `startEpoch` is NOT when play started:
+//! the station first hears of a set when game 1 ENDS.) What it does NOT carry is a start.gg set id (matching happens
 //! on the hub), so joining to fetched start.gg sets works in two passes:
 //!
 //!   1. Exact, when available: if this machine's `hub-state.json` still holds
@@ -32,20 +32,29 @@ use super::sets::SetInfo;
 
 /// How far a station-measured edge may fall outside the start.gg click-window
 /// and still count as "inside". Two real effects set the size: a TO clicking
-/// Start Match late, and — the dominant one — a journal's `endEpoch` being
-/// the FINALIZE time, which lags the last game by up to the station's idle
-/// window (420s by default) when no next set starts sooner. At The Hangout
+/// Start Match late, and — the dominant one, in journals with no per-game
+/// times — `endEpoch` being the FINALIZE time, which lags the last game by up
+/// to the station's idle window (420s by default) when no next set starts
+/// sooner. At The Hangout
 /// 4.1 every station-1 journal overshot start.gg's `completedAt` by ~400s;
 /// a 300s tolerance would have missed nearly the whole event.
 const EDGE_TOLERANCE_S: i64 = 600;
+
+/// How long before its end game 1 is taken to have started when its replay
+/// didn't say (older journals, games recorded without a replay). Games run
+/// about three minutes: the median of 108 tournament replays is 189s.
+const TYPICAL_GAME_S: i64 = 180;
 
 /// One finalized set as the station journaled it.
 #[derive(Debug, Clone)]
 pub struct LocalSet {
     /// The station's own set id (`set_<id>.json`'s `setId`).
     pub set_id: String,
+    /// When game 1 started and the last game ended.
     pub start_epoch: i64,
     pub end_epoch: i64,
+    /// When each game ended, in order. Empty if the journal doesn't say.
+    pub game_ends: Vec<i64>,
     /// Characters seen in the set, for corroborating a time match.
     pub characters: Vec<String>,
 }
@@ -94,10 +103,17 @@ pub fn load_sets_dir(dir: &Path) -> Vec<LocalSet> {
         let Ok(v) = serde_json::from_str::<Value>(&text) else {
             continue;
         };
-        let (Some(start), Some(end)) = (
-            v.get("startEpoch").and_then(Value::as_i64),
-            v.get("endEpoch").and_then(Value::as_i64),
-        ) else {
+        let empty = Vec::new();
+        let games = v["matches"].as_array().unwrap_or(&empty);
+        let mut game_ends: Vec<i64> = games.iter().filter_map(|m| m["endEpoch"].as_i64()).collect();
+        game_ends.sort_unstable();
+        // The games' own times where there are any; the set's otherwise.
+        let start = match game_ends.first() {
+            Some(first_end) => games[0]["startEpoch"].as_i64().or(Some(first_end - TYPICAL_GAME_S)),
+            None => v["startEpoch"].as_i64(),
+        };
+        let end = game_ends.last().copied().or(v["endEpoch"].as_i64());
+        let (Some(start), Some(end)) = (start, end) else {
             continue;
         };
         if start <= 0 || end <= start {
@@ -123,6 +139,7 @@ pub fn load_sets_dir(dir: &Path) -> Vec<LocalSet> {
             set_id,
             start_epoch: start,
             end_epoch: end,
+            game_ends,
             characters,
         });
     }
@@ -130,49 +147,15 @@ pub fn load_sets_dir(dir: &Path) -> Vec<LocalSet> {
     out
 }
 
-/// Per-game end times for a journaled set, keyed by the journal's own
-/// `(startEpoch, endEpoch)` — exactly what `overlay_times` writes onto a
-/// matched `SetInfo`, so a set can find its games after the overlay.
-///
-/// Why this exists: a journal's `startEpoch` is when GAME 1 ENDED (the save
-/// is diffed once per finished game, so the first save diff is the first
-/// observable moment) and its `endEpoch` is the finalize time, which lags the
-/// last game by up to the idle window. The per-game `endEpoch`s are the only
-/// truthful anchors; the refine pass cuts around them.
-pub fn load_game_ends(dir: &Path) -> HashMap<(i64, i64), Vec<i64>> {
-    let mut out = HashMap::new();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return out;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let name = name.to_string_lossy();
-        if !name.starts_with("set_") || !name.ends_with(".json") {
-            continue;
-        }
-        let Ok(text) = std::fs::read_to_string(entry.path()) else {
-            continue;
-        };
-        let Ok(v) = serde_json::from_str::<Value>(&text) else {
-            continue;
-        };
-        let (Some(start), Some(end)) = (
-            v.get("startEpoch").and_then(Value::as_i64),
-            v.get("endEpoch").and_then(Value::as_i64),
-        ) else {
-            continue;
-        };
-        let mut ends: Vec<i64> = v
-            .get("matches")
-            .and_then(Value::as_array)
-            .map(|ms| ms.iter().filter_map(|m| m.get("endEpoch").and_then(Value::as_i64)).collect())
-            .unwrap_or_default();
-        ends.sort_unstable();
-        if !ends.is_empty() {
-            out.insert((start, end), ends);
-        }
-    }
-    out
+/// Per-game end times by `(start_epoch, end_epoch)` — exactly what
+/// `overlay_times` writes onto a matched `SetInfo`, so a set can find its
+/// games after the overlay. The refine pass cuts around these.
+#[allow(dead_code)] // the CLI's refine pass; the app has no video scan
+pub fn game_ends_by_window(sets: &[LocalSet]) -> HashMap<(i64, i64), &[i64]> {
+    sets.iter()
+        .filter(|s| !s.game_ends.is_empty())
+        .map(|s| ((s.start_epoch, s.end_epoch), s.game_ends.as_slice()))
+        .collect()
 }
 
 /// Best-effort map of station set id → matched start.gg set id, read from a
@@ -335,6 +318,7 @@ mod tests {
             set_id: id.into(),
             start_epoch: start,
             end_epoch: end,
+            game_ends: Vec::new(),
             characters: chars.iter().map(|c| c.to_string()).collect(),
         }
     }
@@ -631,5 +615,28 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Game times beat the set-level ones, which say when game 1 ENDED and
+    /// when the set was noticed to be over.
+    #[test]
+    fn a_set_runs_from_its_first_games_start_to_its_last_games_end() {
+        let dir = std::env::temp_dir().join(format!("rsr_game_times_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, v: Value| std::fs::write(dir.join(name), v.to_string()).unwrap();
+        write("set_a.json", serde_json::json!({
+            "setId": "a", "startEpoch": 1200, "endEpoch": 2100,
+            "matches": [{"startEpoch": 1010, "endEpoch": 1200}, {"startEpoch": 1300, "endEpoch": 1500}],
+        }));
+        // One game and no replay: the start is estimated, the set is kept.
+        write("set_b.json", serde_json::json!({
+            "setId": "b", "startEpoch": 5000, "endEpoch": 5000,
+            "matches": [{"startEpoch": null, "endEpoch": 5000}],
+        }));
+        let got = load_sets_dir(&dir);
+        let times: Vec<_> = got.iter().map(|s| (s.start_epoch, s.end_epoch)).collect();
+        assert_eq!(times, [(1010, 1500), (5000 - TYPICAL_GAME_S, 5000)]);
+        assert_eq!(game_ends_by_window(&got)[&(1010, 1500)], [1200, 1500]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

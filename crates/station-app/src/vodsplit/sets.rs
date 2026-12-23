@@ -78,6 +78,7 @@ pub struct EventSets {
     pub sets: Vec<SetInfo>,
     /// Sets start.gg listed but that had no start and/or completion time, so
     /// they can't be placed in a recording.
+    #[allow(dead_code)] // the CLI prints these
     pub skipped: Vec<String>,
 }
 

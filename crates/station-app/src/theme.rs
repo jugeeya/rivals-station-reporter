@@ -27,7 +27,6 @@ pub const SURFACE_INSET: Color = rgba(0, 0, 0, 0.28);
 pub const SURFACE_SOLID: Color = rgba(0x1e, 0x1d, 0x32, 1.0);
 pub const ACCENT: Color = rgba(99, 102, 241, 0.80);
 pub const ACCENT_HOVER: Color = rgba(132, 134, 252, 0.8);
-pub const ACCENT_COMPLETED: Color = rgba(163, 164, 231, 0.25);
 pub const TEXT_PRIMARY: Color = Color::WHITE;
 pub const TEXT_MUTED: Color = rgba(255, 255, 255, 0.6);
 pub const TEXT_SUCCESS: Color = rgba(0x00, 0xff, 0xaa, 1.0);
@@ -35,7 +34,6 @@ pub const TEXT_WARNING: Color = rgba(0xfa, 0xcc, 0x15, 1.0);
 pub const TEXT_FAILURE: Color = rgba(0xf8, 0x71, 0x71, 1.0);
 pub const LINE: Color = rgba(255, 255, 255, 0.08);
 pub const LINE_SUBTLE: Color = rgba(255, 255, 255, 0.04);
-pub const LINE_DIVIDER: Color = rgba(255, 255, 255, 0.05);
 /// The bracket's feeder lines. Brighter than the hairlines above — they carry
 /// meaning (which set feeds which) rather than just separating things.
 pub const LINE_CONNECTOR: Color = rgba(255, 255, 255, 0.18);
@@ -103,25 +101,6 @@ pub const FONT_BYTES: [&[u8]; 8] = [
 
 // ---- widget styles ----------------------------------------------------------
 
-/// The big glassy card every view sits on (.card in the web app).
-pub fn card(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(Background::Color(SURFACE)),
-        border: Border {
-            color: LINE,
-            width: 1.0,
-            radius: Radius::new(RADIUS_CARD),
-        },
-        shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.35),
-            offset: iced::Vector::new(0.0, 18.0),
-            blur_radius: 48.0,
-        },
-        text_color: Some(TEXT_PRIMARY),
-        ..container::Style::default()
-    }
-}
-
 /// An inset panel within a card (.panel / --surface-inset).
 pub fn panel(_theme: &Theme) -> container::Style {
     container::Style {
@@ -133,29 +112,6 @@ pub fn panel(_theme: &Theme) -> container::Style {
         },
         text_color: Some(TEXT_PRIMARY),
         ..container::Style::default()
-    }
-}
-
-/// Primary action button (.btn-primary).
-pub fn button_primary(_theme: &Theme, status: button::Status) -> button::Style {
-    let bg = match status {
-        button::Status::Hovered | button::Status::Pressed => ACCENT_HOVER,
-        button::Status::Disabled => Color { a: 0.35, ..ACCENT },
-        _ => ACCENT,
-    };
-    button::Style {
-        background: Some(Background::Color(bg)),
-        text_color: if matches!(status, button::Status::Disabled) {
-            TEXT_MUTED
-        } else {
-            TEXT_PRIMARY
-        },
-        border: Border {
-            color: Color::TRANSPARENT,
-            width: 0.0,
-            radius: Radius::new(RADIUS_BUTTON),
-        },
-        ..button::Style::default()
     }
 }
 

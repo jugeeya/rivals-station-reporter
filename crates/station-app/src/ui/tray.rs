@@ -15,6 +15,7 @@ use tray_icon::menu::{Menu, MenuEvent, MenuItem};
 #[cfg(not(target_os = "linux"))]
 use tray_icon::{TrayIcon, TrayIconBuilder};
 
+#[cfg_attr(target_os = "linux", allow(dead_code))] // no tray there to send them
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayEvent {
     Show,

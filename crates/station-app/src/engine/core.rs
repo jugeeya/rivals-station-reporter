@@ -48,6 +48,36 @@ fn clock_skew_warning(skew_s: i64) -> String {
 
 const LOG_LINES: usize = 200;
 
+/// A health problem that stays on the status line until it is confirmed gone.
+///
+/// Kept apart from the ordinary status, which every recorded game and hub
+/// event overwrites: `state()` puts a raised warning back on top each time.
+#[derive(Default)]
+struct Warning(Mutex<Option<(String, i64)>>); // (message, first seen)
+
+impl Warning {
+    /// Show `msg` from now on. True when nothing was showing before: the
+    /// moment to log it (the wording may change while it stays up).
+    fn raise(&self, msg: &str) -> bool {
+        let mut now = self.0.lock().unwrap();
+        let since = now.as_ref().map(|(_, t)| *t);
+        *now = Some((msg.to_string(), since.unwrap_or_else(station_core::now_sec)));
+        since.is_none()
+    }
+
+    /// True when something was showing.
+    fn clear(&self) -> bool {
+        self.0.lock().unwrap().take().is_some()
+    }
+
+    fn status(&self) -> Option<Value> {
+        let now = self.0.lock().unwrap();
+        now.as_ref().map(|(msg, t)| json!({ "msg": msg, "error": true, "t": t }))
+    }
+}
+
+type Emit = Box<dyn Fn(Value) + Send + Sync>;
+
 pub struct Engine(pub Arc<EngineInner>);
 
 pub struct EngineInner {
@@ -55,7 +85,8 @@ pub struct EngineInner {
     /// Registered after the engine starts (`set_emitter`); emissions before
     /// that are simply dropped, matching the old shell where events fired
     /// before the webview subscribed went nowhere.
-    emitter: Mutex<Option<Box<dyn Fn(Value) + Send + Sync>>>,
+    /// The last state sent rides along: an unchanged one isn't sent again.
+    emitter: Mutex<Option<(Emit, Value)>>,
     pub config_dir: PathBuf,
     pub cfg: Mutex<Config>,
     rebuild: AtomicBool,
@@ -93,27 +124,14 @@ pub struct EngineInner {
     // matching layer when operator mode is running.
     tagdb: Arc<TagDb>,
 
-    // "Replay Auto Save" health check (see station_core::save). Tracked
-    // separately from `status` above and re-applied as an override in
-    // `state()` — see the comment on `check_replay_autosave` for why.
     replay_autosave_mtime: Mutex<Option<SystemTime>>,
-    replay_autosave_bad: Mutex<Option<(String, i64)>>, // (raw enum value, first-seen t)
-
-    // Station-clock-vs-hub-clock warning (see `check_clock_skew` and
-    // `Forwarder::clock_skew_check`). Same separated-latch shape as
-    // `replay_autosave_bad` and for the same reason (status/log_line are
-    // clobbered by ordinary operation). Unlike `replay_autosave_bad`'s raw
-    // enum value, a measured skew jitters a little tick to tick even while
-    // still genuinely bad, so `check_clock_skew` only logs on the "was
-    // fine, now bad"/"was bad, now fine" transitions, not on every wobble.
-    clock_skew_bad: Mutex<Option<(String, i64)>>, // (message, first-seen t)
-
-    // Hub connectivity warning (see `check_forward_health` and
-    // `Forwarder::forward_status`). Same shape and same anti-jitter
-    // reasoning as `clock_skew_bad` (the failure kind can flip between
-    // calls, e.g. unreachable while the hub restarts, then a bad key once
-    // it's back up with different config).
-    forward_bad: Mutex<Option<(String, i64)>>, // (message, first-seen t)
+    /// In order of severity (see `state`). "Replay Auto Save" is off, so
+    /// nothing gets recorded:
+    replay_autosave_bad: Warning,
+    /// this PC's clock disagrees with the hub's:
+    clock_skew_bad: Warning,
+    /// the hub isn't answering:
+    forward_bad: Warning,
 
     /// Screenshot/dev only (`seed_dev_state`): replaces the computed health
     /// block wholesale so captures don't show this machine's missing game
@@ -213,22 +231,13 @@ impl EngineInner {
     /// Cheap to call on every engine tick: the settings file's mtime is
     /// checked first and the file is only re-parsed when it changes, same
     /// pattern `StatsProducer::poll` uses for the stats save.
-    ///
-    /// A confirmed bad value is latched into `replay_autosave_bad` rather
-    /// than written through `set_status` directly — `set_status`/`log_line`
-    /// are called constantly by ordinary operation (every game recorded,
-    /// every settings save, hub events, ...) and any of those would
-    /// immediately clobber a one-shot status write. Latching it and having
-    /// `state()` re-apply it as a final override on every read means the
-    /// warning survives no matter what else touches `status` in between,
-    /// until the setting is confirmed fixed.
     pub fn check_replay_autosave(&self) {
         if !self.cfg.lock().unwrap().is_station() {
             // Not reading local replays at all right now — don't leave a
             // stale warning showing from a previous station-mode run. Also
             // forget the last-seen mtime so switching back to station mode
             // always re-parses instead of trusting a stale "unchanged" skip.
-            *self.replay_autosave_bad.lock().unwrap() = None;
+            self.replay_autosave_bad.clear();
             *self.replay_autosave_mtime.lock().unwrap() = None;
             return;
         }
@@ -243,81 +252,44 @@ impl EngineInner {
         }
         match check_replay_autosave(&path) {
             ReplayAutoSaveStatus::BadValue(raw) => {
-                let already_flagged = self
-                    .replay_autosave_bad
-                    .lock()
-                    .unwrap()
-                    .as_ref()
-                    .is_some_and(|(v, _)| v == &raw);
-                if !already_flagged {
-                    *self.replay_autosave_bad.lock().unwrap() = Some((raw.clone(), Self::now()));
-                    self.log_line(&format!("WARNING: {}", replay_autosave_warning(&raw)));
+                let msg = replay_autosave_warning(&raw);
+                if self.replay_autosave_bad.raise(&msg) {
+                    self.log_line(&format!("WARNING: {msg}"));
                 }
             }
             ReplayAutoSaveStatus::Ok | ReplayAutoSaveStatus::Unknown => {
-                let was_bad = self.replay_autosave_bad.lock().unwrap().take().is_some();
-                if was_bad {
+                if self.replay_autosave_bad.clear() {
                     self.log_line("Replay Auto Save looks correctly configured now.");
                 }
             }
         }
     }
 
-    /// Re-latch the clock-skew warning from the forwarder's latest probe of
-    /// the hub's clock (`Forwarder::clock_skew_check`, called once per loop
-    /// tick alongside this). Same separated-latch mechanism as
-    /// `check_replay_autosave` and for the same reason.
-    ///
-    /// `skew_s` is `None` whenever the forwarder has nothing confirmed to
-    /// report either way (dry run, no hub reachable, or a hub too old
-    /// to answer with its own clock) - that is deliberately treated as "no
-    /// news", not "confirmed fine": a transient probe failure must not
-    /// silently clear a real warning that's still true. A station with no
-    /// hub configured at all never even reaches this method - see the
-    /// `else` branch in the engine loop that calls `clear_forward_warnings`
-    /// instead when there's no forwarder to ask.
+    /// Update the clock warning from `Forwarder::clock_skew_check`. `None` is
+    /// "no news", not "fine": a failed probe leaves a real warning up.
     pub fn check_clock_skew(&self, skew_s: Option<i64>) {
         let Some(skew_s) = skew_s else { return };
-        let mut bad = self.clock_skew_bad.lock().unwrap();
         if skew_s.abs() > Forwarder::CLOCK_SKEW_WARN_S {
             let msg = clock_skew_warning(skew_s);
-            let was_bad = bad.is_some();
-            let first_seen = bad.as_ref().map(|(_, t)| *t).unwrap_or_else(Self::now);
-            *bad = Some((msg.clone(), first_seen));
-            drop(bad);
-            if !was_bad {
+            if self.clock_skew_bad.raise(&msg) {
                 self.log_line(&format!("WARNING: {msg}"));
             }
-        } else {
-            let was_bad = bad.take().is_some();
-            drop(bad);
-            if was_bad {
-                self.log_line("Station clock is back in sync with the hub.");
-            }
+        } else if self.clock_skew_bad.clear() {
+            self.log_line("Station clock is back in sync with the hub.");
         }
     }
 
-    /// Re-latch the hub connectivity warning from the forwarder's
-    /// consecutive-failure tracking (`Forwarder::forward_status`). Same
-    /// mechanism as `check_clock_skew` above, including "no reading yet"
-    /// (`None`, e.g. dry run or too few failures to be sure) leaving any
-    /// existing latch untouched rather than clearing it.
+    /// Update the hub connectivity warning from `Forwarder::forward_status`;
+    /// `None` there means the hub is answering (or has only just stopped).
     pub fn check_forward_health(&self, status: Option<String>) {
-        let mut bad = self.forward_bad.lock().unwrap();
         match status {
             Some(msg) => {
-                let was_bad = bad.is_some();
-                let first_seen = bad.as_ref().map(|(_, t)| *t).unwrap_or_else(Self::now);
-                *bad = Some((msg.clone(), first_seen));
-                drop(bad);
-                if !was_bad {
+                if self.forward_bad.raise(&msg) {
                     self.log_line(&format!("WARNING: {msg}"));
                 }
             }
             None => {
-                let was_bad = bad.take().is_some();
-                drop(bad);
-                if was_bad {
+                if self.forward_bad.clear() {
                     self.log_line("Hub connection recovered.");
                 }
             }
@@ -329,62 +301,25 @@ impl EngineInner {
     /// compare a clock against or fail to reach, so a warning latched under
     /// a previous configuration must not linger forever.
     pub fn clear_forward_warnings(&self) {
-        *self.clock_skew_bad.lock().unwrap() = None;
-        *self.forward_bad.lock().unwrap() = None;
+        self.clock_skew_bad.clear();
+        self.forward_bad.clear();
     }
 
     /// The one JSON blob the UI renders from.
     pub fn state(&self) -> Value {
         let cfg = self.cfg.lock().unwrap().clone();
-        let (def_save, def_replays) = config::default_save_paths();
-        let save = if cfg.save.is_empty() {
-            def_save
-        } else {
-            PathBuf::from(&cfg.save)
-        };
-        let replays = if cfg.replays.is_empty() {
-            def_replays
-        } else {
-            PathBuf::from(&cfg.replays)
-        };
+        let (save, replays) = (cfg.save_path(), cfg.replays_path());
         let out_dir = self.out_dir(&cfg);
-        // A confirmed-bad health latch overrides whatever the normal status
-        // flow last wrote; see `check_replay_autosave` for why this can't
-        // just be another `set_status` call. Priority when more than one is
-        // active: Replay Auto Save misconfigured means NOTHING is being
-        // recorded at all (the most severe failure this app can detect);
-        // clock skew corrupts matching/timeouts but games are still being
-        // recorded; a forwarder outage means games are still recorded and
-        // matched locally, just not yet sent anywhere, so it's shown last.
-        let status = if let Some(s) = self.dev_status.lock().unwrap().clone() {
-            // Screenshot/dev seed: pinned status, bypassing the health
-            // latches (which would otherwise report this machine's real,
-            // irrelevant problems into the capture).
-            s
-        } else {
-            match (
-                &*self.replay_autosave_bad.lock().unwrap(),
-                &*self.clock_skew_bad.lock().unwrap(),
-                &*self.forward_bad.lock().unwrap(),
-            ) {
-                (Some((raw, first_seen_t)), _, _) => json!({
-                    "msg": replay_autosave_warning(raw),
-                    "error": true,
-                    "t": first_seen_t,
-                }),
-                (_, Some((msg, first_seen_t)), _) => json!({
-                    "msg": msg,
-                    "error": true,
-                    "t": first_seen_t,
-                }),
-                (_, _, Some((msg, first_seen_t))) => json!({
-                    "msg": msg,
-                    "error": true,
-                    "t": first_seen_t,
-                }),
-                _ => self.status.lock().unwrap().clone(),
-            }
-        };
+        // A standing warning goes over whatever the ordinary status last
+        // said, worst first: nothing is being recorded at all; games are
+        // recorded but may be matched wrongly; games are recorded and matched
+        // but not reaching the hub yet. (`dev_status` is a screenshot's own.)
+        let dev = self.dev_status.lock().unwrap().clone();
+        let status = dev
+            .or_else(|| self.replay_autosave_bad.status())
+            .or_else(|| self.clock_skew_bad.status())
+            .or_else(|| self.forward_bad.status())
+            .unwrap_or_else(|| self.status.lock().unwrap().clone());
         json!({
             "config": cfg,
             "status": status,
@@ -409,18 +344,25 @@ impl EngineInner {
         })
     }
 
+    /// Send the current state to the UI, if it differs from the last one sent
+    /// (the engine loop calls this every pass, and mostly nothing happened).
     pub fn emit_state(&self) {
-        if let Some(emit) = self.emitter.lock().unwrap().as_ref() {
-            emit(self.state());
+        if let Some((emit, last)) = self.emitter.lock().unwrap().as_mut() {
+            let now = self.state();
+            if *last != now {
+                *last = now.clone();
+                emit(now);
+            }
         }
     }
 
     /// Hook the UI's event feed up. Immediately pushes the current state so
     /// a subscriber that attaches after startup isn't stuck on defaults
-    /// until the next engine tick.
-    pub fn set_emitter(&self, emit: Box<dyn Fn(Value) + Send + Sync>) {
-        emit(self.state());
-        *self.emitter.lock().unwrap() = Some(emit);
+    /// until something changes.
+    pub fn set_emitter(&self, emit: Emit) {
+        let now = self.state();
+        emit(now.clone());
+        *self.emitter.lock().unwrap() = Some((emit, now));
     }
 
     pub fn request_rebuild(&self) {
@@ -491,12 +433,7 @@ impl EngineInner {
     /// then anyone with games this session.
     pub fn overlay_tag_options(&self) -> Vec<String> {
         let cfg = self.cfg.lock().unwrap().clone();
-        let save = if cfg.save.is_empty() {
-            config::default_save_paths().0
-        } else {
-            PathBuf::from(&cfg.save)
-        };
-        let mut tags = std::fs::read(save)
+        let mut tags = std::fs::read(cfg.save_path())
             .ok()
             .and_then(|b| station_core::save::parse_stats(&b).ok())
             .map(|flat| station_core::save::tag_names(&flat))
@@ -541,7 +478,8 @@ fn annotate_sgg(snapshot: &Value, tagdb_map: &HashMap<String, String>) -> Value 
         };
         for p in players {
             let tag = p.get("tag").cloned().unwrap_or(Value::Null);
-            let handle = tagdb_map.get(&matching::norm(&tag)).cloned();
+            // `norm_key`, as the map's own keys: `norm` loses a tag like `***`.
+            let handle = tag.as_str().and_then(|t| tagdb_map.get(&matching::norm_key(t))).cloned();
             p["sgg"] = handle.map(Value::String).unwrap_or(Value::Null);
         }
     }
@@ -580,7 +518,8 @@ struct Built {
     hub_pieces: Option<crate::engine::hub_glue::HubPieces>,
 }
 
-fn build(inner: &Arc<EngineInner>) -> Built {
+/// `history`: the finished sets of the producer this replaces.
+fn build(inner: &Arc<EngineInner>, history: Vec<Value>) -> Built {
     let cfg = inner.cfg.lock().unwrap().clone();
 
     // Operator side first: the local forwarder points at our own hub in
@@ -618,17 +557,7 @@ fn build(inner: &Arc<EngineInner>) -> Built {
     let mut producer = None;
     let mut forwarder = None;
     if cfg.is_station() {
-        let (def_save, def_replays) = config::default_save_paths();
-        let save = if cfg.save.is_empty() {
-            def_save
-        } else {
-            PathBuf::from(&cfg.save)
-        };
-        let replays = if cfg.replays.is_empty() {
-            def_replays
-        } else {
-            PathBuf::from(&cfg.replays)
-        };
+        let (save, replays) = (cfg.save_path(), cfg.replays_path());
         let out_dir = inner.out_dir(&cfg);
 
         let log_inner = inner.clone();
@@ -648,6 +577,10 @@ fn build(inner: &Arc<EngineInner>) -> Built {
         ) {
             Ok(mut p) => {
                 inner.armed.store(p.armed(), Ordering::Relaxed);
+                if !history.is_empty() {
+                    p.machine.seed_history(history);
+                    *inner.snapshot.lock().unwrap() = p.machine.snapshot();
+                }
                 if cfg.live_reader {
                     let live_log = inner.clone();
                     p.start_live_reader(Box::new(move |m| live_log.log_line(m)));
@@ -764,9 +697,9 @@ pub fn start(config_dir: PathBuf) -> Engine {
         overlay_inputs: Mutex::new((0, HashMap::new())),
         tagdb,
         replay_autosave_mtime: Mutex::new(None),
-        replay_autosave_bad: Mutex::new(None),
-        clock_skew_bad: Mutex::new(None),
-        forward_bad: Mutex::new(None),
+        replay_autosave_bad: Warning::default(),
+        clock_skew_bad: Warning::default(),
+        forward_bad: Warning::default(),
         dev_health: Mutex::new(None),
         dev_status: Mutex::new(None),
         dev_hub_snapshot: Mutex::new(None),
@@ -806,8 +739,10 @@ pub fn start(config_dir: PathBuf) -> Engine {
                     loop_inner.set_hub(None);
                     p.stop();
                 }
-                // Keep the session's game count across the producer swap.
+                // Keep the session's sets and game count across the swap.
+                let mut history = Vec::new();
                 if let Some(p) = &built.producer {
+                    history = p.machine.history().to_vec();
                     loop_inner
                         .session_games_base
                         .fetch_add(p.machine.games_recorded(), Ordering::Relaxed);
@@ -816,7 +751,7 @@ pub fn start(config_dir: PathBuf) -> Engine {
                         base.entry(tag.clone()).or_default().add(t);
                     }
                 }
-                built = build(&loop_inner);
+                built = build(&loop_inner, history);
                 last_discovery = Some(std::time::Instant::now());
                 loop_inner.emit_state();
             }
@@ -940,7 +875,7 @@ mod tests {
             Value::Null,
             "a tag the database doesn't know is null, not a guess"
         );
-        // The tag database normalizes the same way `matching::norm` does, so
+        // The tag database normalizes the same way `matching::norm_key` does, so
         // "jugz" (lowercase, live set) still matches the "JUGZ!" entry.
         assert_eq!(
             out["live"]["players"][0]["sgg"],

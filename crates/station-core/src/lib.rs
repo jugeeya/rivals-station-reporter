@@ -32,6 +32,7 @@ pub mod startgg;
 pub mod startgg_web;
 pub mod stats;
 pub mod tagdb;
+mod value;
 
 /// Seconds since the Unix epoch, as the Python code's `time.time()` int.
 pub fn now_sec() -> i64 {
@@ -39,4 +40,13 @@ pub fn now_sec() -> i64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+/// Replace a file whole: readers (and a crash) see the old contents or the
+/// new, never half of one.
+pub fn write_atomic(path: &std::path::Path, body: &str) -> std::io::Result<()> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    std::fs::write(&tmp, body)?;
+    std::fs::rename(&tmp, path)
 }

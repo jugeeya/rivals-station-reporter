@@ -123,7 +123,9 @@ player, a local side with no profile), cross-checks the save's winner (a
 disagreement is logged and the game marked `replayAgrees: false`; the save's
 result is kept), fills in the set's `winsRequired`, and closes a tourney-mode
 set the moment the game says it's won instead of waiting for the idle
-timeout.
+timeout. The replay also says how long the game ran and on which stage, so
+each game in a set file carries its start time, duration and stage; that part
+needs no schema and works on any game build.
 
 The replay format was worked out by sillypears for
 [Sandbert's Space](https://sandberts.space)
@@ -192,8 +194,9 @@ Wrong results can be fixed after the fact instead (see [below](#correcting-a-res
 What still waits for you is anything the hub can't be sure about. A set
 reports itself only when **all** of the following hold:
 
-- it finished cleanly (the station's own journal says `complete`, so a set an
-  idle timer closed out doesn't count),
+- it finished cleanly (the station's own journal says `complete`). A set the
+  idle timer closed counts only if the best-of is known, from start.gg or the
+  game's tourney mode, and the score finishes it,
 - it is bound to a start.gg set (if nobody pressed Start Match on it, the
   report presses it for you — a TO who assigns setups but never calls them is
   normal, and refusing the report just stranded the set),
@@ -203,6 +206,10 @@ reports itself only when **all** of the following hold:
   both players' partial matches independently agree on who is who. A lone
   partial match is good enough to pre-select for you; it is nowhere near good
   enough to advance a bracket unwatched.
+
+Once you've named a different winner yourself, that set is yours: if sending
+your correction fails, the hub waits for you to try again rather than
+reporting its own pick.
 
 ### Correcting a result
 
@@ -259,7 +266,7 @@ runs 4 recording setups to capture all winners-side and top 8 sets.
 The idea is to automate VOD splitting by moving the VOD-marking process to
 the ***start.gg match result submission time***. Sets this app's hub tracked
 are covered automatically — their start/end times come from the game's own
-save data, no discipline required. For everything else (untracked stations,
+replays and save data, no discipline required. For everything else (untracked stations,
 a stream setup without a reporter), the quality of the cut is the quality of
 your start.gg timestamps:
 

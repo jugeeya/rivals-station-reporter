@@ -6,6 +6,7 @@
 pub mod clip;
 pub mod ffmpeg;
 pub mod prefs;
+#[allow(dead_code)] // the CLI only
 pub mod refine;
 pub mod set_files;
 pub mod sets;

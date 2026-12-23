@@ -2,13 +2,14 @@
 //! JSON shapes — the UI calls these (blocking ones from a background task
 //! via `tokio::task::spawn_blocking`; see `ui`).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
+use station_core::hub::Hub;
 
 use super::config::{self, Config};
 use super::core::EngineInner;
-use super::hub_glue;
 
 pub fn get_state(engine: &Arc<EngineInner>) -> Value {
     engine.state()
@@ -41,91 +42,80 @@ pub fn default_paths() -> Value {
     })
 }
 
-// ---- operator actions (delegated to the hub; all blocking) -------------------
+// ---- operator actions (all blocking) ---------------------------------------
+// Everything but `list_available_sets` is an explicit operator click. The
+// guards and the reasons behind them live on the `Hub` methods.
 
-pub fn report_winner(
-    engine: &Arc<EngineInner>,
-    station: i64,
-    set_id: &str,
-    winner_entrant_id: &Value,
+/// Run an operator action on the running hub, for the configured event.
+fn on_hub(
+    engine: &EngineInner,
+    act: impl FnOnce(&Hub, &str) -> Result<Value, (Value, u16)>,
 ) -> Result<Value, String> {
-    hub_glue::do_report(engine, station, set_id, winner_entrant_id)
+    let hub = engine.hub().ok_or("operator mode is not running")?;
+    let slug = engine.cfg.lock().unwrap().slug.clone();
+    act(&hub, &slug).map_err(|(body, _)| body["error"].as_str().unwrap_or("hub error").to_string())
 }
 
-/// Report a bracket set that no station tracked — the Bracket screen's
-/// Report button. Winner only; see `hub_glue::do_report_bracket_set`.
-pub fn report_bracket_set(
-    engine: &Arc<EngineInner>,
-    set_id: &str,
-    winner_entrant_id: &Value,
-) -> Result<Value, String> {
-    hub_glue::do_report_bracket_set(engine, set_id, winner_entrant_id)
+/// Finalize a station's set on start.gg — this advances the bracket.
+pub fn report_winner(engine: &EngineInner, station: i64, set_id: &str, winner: &Value) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.do_report(slug, station, &json!(set_id), winner))
 }
 
-/// Replace a result the bracket already has, from the Bracket screen: reset
-/// the set on start.gg, then report the new winner.
-pub fn rereport_bracket_set(
-    engine: &Arc<EngineInner>,
-    set_id: &str,
-    winner_entrant_id: &Value,
-) -> Result<Value, String> {
-    hub_glue::do_rereport_bracket_set(engine, set_id, winner_entrant_id)
+/// Report a set from the Bracket screen, by its start.gg id. A station's
+/// per-game data goes along when one tracked the set.
+pub fn report_bracket_set(engine: &EngineInner, set_id: &str, winner: &Value) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.do_report_set(slug, &json!(set_id), winner))
+}
+
+/// Replace a result the bracket already has, from the Bracket screen.
+pub fn rereport_bracket_set(engine: &EngineInner, set_id: &str, winner: &Value) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.do_rereport_set(slug, &json!(set_id), winner))
 }
 
 /// Replace a set's result with the operator's own — the console's result
 /// editor. `games` is `[{winnerSlot, chars:[{slot, character}]}]`.
-pub fn override_result(
-    engine: &Arc<EngineInner>,
-    station: i64,
-    set_id: &str,
-    games: &Value,
-) -> Result<Value, String> {
-    hub_glue::do_override_result(engine, station, set_id, games)
+pub fn override_result(engine: &EngineInner, station: i64, set_id: &str, games: &Value) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.do_override_result(slug, station, &json!(set_id), games))
 }
 
-/// Re-report a set start.gg already has a result for, replacing it. Used
-/// after correcting a set that auto-report already sent.
-pub fn rereport_winner(
-    engine: &Arc<EngineInner>,
-    station: i64,
-    set_id: &str,
-    winner_entrant_id: &Value,
-) -> Result<Value, String> {
-    hub_glue::do_rereport(engine, station, set_id, winner_entrant_id)
+/// Replace a station set's result that start.gg already has.
+pub fn rereport_winner(engine: &EngineInner, station: i64, set_id: &str, winner: &Value) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.do_rereport(slug, station, &json!(set_id), winner))
 }
 
-pub fn swap_players(
-    engine: &Arc<EngineInner>,
-    station: i64,
-    set_id: &str,
-) -> Result<Value, String> {
-    hub_glue::do_swap(engine, station, set_id)
+/// The station has the two players backwards: switch them, and remember it.
+pub fn swap_players(engine: &EngineInner, station: i64, set_id: &str) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.do_swap(slug, station, &json!(set_id)))
 }
 
-pub fn delete_set(engine: &Arc<EngineInner>, station: i64, set_id: &str) -> Result<Value, String> {
-    hub_glue::do_delete(engine, station, set_id)
+/// Remove a set from the console. start.gg is never touched.
+pub fn delete_set(engine: &EngineInner, station: i64, set_id: &str) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.do_delete(slug, station, &json!(set_id)))
 }
 
-pub fn list_available_sets(engine: &Arc<EngineInner>) -> Result<Value, String> {
-    hub_glue::available_sets(engine)
+/// Sets playing or ready to start, plus the event's stations and streams.
+pub fn list_available_sets(engine: &EngineInner) -> Result<Value, String> {
+    on_hub(engine, |hub, slug| hub.available_sets(slug))
 }
 
+/// Start a match on start.gg, assigning its station and/or stream first.
 pub fn start_match(
-    engine: &Arc<EngineInner>,
+    engine: &EngineInner,
     set_id: &str,
-    station_number: Option<i64>,
-    stream_name: Option<String>,
+    station: Option<i64>,
+    stream: Option<String>,
 ) -> Result<Value, String> {
-    hub_glue::do_start_match(engine, set_id, station_number, stream_name)
+    on_hub(engine, |hub, slug| hub.do_start_match(slug, &json!(set_id), station, stream))
 }
 
+/// Move a set to another station and/or stream without starting it.
 pub fn reassign_destination(
-    engine: &Arc<EngineInner>,
+    engine: &EngineInner,
     set_id: &str,
-    station_number: Option<i64>,
-    stream_name: Option<String>,
+    station: Option<i64>,
+    stream: Option<String>,
 ) -> Result<Value, String> {
-    hub_glue::do_reassign_destination(engine, set_id, station_number, stream_name)
+    on_hub(engine, |hub, slug| hub.do_reassign_destination(slug, &json!(set_id), station, stream))
 }
 
 // ---- autostart ----------------------------------------------------------------
@@ -156,13 +146,18 @@ pub fn get_autostart() -> Result<bool, String> {
 // object; see hub.rs's learn_aliases). Exposed so a wrong correction can be
 // forgotten from Settings instead of hand-editing JSON on the operator PC.
 
-pub fn learned_tags(engine: &Arc<EngineInner>) -> Vec<(String, String)> {
+fn learned_file(engine: &EngineInner) -> (PathBuf, serde_json::Map<String, Value>) {
     let path = engine.config_dir.join("learned-tags.json");
-    let map: serde_json::Map<String, Value> = std::fs::read_to_string(path)
+    let map = std::fs::read_to_string(&path)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
-    let mut out: Vec<(String, String)> = map
+    (path, map)
+}
+
+pub fn learned_tags(engine: &EngineInner) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = learned_file(engine)
+        .1
         .into_iter()
         .map(|(tag, v)| (tag, v.as_str().unwrap_or_default().to_string()))
         .collect();
@@ -170,17 +165,11 @@ pub fn learned_tags(engine: &Arc<EngineInner>) -> Vec<(String, String)> {
     out
 }
 
-pub fn forget_learned_tag(engine: &Arc<EngineInner>, tag: &str) -> Result<(), String> {
-    let path = engine.config_dir.join("learned-tags.json");
-    let mut map: serde_json::Map<String, Value> = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-        .unwrap_or_default();
+pub fn forget_learned_tag(engine: &EngineInner, tag: &str) -> Result<(), String> {
+    let (path, mut map) = learned_file(engine);
     map.remove(tag);
-    let tmp = path.with_extension("json.tmp");
     let body = serde_json::to_string_pretty(&Value::Object(map)).map_err(|e| e.to_string())?;
-    std::fs::write(&tmp, body).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    station_core::write_atomic(&path, &body).map_err(|e| e.to_string())?;
     // The running hub keeps its own in-memory copy; a rebuild (instant now)
     // reloads from disk so the forgotten pairing stops applying immediately.
     engine.request_rebuild();

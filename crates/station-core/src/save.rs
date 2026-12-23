@@ -109,15 +109,13 @@ pub fn parse_stats(bytes: &[u8]) -> Result<HashMap<String, f64>, String> {
 
 /// Sorted unique tag names present in a flat stat map.
 pub fn tag_names(flat: &HashMap<String, f64>) -> Vec<String> {
-    let mut names: Vec<String> = flat
-        .keys()
-        .filter_map(|k| k.split('|').next())
-        .map(|s| s.to_string())
+    flat.keys()
+        .filter_map(|k| crate::stats::split_key(k))
+        .map(|(tag, ..)| tag)
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
-        .collect();
-    names.sort();
-    names
+        .map(str::to_string)
+        .collect()
 }
 
 /// Result of checking the "Replay Auto Save" gameplay setting in the
@@ -222,7 +220,7 @@ mod tests {
         let bytes = std::fs::read(&path).expect("read RSR_REAL_SAVE");
         let flat = parse_stats(&bytes).expect("parse real save");
         assert!(!flat.is_empty(), "no stat keys parsed");
-        assert!(flat.keys().all(|k| k.split('|').count() == 4));
+        assert!(flat.keys().all(|k| crate::stats::split_key(k).is_some()));
         for t in tag_names(&flat) {
             assert!(
                 !SYNTHETIC.contains(&t.as_str()),

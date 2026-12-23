@@ -21,11 +21,11 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::now_sec;
-use crate::replay_decode::timeline::{CharFrame, Frame, Timeline};
+use crate::replay_decode::timeline::{CharFrame, Fighter, Frame, Timeline};
 
 // ------------------------------------------------------------------ results
 
@@ -727,7 +727,7 @@ struct Attached {
 }
 
 impl Attached {
-    fn attach() -> Result<Attached, String> {
+    fn attach(stats: &Arc<Mutex<Option<LiveStats>>>) -> Result<Attached, String> {
         let pid = sys::find_game().ok_or("Rivals 2 is not running")?;
         let p = sys::open(pid).ok_or("could not open the game process for reading")?;
         let m = Mem { p };
@@ -742,7 +742,7 @@ impl Attached {
         let player_class = class_of("RivalsPlayerEntity").ok_or("player entity class not found")?;
         let game_class = class_of("RivalsGameStateEntity").ok_or("game state class not found")?;
         let component_class = class_of("RivalsEntityComponent");
-        let sampler = FrameSampler::new(&ue, game_class, player_class);
+        let sampler = FrameSampler::new(&ue, game_class, player_class, stats);
         Ok(Attached {
             ue,
             player_class,
@@ -840,13 +840,14 @@ impl Attached {
     }
 
     /// Sample the fighters if a game is on (see [`FrameSampler`]).
-    fn sample(&mut self) -> Option<LiveStats> {
-        let s = self.sampler.as_mut()?;
-        s.poll(&self.ue, self.game_obj, &self.players)
+    fn sample(&mut self) {
+        if let Some(s) = self.sampler.as_mut() {
+            s.poll(&self.ue, self.game_obj, &self.players);
+        }
     }
 
     fn in_game(&self) -> bool {
-        self.sampler.as_ref().is_some_and(|s| s.timeline.is_some())
+        self.sampler.as_ref().is_some_and(|s| s.recording)
     }
 }
 
@@ -855,7 +856,7 @@ impl Attached {
 // While a game is on, the fighters' own entities are sampled every gameplay
 // frame into the same `Timeline` a replay decodes to (the replay is a record
 // of these very entities), and `replay_review::analyze` runs over it every
-// second: openings, neutral wins and damage per opening mean exactly what the
+// second, on a thread of its own (see `GameStats`): openings, neutral wins and damage per opening mean exactly what the
 // replay review means by them.
 
 /// How a field's bytes read.
@@ -1209,6 +1210,98 @@ fn fighter_name(class: &str) -> String {
 /// counter restarting means a new game.
 const ROLLBACK_MAX: i64 = 600;
 
+/// What the sampler saw, in order.
+enum Seen {
+    NewGame,
+    Tags(HashMap<i64, String>),
+    Fighter(Fighter),
+    Frame(Frame),
+    GameOver,
+}
+
+/// Builds the current game's timeline from what the sampler sends and keeps
+/// the overlay's stats up to date, about once a second.
+///
+/// On its own thread because analysing a whole game takes longer than a frame
+/// lasts (27-67 ms by the end of one), and a sampler that waited for it would
+/// miss those frames.
+struct GameStats {
+    timeline: Option<Timeline>,
+    tags: HashMap<i64, String>,
+}
+
+impl GameStats {
+    const EVERY: Duration = Duration::from_secs(1);
+
+    /// Runs until the sender is dropped (the game closed, or the reader).
+    fn spawn(out: Arc<Mutex<Option<LiveStats>>>) -> mpsc::Sender<Seen> {
+        let (tx, rx) = mpsc::channel();
+        let _ = std::thread::Builder::new().name("live-stats".into()).spawn(move || {
+            let mut game = GameStats { timeline: None, tags: HashMap::new() };
+            let mut shown_at: Option<Instant> = None;
+            let show = |s: Option<LiveStats>| {
+                if s.is_some() {
+                    *out.lock().unwrap() = s;
+                }
+            };
+            while let Ok(first) = rx.recv() {
+                // everything waiting, then at most one analysis
+                for seen in std::iter::once(first).chain(rx.try_iter()) {
+                    show(game.take(seen));
+                }
+                if shown_at.is_none_or(|t| t.elapsed() > Self::EVERY) {
+                    if let Some(t) = game.timeline.as_ref().filter(|t| !t.frames.is_empty()) {
+                        show(Some(LiveStats::from_timeline(t, &game.tags, true)));
+                        shown_at = Some(Instant::now());
+                    }
+                }
+            }
+            // closed mid-game: don't leave the overlay showing one
+            show(game.take(Seen::GameOver));
+        });
+        tx
+    }
+
+    /// Record one thing; the final stats when it ended a game.
+    fn take(&mut self, seen: Seen) -> Option<LiveStats> {
+        match seen {
+            Seen::NewGame => {
+                self.timeline = Some(Timeline {
+                    protocol: "live".into(),
+                    stage: String::new(),
+                    tick_rate: 60,
+                    fighters: Vec::new(),
+                    frames: Vec::new(),
+                    effects: Vec::new(),
+                    attack_names: Vec::new(),
+                    broken_chunks: 0,
+                })
+            }
+            Seen::Tags(tags) => self.tags = tags,
+            Seen::Fighter(f) => self.timeline.as_mut()?.fighters.push(f),
+            Seen::Frame(frame) => {
+                // a rollback's second copy of a frame replaces the first
+                let frames = &mut self.timeline.as_mut()?.frames;
+                match frames.binary_search_by_key(&frame.gameplay_frame, |f| f.gameplay_frame) {
+                    Ok(i) => frames[i] = frame,
+                    Err(i) => frames.insert(i, frame),
+                }
+            }
+            Seen::GameOver => {
+                let t = self.timeline.take()?;
+                // research aid: RSR_LIVE_DEBUG=<dir> saves each game's live
+                // timeline there, to compare with the replay's
+                if let Some(dir) = std::env::var_os("RSR_LIVE_DEBUG") {
+                    let path = std::path::Path::new(&dir).join(format!("live-timeline-{}.json", now_sec()));
+                    let _ = std::fs::write(path, serde_json::to_vec(&t).unwrap_or_default());
+                }
+                return Some(LiveStats::from_timeline(&t, &self.tags, false));
+            }
+        }
+        None
+    }
+}
+
 /// Samples the fighters every gameplay frame while a game is on.
 struct FrameSampler {
     layout: CharLayout,
@@ -1220,14 +1313,21 @@ struct FrameSampler {
     session_state: Option<Leaf>,
     chars: Vec<u64>,
     chars_at: Option<Instant>,
-    timeline: Option<Timeline>,
     tags: HashMap<i64, String>,
     last_gf: i64,
-    analyzed_at: Option<Instant>,
+    /// A game is on, and these slots' fighters have been seen in it.
+    recording: bool,
+    fighters: Vec<i64>,
+    seen: mpsc::Sender<Seen>,
 }
 
 impl FrameSampler {
-    fn new<P: Proc>(ue: &Ue<P>, game_class: u64, player_class: u64) -> Option<FrameSampler> {
+    fn new<P: Proc>(
+        ue: &Ue<P>,
+        game_class: u64,
+        player_class: u64,
+        stats: &Arc<Mutex<Option<LiveStats>>>,
+    ) -> Option<FrameSampler> {
         let all = ue.objects();
         let char_base = ue.class_named(&all, "RivalsCharacterEntity")?;
         Some(FrameSampler {
@@ -1240,10 +1340,11 @@ impl FrameSampler {
             session_state: ue.leaf(game_class, "CurrentSessionState"),
             chars: Vec::new(),
             chars_at: None,
-            timeline: None,
             tags: HashMap::new(),
             last_gf: -1,
-            analyzed_at: None,
+            recording: false,
+            fighters: Vec::new(),
+            seen: GameStats::spawn(stats.clone()),
         })
     }
 
@@ -1279,13 +1380,19 @@ impl FrameSampler {
         self.chars_at = Some(Instant::now());
     }
 
-    /// One poll: `Some(stats)` when there's something new to show.
+    /// The stats thread outlives every use of this, so a send can't fail in
+    /// a way worth handling.
+    fn send(&self, seen: Seen) {
+        let _ = self.seen.send(seen);
+    }
+
+    /// One poll: hands anything new to [`GameStats`].
     fn poll<P: Proc>(
         &mut self,
         ue: &Ue<P>,
         game: Option<u64>,
         players: &[(u64, i64, String)],
-    ) -> Option<LiveStats> {
+    ) {
         let read = |g: u64| {
             let gb = Buf(ue.m.bytes(g, (self.gameplay_frame?.off.max(self.session_state?.off) + 8) as usize)?);
             Some((gb.i(self.session_state), gb.i(self.gameplay_frame)))
@@ -1294,35 +1401,24 @@ impl FrameSampler {
         if state != 4 {
             // a game just ended: one last pass, then the overlay goes back
             self.last_gf = -1;
-            let t = self.timeline.take()?;
-            // research aid: RSR_LIVE_DEBUG=<dir> saves each game's live
-            // timeline there, to compare with the replay's
-            if let Some(dir) = std::env::var_os("RSR_LIVE_DEBUG") {
-                let path = std::path::Path::new(&dir).join(format!("live-timeline-{}.json", now_sec()));
-                let _ = std::fs::write(path, serde_json::to_vec(&t).unwrap_or_default());
+            if std::mem::take(&mut self.recording) {
+                self.send(Seen::GameOver);
             }
-            return Some(LiveStats::from_timeline(&t, &self.tags, false));
+            return;
         }
         if gf == self.last_gf {
-            return None;
+            return;
         }
         // Online games roll back: the frame counter steps back a few frames
         // and the game re-simulates them faster than we can sample. Frames
-        // seen again replace what was recorded (see the push below); ones
+        // seen again replace what was recorded (see `GameStats::take`); ones
         // re-simulated unseen keep the earlier, predicted copy rather than
         // leaving a hole. Only a big jump back is a new game (normally the
         // results screen in between has already closed the last one).
-        if (gf < self.last_gf && self.last_gf - gf > ROLLBACK_MAX) || self.timeline.is_none() {
-            self.timeline = Some(Timeline {
-                protocol: "live".into(),
-                stage: String::new(),
-                tick_rate: 60,
-                fighters: Vec::new(),
-                frames: Vec::new(),
-                effects: Vec::new(),
-                attack_names: Vec::new(),
-                broken_chunks: 0,
-            });
+        if (gf < self.last_gf && self.last_gf - gf > ROLLBACK_MAX) || !self.recording {
+            self.recording = true;
+            self.fighters.clear();
+            self.send(Seen::NewGame);
             self.chars_at = None;
         }
         self.last_gf = gf;
@@ -1330,12 +1426,13 @@ impl FrameSampler {
         // meanwhile), so only when a fighter is missing or gone, at most
         // once a second.
         let need = self.chars.is_empty()
-            || self.timeline.as_ref().is_some_and(|t| t.fighters.len() < 2)
+            || self.fighters.len() < 2
             || self.chars.iter().any(|&o| !ue.alive(o));
         if self.chars_at.is_none() || (need && self.chars_at.is_none_or(|t| t.elapsed() > Duration::from_secs(1))) {
             self.refresh_chars(ue);
             self.player_comp = players.iter().map(|(o, e, _)| (*o, *e)).collect();
             self.tags = players.iter().map(|(_, e, t)| (e - 1, t.clone())).collect();
+            self.send(Seen::Tags(self.tags.clone()));
         }
         let stocks: HashMap<i64, Option<i64>> = players
             .iter()
@@ -1355,33 +1452,24 @@ impl FrameSampler {
         }
         // the lowest entity index per slot is the fighter (others are clones)
         by_slot.sort_by_key(|(s, e, _, _)| (*s, *e));
-        let t = self.timeline.as_mut()?;
         for (slot, _, mut cf, o) in by_slot {
             let Some(cell) = cs.get_mut(slot as usize) else { continue };
             if cell.is_some() {
                 continue;
             }
             cf.stocks = stocks.get(&slot).copied().flatten();
-            if !t.fighters.iter().any(|f| f.slot == slot) {
-                t.fighters.push(crate::replay_decode::timeline::Fighter {
+            if !self.fighters.contains(&slot) {
+                self.fighters.push(slot);
+                self.send(Seen::Fighter(Fighter {
                     slot,
                     character: fighter_name(&ue.obj_name(ue.m.u64(o + OBJ_CLASS))),
                     tag: self.tags.get(&slot).cloned(),
                     online_name: None,
-                });
+                }));
             }
             *cell = Some(cf);
         }
-        let frame = Frame { ms: gf as f64 * 1000.0 / 60.0, gameplay_frame: gf, chars: cs };
-        match t.frames.binary_search_by_key(&gf, |f| f.gameplay_frame) {
-            Ok(i) => t.frames[i] = frame,
-            Err(i) => t.frames.insert(i, frame),
-        }
-        if self.analyzed_at.is_none_or(|a| a.elapsed() > Duration::from_secs(1)) {
-            self.analyzed_at = Some(Instant::now());
-            return Some(LiveStats::from_timeline(t, &self.tags, true));
-        }
-        None
+        self.send(Seen::Frame(Frame { ms: gf as f64 * 1000.0 / 60.0, gameplay_frame: gf, chars: cs }));
     }
 }
 
@@ -1477,7 +1565,7 @@ fn run(
     let mut last_err = String::new();
     let mut fails = 0u32;
     while !stop.load(Ordering::Relaxed) {
-        let mut att = match Attached::attach() {
+        let mut att = match Attached::attach(&stats) {
             Ok(a) => a,
             Err(e) => {
                 // While the game is still starting its tables aren't built
@@ -1501,9 +1589,7 @@ fn run(
         let mut tracker = Tracker::default();
         let mut next_snap = Instant::now();
         while !stop.load(Ordering::Relaxed) && att.alive() {
-            if let Some(s) = att.sample() {
-                *stats.lock().unwrap() = Some(s);
-            }
+            att.sample();
             if Instant::now() < next_snap {
                 std::thread::sleep(if att.in_game() { FRAME_POLL } else { next_snap - Instant::now() });
                 continue;
@@ -1612,6 +1698,57 @@ mod tests {
             )
             .unwrap();
         assert_eq!(got.players.len(), 2);
+    }
+
+    /// The stats thread, fed the way the sampler feeds it (a rollback
+    /// included), ends up with what analysing the whole game gives; and a
+    /// game that vanishes mid-match doesn't stay "in game".
+    #[test]
+    fn the_stats_thread_matches_a_direct_analysis() {
+        use crate::replay_review::tests::{cf, timeline};
+        let t = timeline(300, |i| {
+            let mut d = cf(50.0, 0.0, if i < 100 { 0 } else { 12 }, 0, "Idle");
+            if (100..120).contains(&i) {
+                (d.last_hit_by, d.hitstun, d.kbx, d.last_hit_damage) = (0, 120 - i as i64, 9.0, 12);
+            }
+            (cf(0.0, 0.0, 0, 0, "FAir"), d)
+        });
+        let tags = HashMap::from([(0, "A".to_string()), (1, "B".to_string())]);
+        let want = LiveStats::from_timeline(&t, &tags, false);
+        assert_eq!((want.players.len(), want.players[1].percent, want.players[0].hits), (2, 12, 1));
+
+        for quit_mid_game in [false, true] {
+            let out = Arc::new(Mutex::new(None));
+            let tx = GameStats::spawn(out.clone());
+            tx.send(Seen::NewGame).unwrap();
+            tx.send(Seen::Tags(tags.clone())).unwrap();
+            for f in &t.fighters {
+                tx.send(Seen::Fighter(f.clone())).unwrap();
+            }
+            for (i, f) in t.frames.iter().enumerate() {
+                if i == 200 {
+                    // mispredicted, then re-simulated below
+                    for g in 195..200 {
+                        let mut wrong = t.frames[g].clone();
+                        wrong.chars[1].as_mut().unwrap().damage = 99;
+                        tx.send(Seen::Frame(wrong)).unwrap();
+                    }
+                    for g in 195..200 {
+                        tx.send(Seen::Frame(t.frames[g].clone())).unwrap();
+                    }
+                }
+                tx.send(Seen::Frame(f.clone())).unwrap();
+            }
+            if !quit_mid_game {
+                tx.send(Seen::GameOver).unwrap();
+            }
+            drop(tx);
+            let until = Instant::now() + Duration::from_secs(10);
+            while out.lock().unwrap().as_ref() != Some(&want) && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert_eq!(out.lock().unwrap().as_ref(), Some(&want));
+        }
     }
 
     #[test]

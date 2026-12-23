@@ -13,8 +13,10 @@
 //! auto-report), and both of those happen on the hub.
 
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
@@ -54,8 +56,9 @@ impl ForwardFailureKind {
 /// the whole URL (with https://www.start.gg/ and a trailing /brackets/… path),
 /// so pull the tournament+event pair out of whatever they gave us.
 pub fn normalize_slug(slug: &str) -> String {
-    let re = regex::Regex::new(r"(?i)tournament/([^/?#]+)/event/([^/?#]+)").unwrap();
-    if let Some(m) = re.captures(slug) {
+    static EVENT: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"(?i)tournament/([^/?#]+)/event/([^/?#]+)").unwrap());
+    if let Some(m) = EVENT.captures(slug) {
         return format!("tournament/{}/event/{}", &m[1], &m[2]);
     }
     slug.trim().to_string()
@@ -78,6 +81,10 @@ pub struct Forwarder {
     // -- connectivity health (see `forward_status`) --------------------
     consecutive_failures: u32,
     last_failure: Option<(ForwardFailureKind, String)>, // (kind, endpoint)
+    /// The hub didn't answer earlier in this tick, so the rest of it waits
+    /// for the next one. This runs on the thread that watches the game: a
+    /// queue of sets each waiting out a timeout would leave games unseen.
+    unreachable: bool,
 
     // -- clock skew against the hub (see `clock_skew_check`) ------------
     last_clock_check: Option<Instant>,
@@ -111,12 +118,16 @@ impl Forwarder {
             dry_run,
             log,
             client: reqwest::blocking::Client::builder()
+                // The hub is on this network: it answers at once or it isn't
+                // there. The longer limit covers its own start.gg calls.
+                .connect_timeout(Duration::from_secs(3))
                 .timeout(Duration::from_secs(15))
                 .build()
                 .expect("reqwest client"),
             state: Value::Null,
             consecutive_failures: 0,
             last_failure: None,
+            unreachable: false,
             last_clock_check: None,
             last_skew_s: None,
         };
@@ -178,12 +189,8 @@ impl Forwarder {
         if self.dry_run {
             return;
         }
-        let tmp = self.state_path.with_extension("json.tmp");
         let body = serde_json::to_string_pretty(&self.state).unwrap_or_else(|_| "{}".into());
-        if std::fs::write(&tmp, body)
-            .and_then(|_| std::fs::rename(&tmp, &self.state_path))
-            .is_err()
-        {
+        if crate::write_atomic(&self.state_path, &body).is_err() {
             (self.log)(&format!(
                 "could not write state {}",
                 self.state_path.display()
@@ -256,6 +263,7 @@ impl Forwarder {
 
     fn note_failure(&mut self, kind: ForwardFailureKind, endpoint: &str) {
         self.consecutive_failures += 1;
+        self.unreachable = kind == ForwardFailureKind::Unreachable;
         self.last_failure = Some((kind, endpoint.to_string()));
     }
 
@@ -314,7 +322,7 @@ impl Forwarder {
             return None;
         }
         if let Some(last) = self.last_clock_check {
-            if last.elapsed() < Duration::from_secs(Self::CLOCK_CHECK_INTERVAL_S) {
+            if self.unreachable || last.elapsed() < Duration::from_secs(Self::CLOCK_CHECK_INTERVAL_S) {
                 return self.last_skew_s;
             }
         }
@@ -354,7 +362,7 @@ impl Forwarder {
             .unwrap_or_default()
             .as_secs_f64();
         let local_mid = (sent_s + received_s) / 2.0;
-        (server_time as f64 - local_mid).round() as i64
+        (local_mid - server_time as f64).round() as i64
     }
 
     // -- work -------------------------------------------------------------
@@ -382,17 +390,16 @@ impl Forwarder {
             .filter(|n| n.ends_with(".json"))
             .collect();
         names.sort();
-        let sent: Vec<String> = self.state["sent_sets"]
+        let sent: HashSet<&str> = self.state["sent_sets"]
             .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|v| v.as_str().map(String::from))
-                    .collect()
-            })
-            .unwrap_or_default();
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        names.retain(|n| !sent.contains(n.as_str()));
         for name in names {
-            if sent.contains(&name) {
-                continue;
+            if self.unreachable {
+                return;
             }
             let Some(body) = Self::read_json(&self.sets_dir.join(&name)) else {
                 continue;
@@ -463,8 +470,11 @@ impl Forwarder {
 
     pub fn tick(&mut self) {
         // Heartbeat first: it's time-sensitive (drives start.gg pre-binding).
+        self.unreachable = false;
         self.process_current();
-        self.process_live();
+        if !self.unreachable {
+            self.process_live();
+        }
         self.process_sets();
     }
 }
@@ -648,6 +658,36 @@ mod tests {
             received,
         );
         assert!(skew.abs() > Forwarder::CLOCK_SKEW_WARN_S);
+    }
+
+    /// Positive means this station is ahead, which is what the warning says.
+    #[test]
+    fn skew_is_positive_when_this_station_is_ahead() {
+        let local = UNIX_EPOCH + Duration::from_secs(1_000);
+        assert_eq!(Forwarder::skew_from_roundtrip(900, local, local), 100);
+        assert_eq!(Forwarder::skew_from_roundtrip(1_100, local, local), -100);
+    }
+
+    /// A dead hub costs one attempt per tick, however much is queued.
+    #[test]
+    fn a_dead_hub_is_tried_once_per_tick() {
+        let mut f = test_forwarder(false);
+        f.hub = "http://127.0.0.1:1".into();
+        std::fs::create_dir_all(&f.sets_dir).unwrap();
+        for n in 0..5 {
+            std::fs::write(f.sets_dir.join(format!("set_{n}.json")), "{}").unwrap();
+        }
+        std::fs::write(&f.current_path, "{}").unwrap();
+        std::fs::write(&f.live_path, "{}").unwrap();
+        f.tick();
+        assert_eq!(f.consecutive_failures, 1);
+        f.tick();
+        assert_eq!(f.consecutive_failures, 2, "and tried again on the next");
+        std::fs::remove_file(&f.current_path).unwrap();
+        std::fs::remove_file(&f.live_path).unwrap();
+        f.tick();
+        assert_eq!(f.consecutive_failures, 3, "one set, not all five");
+        let _ = std::fs::remove_dir_all(&f.out_dir);
     }
 
     #[test]

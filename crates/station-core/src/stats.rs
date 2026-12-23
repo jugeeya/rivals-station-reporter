@@ -9,7 +9,10 @@
 //! was display glue for the Tk table / terminal dashboard, and the Vue UI
 //! renders straight from the snapshot.)
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::LazyLock;
+
+use regex::Regex;
 
 /// Per-character stat maps we diff. Right column = per-match field name.
 pub const STAT_FIELDS: [(&str, &str); 14] = [
@@ -59,7 +62,6 @@ pub const CHARACTERS: [(&str, &str); 19] = [
     ("Random", "Random"),
 ];
 
-/// 3-letter code -> full character name (falls back to the code).
 /// A replay's character entity name (`"lareina"`) as the full name used
 /// everywhere else (`"La Reina"`).
 pub fn char_from_entity(entity: &str) -> String {
@@ -74,6 +76,7 @@ pub fn char_from_entity(entity: &str) -> String {
         })
 }
 
+/// 3-letter code -> full character name (falls back to the code).
 pub fn char_full(abbrev: &str) -> String {
     CHARACTERS
         .iter()
@@ -135,6 +138,9 @@ pub struct Replay {
     /// The file's own record of the game (tags, slots, winner, set state),
     /// when it could be decoded — see `replay_decode`.
     pub decoded: Option<crate::replay_decode::DecodedReplay>,
+    /// Match length and stage from the file's header, which reads the same
+    /// on every game build (`decoded` needs that build's schema).
+    pub header: Option<crate::replay_decode::ReplayHeader>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -143,92 +149,77 @@ pub struct ReplayPlayer {
     pub char_code: String,
 }
 
-/// `{ 'tag|char|mode': {category: delta} }` for every stat that moved.
-pub fn diff(
-    prev: &HashMap<String, f64>,
-    nxt: &HashMap<String, f64>,
-) -> HashMap<String, HashMap<String, f64>> {
-    let mut buckets: HashMap<String, HashMap<String, f64>> = HashMap::new();
+/// Split a flat stat key, `tag|char|mode|Category`, into its parts. Split from
+/// the right: a player tag is free text and may itself contain a `|`.
+pub fn split_key(key: &str) -> Option<(&str, &str, &str, &str)> {
+    let mut parts = key.rsplitn(4, '|');
+    let (cat, mode, ch, tag) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    Some((tag, ch, mode, cat))
+}
+
+/// One save row that moved: who, on which character, in which mode.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RowKey {
+    pub tag: String,
+    pub char_code: String,
+    pub mode: String,
+}
+
+/// `{ row: {category: delta} }`. Ordered, so results are deterministic.
+pub type StatDelta = BTreeMap<RowKey, HashMap<String, f64>>;
+
+/// Every stat that moved between two save reads.
+pub fn diff(prev: &HashMap<String, f64>, nxt: &HashMap<String, f64>) -> StatDelta {
+    let mut rows = StatDelta::new();
     for (key, val) in nxt {
         let d = val - prev.get(key).copied().unwrap_or(0.0);
         if d == 0.0 {
             continue;
         }
-        let parts: Vec<&str> = key.split('|').collect();
-        if parts.len() != 4 {
-            continue;
-        }
-        let (tag, ch, mode, cat) = (parts[0], parts[1], parts[2], parts[3]);
-        buckets
-            .entry(format!("{tag}|{ch}|{mode}"))
+        let Some((tag, ch, mode, cat)) = split_key(key) else { continue };
+        rows.entry(RowKey { tag: tag.into(), char_code: ch.into(), mode: mode.into() })
             .or_default()
             .insert(cat.to_string(), d);
     }
-    buckets
+    rows
 }
 
 /// Playing "Random" double-counts the game under both Random and the rolled
 /// character; drop the Random rows whenever the same tag+mode also moved a
 /// real character this game.
-fn dealias_random(
-    items: Vec<(String, HashMap<String, f64>)>,
-) -> Vec<(String, HashMap<String, f64>)> {
-    let mut real: std::collections::HashSet<String> = std::collections::HashSet::new();
-    for (bk, _) in &items {
-        let parts: Vec<&str> = bk.split('|').collect();
-        let (tag, ch, mode) = (parts[0], parts[1], parts[2]);
-        if ch != "Random" {
-            real.insert(format!("{tag}|{mode}"));
-        }
-    }
-    items
-        .into_iter()
-        .filter(|(bk, _)| {
-            let parts: Vec<&str> = bk.split('|').collect();
-            let (tag, ch, mode) = (parts[0], parts[1], parts[2]);
-            !(ch == "Random" && real.contains(&format!("{tag}|{mode}")))
-        })
-        .collect()
+fn dealias_random(rows: &mut StatDelta) {
+    let real: HashSet<(String, String)> = rows
+        .keys()
+        .filter(|k| k.char_code != "Random")
+        .map(|k| (k.tag.clone(), k.mode.clone()))
+        .collect();
+    rows.retain(|k, _| k.char_code != "Random" || !real.contains(&(k.tag.clone(), k.mode.clone())));
 }
 
 /// `{mode, winners: [{tag, char, stats}], losers: [...]}` or None if this save
 /// write wasn't a match.
-pub fn to_game_result(buckets: HashMap<String, HashMap<String, f64>>) -> Option<GameResult> {
-    // Sort for determinism (Python iterated dict order; nothing downstream
-    // depends on ordering because a 1v1 has at most one entry per side).
-    let mut items: Vec<(String, HashMap<String, f64>)> = buckets.into_iter().collect();
-    items.sort_by(|a, b| a.0.cmp(&b.0));
-    let rows = dealias_random(items);
+pub fn to_game_result(mut rows: StatDelta) -> Option<GameResult> {
+    dealias_random(&mut rows);
 
-    let side = |pred: &dyn Fn(&HashMap<String, f64>) -> bool| -> Vec<SidePlayer> {
-        let mut out = Vec::new();
-        for (bk, d) in &rows {
-            if !pred(d) {
-                continue;
-            }
-            let parts: Vec<&str> = bk.split('|').collect();
-            let (tag, ch, mode) = (parts[0], parts[1], parts[2]);
-            let mut stats = BTreeMap::new();
-            for (cat, field) in STAT_FIELDS {
-                if BOOKKEEPING.contains(&cat) {
-                    continue;
-                }
-                if let Some(v) = d.get(cat) {
-                    stats.insert(field.to_string(), v.round() as i64);
-                }
-            }
-            out.push(SidePlayer {
-                tag: tag.to_string(),
-                char_code: ch.to_string(),
-                mode: mode.to_string(),
-                stats,
-            });
-        }
-        out
+    // Everyone whose `counter` went up, with their per-match stats.
+    let side = |counter: &str| -> Vec<SidePlayer> {
+        rows.iter()
+            .filter(|(_, d)| d.get(counter).is_some_and(|v| *v > 0.0))
+            .map(|(k, d)| SidePlayer {
+                tag: k.tag.clone(),
+                char_code: k.char_code.clone(),
+                mode: k.mode.clone(),
+                stats: STAT_FIELDS
+                    .iter()
+                    .filter(|(cat, _)| !BOOKKEEPING.contains(cat))
+                    .filter_map(|(cat, field)| Some((field.to_string(), d.get(*cat)?.round() as i64)))
+                    .collect(),
+            })
+            .collect()
     };
 
-    let winners = side(&|d| d.get("WinsByCharacter").copied().unwrap_or(0.0) > 0.0);
-    let losers = side(&|d| d.get("LossesByCharacter").copied().unwrap_or(0.0) > 0.0);
+    let winners = side("WinsByCharacter");
+    let losers = side("LossesByCharacter");
     if winners.is_empty() && losers.is_empty() {
         return None;
     }
@@ -253,16 +244,16 @@ pub fn to_game_result(buckets: HashMap<String, HashMap<String, f64>>) -> Option<
 /// Replay filename -> {epoch, iso, game, players:[{name, char}]}.
 /// e.g. `2026-07-23_19-52-44-606-Player1(Fle)-Player2(Zet)-Game1.rpl`
 pub fn parse_replay_name(fname: &str) -> Option<Replay> {
-    let re = regex::Regex::new(
-        r"^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})-(\d+)-(.+)-Game(\d+)\.rpl$",
-    )
-    .unwrap();
-    let m = re.captures(fname)?;
+    // Compiled once: this runs for every file in the replays folder.
+    static NAME: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})-(\d+)-(.+)-Game(\d+)\.rpl$").unwrap()
+    });
+    static PLAYER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.*)\(([^()]*)\)?$").unwrap());
+    let m = NAME.captures(fname)?;
     let mut players = Vec::new();
     let mid = m.get(8).unwrap().as_str();
-    let tok_re = regex::Regex::new(r"^(.*)\(([^()]*)\)?$").unwrap();
     for tok in mid.split(")-") {
-        if let Some(pm) = tok_re.captures(tok) {
+        if let Some(pm) = PLAYER.captures(tok) {
             players.push(ReplayPlayer {
                 name: pm.get(1).unwrap().as_str().to_string(),
                 char_code: pm.get(2).unwrap().as_str().to_string(),
@@ -282,6 +273,7 @@ pub fn parse_replay_name(fname: &str) -> Option<Replay> {
         game: m.get(9).unwrap().as_str().parse().ok()?,
         players,
         decoded: None,
+        header: None,
     })
 }
 
@@ -469,5 +461,17 @@ mod tests {
         assert_eq!(char_full("Bur"), "Burnette");
         assert_eq!(char_full("Random"), "Random");
         assert_eq!(char_full("Clairen"), "Clairen"); // idempotent on full names
+    }
+
+    /// Tags are free text; a `|` in one must not lose the game.
+    #[test]
+    fn a_tag_containing_the_separator_still_counts() {
+        let g = snap(&[
+            ("TEAM | A", "Cla", "LOCAL", &[("wins", 1.0)]),
+            ("B", "Kra", "LOCAL", &[("losses", 1.0)]),
+        ]);
+        let r = to_game_result(diff(&HashMap::new(), &g)).unwrap();
+        assert_eq!(r.winners[0].tag, "TEAM | A");
+        assert_eq!(crate::save::tag_names(&g), ["B", "TEAM | A"]);
     }
 }

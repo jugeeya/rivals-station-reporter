@@ -1498,11 +1498,11 @@ pub fn survival_di(h: &Hit) -> (DiVerdict, f64) {
 // ------------------------------------------------------------------ tests
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::replay_decode::timeline::{Fighter, Frame};
 
-    fn cf(x: f64, y: f64, dmg: i64, state: i64, anim: &str) -> CharFrame {
+    pub(crate) fn cf(x: f64, y: f64, dmg: i64, state: i64, anim: &str) -> CharFrame {
         CharFrame {
             x,
             y,
@@ -1538,7 +1538,7 @@ mod tests {
     }
 
     /// Two fighters; `script(i)` gives (attacker, defender) frames.
-    fn timeline(n: usize, mut script: impl FnMut(usize) -> (CharFrame, CharFrame)) -> Timeline {
+    pub(crate) fn timeline(n: usize, mut script: impl FnMut(usize) -> (CharFrame, CharFrame)) -> Timeline {
         Timeline {
             protocol: "x".into(),
             stage: "Stage_Test_C".into(),

@@ -59,7 +59,6 @@ pub enum Msg {
     Token(String),
     Finish,
     Saved(Result<(), String>),
-    Paths(serde_json::Value),
 }
 
 pub struct State {
@@ -185,7 +184,6 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
                 ob.save_error = e;
             }
         }
-        Msg::Paths(_) => {}
     }
     Task::none()
 }

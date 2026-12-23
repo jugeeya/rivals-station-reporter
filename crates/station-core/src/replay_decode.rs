@@ -805,8 +805,35 @@ fn cround(x: f64) -> i64 {
 
 // ------------------------------------------------------------------ container
 
+/// What a replay's header says about the match itself. Readable without the
+/// game build's schema.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReplayHeader {
+    /// Match length in seconds. The file name's time is when the match ENDED
+    /// (checked over 80 consecutive replays), so end - duration is its start.
+    pub duration_s: f64,
+    /// The stage (its skin's asset name), e.g. `AetherianForest`.
+    pub stage: Option<String>,
+}
+
+/// Read a replay's header. None when the file isn't a complete replay.
+pub fn read_header(data: &[u8]) -> Option<ReplayHeader> {
+    let h = parse_container(data).ok()?.header;
+    // Both are on the game session's clock, not from the match's own zero.
+    let ms = h.end_ms.checked_sub(h.start_ms).filter(|ms| *ms > 0)?;
+    let stage = h.stage.rsplit(':').next().unwrap_or_default();
+    let stage = stage.strip_prefix("StageSkin_").unwrap_or(stage);
+    Some(ReplayHeader {
+        duration_s: ms as f64 / 1000.0,
+        stage: (!stage.is_empty()).then(|| stage.to_string()),
+    })
+}
+
 struct Header {
     protocol: String,
+    start_ms: u32,
+    end_ms: u32,
+    stage: String,
     match_type: u8,
     /// (slot, character asset) per header player
     players: Vec<(u8, String)>,
@@ -891,8 +918,8 @@ fn parse_container(data: &[u8]) -> R<Container<'_>> {
     if u32_(&mut p)? != 0x52504C02 {
         return fail("not a Rivals 2 replay (bad LPR magic)");
     }
-    let _start_ms = u32_(&mut p)?;
-    let _end_ms = u32_(&mut p)?;
+    let start_ms = u32_(&mut p)?;
+    let end_ms = u32_(&mut p)?;
     let nmods = u32_(&mut p)?;
     if nmods > 64 {
         return fail(format!("mod count {nmods}"));
@@ -901,7 +928,7 @@ fn parse_container(data: &[u8]) -> R<Container<'_>> {
         fstring(&mut p)?;
     }
     let np = u8_(&mut p)?;
-    let _stage = fstring(&mut p)?;
+    let stage = fstring(&mut p)?;
     need!(4, "is_favorite");
     p += 4;
     let match_type = u8_(&mut p)?;
@@ -953,7 +980,7 @@ fn parse_container(data: &[u8]) -> R<Container<'_>> {
         p = rec + size;
     }
     Ok(Container {
-        header: Header { protocol, match_type, players },
+        header: Header { protocol, start_ms, end_ms, stage, match_type, players },
         chunks,
         data,
     })

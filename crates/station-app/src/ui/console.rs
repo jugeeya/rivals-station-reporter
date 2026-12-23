@@ -34,12 +34,6 @@ pub enum Msg {
         station: i64,
         set_id: String,
     },
-    /// Report over a result start.gg already has (after correcting it).
-    ReReport {
-        station: i64,
-        set_id: String,
-        winner: Value,
-    },
     /// Open the result editor on this row, seeded from what the station saw.
     OpenEditor(String, Vec<EditGame>),
     CloseEditor,
@@ -184,27 +178,6 @@ pub fn update(app: &mut App, msg: Msg) -> Task<Message> {
                     Message::Console(Msg::Done {
                         result: r,
                         bracket_changed: false,
-                    })
-                },
-            );
-        }
-        Msg::ReReport {
-            station,
-            set_id,
-            winner,
-        } => {
-            c.busy = true;
-            c.action_msg.clear();
-            let engine = app.engine.clone();
-            return Task::perform(
-                blocking(move || {
-                    crate::engine::commands::rereport_winner(&engine, station, &set_id, &winner)
-                        .map(|_| "Re-reported to start.gg.".to_string())
-                }),
-                |r| {
-                    Message::Console(Msg::Done {
-                        result: r,
-                        bracket_changed: true,
                     })
                 },
             );

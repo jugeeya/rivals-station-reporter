@@ -18,6 +18,7 @@
 //! uploads can be layered onto this later.
 
 use std::io::Read;
+#[cfg(target_os = "linux")]
 use std::path::PathBuf;
 
 const REPO: &str = "jugeeya/rivals-station-reporter";

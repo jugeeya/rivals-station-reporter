@@ -20,9 +20,9 @@
 //! POST /matchlogger/delete    {slug, station, setId}
 //! ```
 //!
-//! Reporting a winner (which advances the bracket) is never automatic — only
-//! the operator's explicit action calls it, exactly as with the broker.
-//! Per-game live scores DO go out automatically, without setting a winner.
+//! Reporting a winner (which advances the bracket) takes the operator's click,
+//! or auto-report on a set with nothing left to doubt (`auto_report_blocker`).
+//! Per-game live scores always go out automatically, without a winner.
 //!
 //! (The Python original was stdlib-only so it froze into the station .exe; the
 //! Rust port keeps the same shape over `tiny_http`, a thread-per-request server
@@ -35,15 +35,21 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Instant;
 
 use serde_json::{json, Map, Value};
 
 use crate::matching;
-use crate::now_sec;
+use crate::{now_sec, write_atomic};
 use crate::startgg::{is_preview_set_id, Startgg, StartggApi, StartggError, STATION_CACHE_S};
 use crate::stats::{is_reportable, mode_label};
+use crate::value::{int, text, truthy};
 
 pub const DEFAULT_PORT: u16 = 8787;
+
+/// How long start.gg's set lists may keep showing a set as open after this
+/// hub reported it (their index lags the write).
+const REPORTED_ECHO_S: u64 = 600;
 
 /// Explicit app identifier reported on `/matchlogger/health` (alongside the
 /// existing `Server: RivalsHub/…` header) so a LAN scanner can confirm it
@@ -75,37 +81,30 @@ pub fn lan_ip() -> String {
 
 // -- Python-shaped helpers ----------------------------------------------------
 
-/// Python truthiness (`if x:`); `None` (an absent key) is falsy.
-fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64().map(|f| f != 0.0).unwrap_or(true),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(o)) => !o.is_empty(),
-    }
+/// An operator-facing refusal: the message and its HTTP status.
+type Refusal = (Value, u16);
+
+fn refuse(code: u16, msg: impl Into<String>) -> Refusal {
+    (json!({ "error": msg.into() }), code)
 }
 
-/// Python `str()` over a JSON value: strings pass through unquoted.
-fn py_str(v: &Value) -> String {
-    match v {
-        Value::Null => "None".to_string(),
-        Value::Bool(true) => "True".to_string(),
-        Value::Bool(false) => "False".to_string(),
-        Value::Number(n) => n.to_string(),
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
-    }
+/// A field as text, so ids compare equal whether numbers or strings.
+fn field(v: &Value, key: &str) -> String {
+    text(v.get(key).unwrap_or(&Value::Null))
 }
 
-/// Python `int()`; `None` where the original raised (missing, unparsable, …).
-fn py_int(v: Option<&Value>) -> Option<i64> {
-    match v? {
-        Value::Bool(b) => Some(*b as i64),
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f.trunc() as i64)),
-        Value::String(s) => s.trim().parse::<i64>().ok(),
-        _ => None,
+/// The winner's entrant id as text, once it is known to be one of `entrants`
+/// (a record with no entrants at all has nothing to check against).
+fn named_winner(entrants: &Value, winner: &Value) -> Result<String, Refusal> {
+    if !truthy(winner) {
+        return Err(refuse(400, "Missing winnerEntrantId."));
+    }
+    let wid = text(winner);
+    match entrants.as_array() {
+        Some(es) if !es.is_empty() && !es.iter().any(|e| field(e, "id") == wid) => {
+            Err(refuse(400, "winnerEntrantId is not one of this set's entrants."))
+        }
+        _ => Ok(wid),
     }
 }
 
@@ -113,7 +112,7 @@ fn py_int(v: Option<&Value>) -> Option<i64> {
 fn get_default_true(rec: &Value, key: &str) -> bool {
     match rec.get(key) {
         None => true,
-        Some(v) => truthy(Some(v)),
+        Some(v) => truthy(v),
     }
 }
 
@@ -121,7 +120,7 @@ fn get_default_true(rec: &Value, key: &str) -> bool {
 fn mode_of(st: &Value) -> Option<String> {
     match st.get("mode") {
         None | Some(Value::Null) => None,
-        Some(v) => Some(py_str(v)),
+        Some(v) => Some(text(v)),
     }
 }
 
@@ -131,7 +130,7 @@ fn char_map_of(v: &Value) -> HashMap<String, i64> {
     let mut out = HashMap::new();
     if let Some(obj) = v.as_object() {
         for (k, val) in obj {
-            if let Some(id) = py_int(Some(val)) {
+            if let Some(id) = int(Some(val)) {
                 out.insert(k.clone(), id);
             }
         }
@@ -141,7 +140,7 @@ fn char_map_of(v: &Value) -> HashMap<String, i64> {
 
 /// Python `Hub._sid`: `'%s:%s' % (station, set_id)`.
 fn sid(station: i64, set_id: &Value) -> String {
-    format!("{}:{}", station, py_str(set_id))
+    format!("{}:{}", station, text(set_id))
 }
 
 /// `rec.get('ingestedAt') or 0` — the sort key for set listings.
@@ -165,18 +164,14 @@ fn ingested(r: &Value) -> i64 {
 /// of duplicating the logic.
 pub(crate) fn preferred_started_at(sg: &Value) -> Value {
     match sg.get("startedAt") {
-        Some(v) if truthy(Some(v)) => v.clone(),
+        Some(v) if truthy(v) => v.clone(),
         _ => match sg.get("startAt") {
-            Some(v) if truthy(Some(v)) => v.clone(),
+            Some(v) if truthy(v) => v.clone(),
             _ => Value::Null,
         },
     }
 }
 
-/// Resolve a station's plain number to start.gg's opaque id, against a
-/// fresh `available_sets` read -- shared by `Hub::do_start_match` and
-/// `Hub::do_reassign_station`, neither of which ever trusts a raw id
-/// supplied by the frontend, only a plain number cross-checked here.
 /// Refuse to mutate a set from a bracket that hasn't been started yet.
 ///
 /// start.gg reports such sets with placeholder ids (`preview_3396320_1_0`),
@@ -186,17 +181,18 @@ pub(crate) fn preferred_started_at(sg: &Value) -> Value {
 /// Catching it here yields an accurate message and skips a pointless round
 /// trip. Reported from a real event whose bracket had not been started; the
 /// same actions work once it has. See [`crate::startgg::is_preview_set_id`].
-fn reject_preview_set(set_id: &Value) -> Result<(), (Value, u16)> {
+fn reject_preview_set(set_id: &Value) -> Result<(), Refusal> {
     if crate::startgg::is_preview_set_id(set_id) {
-        return Err((
-            json!({"error": "This bracket hasn't been started on start.gg yet, so its                              sets don't exist there and can't be assigned or started.                              Start the bracket (or phase) on start.gg first."}),
-            409,
-        ));
+        return Err(refuse(409, "This bracket hasn't been started on start.gg yet, so its sets don't exist there and can't be assigned or started. Start the bracket (or phase) on start.gg first."));
     }
     Ok(())
 }
 
-fn resolve_station_id(data: &Value, num: i64) -> Result<Value, (Value, u16)> {
+/// Resolve a station's plain number to start.gg's opaque id, against a
+/// fresh `available_sets` read -- shared by `Hub::do_start_match` and
+/// `Hub::do_reassign_destination`, neither of which ever trusts a raw id
+/// supplied by the frontend, only a plain number cross-checked here.
+fn resolve_station_id(data: &Value, num: i64) -> Result<Value, Refusal> {
     let stations = data
         .get("stations")
         .and_then(|v| v.as_array())
@@ -207,17 +203,14 @@ fn resolve_station_id(data: &Value, num: i64) -> Result<Value, (Value, u16)> {
         .find(|s| s.get("number").and_then(|n| n.as_i64()) == Some(num))
         .map(|s| s.get("id").cloned().unwrap_or(Value::Null))
         .ok_or_else(|| {
-            (
-                json!({"error": format!("Station {} not found on start.gg.", num)}),
-                404,
-            )
+            refuse(404, format!("Station {} not found on start.gg.", num))
         })
 }
 
 /// Same as [`resolve_station_id`], but for a stream: `Streams` has no small
 /// human-facing integer the way `Stations` has `number`, so this resolves by
 /// `streamName` instead -- still never trusting a raw id from the frontend.
-fn resolve_stream_id(data: &Value, name: &str) -> Result<Value, (Value, u16)> {
+fn resolve_stream_id(data: &Value, name: &str) -> Result<Value, Refusal> {
     let streams = data
         .get("streams")
         .and_then(|v| v.as_array())
@@ -228,10 +221,7 @@ fn resolve_stream_id(data: &Value, name: &str) -> Result<Value, (Value, u16)> {
         .find(|s| s.get("name").and_then(|n| n.as_str()) == Some(name))
         .map(|s| s.get("id").cloned().unwrap_or(Value::Null))
         .ok_or_else(|| {
-            (
-                json!({"error": format!("Stream \"{}\" not found on start.gg.", name)}),
-                404,
-            )
+            refuse(404, format!("Stream \"{}\" not found on start.gg.", name))
         })
 }
 
@@ -283,6 +273,35 @@ struct HubState {
     sets: Map<String, Value>,
 }
 
+/// Work out who is who on a record, from its set, its entrants and the
+/// operator's own pairing if there is one: the winning entrant, how sure that
+/// is, and the pairing the console renders per player
+/// (`slotEntrants: [{slot, entrantId, entrantName}]`, null when there is
+/// nothing to pair against, which the UI shows as unknown).
+///
+/// Everything that changes any of those inputs goes through here, so what the
+/// operator sees is always what would be sent.
+fn resolve_players(rec: &mut Value, tag_map: &HashMap<String, String>) {
+    let won = matching::winner_of(rec, tag_map);
+    let slots = matching::map_slots_to_entrants(rec, None, Some(tag_map)).map(|map| {
+        let name_of = |id: &str| {
+            rec["entrants"]
+                .as_array()
+                .and_then(|es| es.iter().find(|e| field(e, "id") == id))
+                .map(|e| e["name"].clone())
+        };
+        let mut rows: Vec<Value> = map
+            .iter()
+            .map(|(slot, id)| json!({"slot": slot, "entrantId": id, "entrantName": name_of(id)}))
+            .collect();
+        rows.sort_by_key(|r| r["slot"].as_i64());
+        rows
+    });
+    rec["candidateWinnerEntrantId"] = won.candidate_winner_entrant_id.unwrap_or(Value::Null);
+    rec["confidence"] = json!(won.confidence);
+    rec["slotEntrants"] = json!(slots);
+}
+
 /// Everything the operator UI renders, newest set first. (A free function so
 /// `_touch` can build it while already holding the lock — Python's RLock made
 /// the reentrant `self.snapshot()` call safe there.)
@@ -298,68 +317,20 @@ struct HubState {
 /// A hub with no slug configured (`None`) is left unscoped rather than
 /// filtered to nothing — it has nothing to scope *to*, and a
 /// local-scoreboard-only hub still needs to show its sets.
-/// The slot to entrant pairing as `[{slot, entrantId, entrantName}]`, for the
-/// console to render per player. `Null` when there is nothing to pair against
-/// (no bracket set bound, or not two of each), which the UI shows as unknown
-/// rather than inventing a guess.
-fn slot_entrants(
-    summary: &Value,
-    entrants: Option<&Value>,
-    tag_map: &HashMap<String, String>,
-    swap: bool,
-) -> Value {
-    let Some(entrants) = entrants.filter(|e| truthy(Some(e))) else {
-        return Value::Null;
-    };
-    // `swap` must ride on the probe: map_slots_to_entrants inverts on it, and
-    // this stored view is what the console renders — an operator's swap that
-    // flips the REAL report mapping but not the displayed one shows the
-    // backwards pairing as if the correction never happened.
-    let probe = json!({ "set": summary, "entrants": entrants, "swap": swap });
-    let Some(map) = matching::map_slots_to_entrants(&probe, None, Some(tag_map)) else {
-        return Value::Null;
-    };
-    let by_id = |id: &str| -> Value {
-        entrants
-            .as_array()
-            .and_then(|es| {
-                es.iter()
-                    .find(|e| e["id"].to_string().trim_matches('"') == id)
-            })
-            .and_then(|e| e.get("name").cloned())
-            .unwrap_or(Value::Null)
-    };
-    let mut rows: Vec<Value> = map
-        .iter()
-        .map(|(slot, eid)| json!({"slot": slot, "entrantId": eid, "entrantName": by_id(eid)}))
-        .collect();
-    rows.sort_by_key(|r| r["slot"].as_i64().unwrap_or(0));
-    json!(rows)
-}
-
 fn snapshot_of(s: &HubState, event_slug: Option<&str>) -> Value {
-    let buckets = |m: &Map<String, Value>| -> Vec<Value> {
-        match event_slug {
-            Some(slug) => m.get(slug).cloned().into_iter().collect(),
-            None => m.values().cloned().collect(),
-        }
-    };
-
-    let mut out: Vec<Value> = Vec::new();
-    for bucket in buckets(&s.sets) {
-        if let Some(b) = bucket.as_object() {
-            out.extend(b.values().cloned());
+    fn buckets<'a>(m: &'a Map<String, Value>, slug: Option<&str>) -> Vec<&'a Map<String, Value>> {
+        match slug {
+            Some(slug) => m.get(slug).and_then(Value::as_object).into_iter().collect(),
+            None => m.values().filter_map(Value::as_object).collect(),
         }
     }
+
+    let mut out: Vec<&Value> = buckets(&s.sets, event_slug).into_iter().flat_map(Map::values).collect();
     out.sort_by_key(|b| std::cmp::Reverse(ingested(b)));
 
     let mut stations = Map::new();
-    for bucket in buckets(&s.stations) {
-        if let Some(b) = bucket.as_object() {
-            for (station, rec) in b {
-                stations.insert(station.clone(), rec.clone());
-            }
-        }
+    for bucket in buckets(&s.stations, event_slug) {
+        stations.extend(bucket.iter().map(|(k, v)| (k.clone(), v.clone())));
     }
 
     json!({"version": s.version, "sets": out, "stations": Value::Object(stations)})
@@ -421,10 +392,10 @@ fn load_state(log: &dyn Fn(&str), state_path: Option<&str>, s: &mut HubState) {
         .cloned()
         .unwrap_or_default();
     let vv = match data.get("version") {
-        Some(v) if truthy(Some(v)) => v.clone(),
+        Some(v) if truthy(v) => v.clone(),
         _ => json!(0),
     };
-    match py_int(Some(&vv)) {
+    match int(&vv) {
         Some(n) => s.version = n,
         None => {
             // Python: int() raised ValueError -> the same 'could not read' log
@@ -472,7 +443,7 @@ pub struct Hub {
     /// as ongoing — and the console would keep offering a set that is
     /// already decided. `available_sets` drops these. In-memory only: the
     /// ghost window is minutes, and after a restart start.gg has caught up.
-    reported_set_ids: Mutex<std::collections::HashSet<String>>,
+    reported_set_ids: Mutex<HashMap<String, Instant>>,
 }
 
 /// Auto-report policy. Off means every bracket write comes from an operator
@@ -516,7 +487,7 @@ fn normalize_games(games: &[Value]) -> Value {
                                 .find(|c| c.get("slot").and_then(|v| v.as_i64()) == Some(slot))
                         })
                         .and_then(|c| c.get("character").cloned())
-                        .filter(|v| truthy(Some(v)))
+                        .filter(|v| truthy(v))
                         .unwrap_or(Value::Null);
                     json!({ "slot": slot, "character": character })
                 })
@@ -556,7 +527,7 @@ fn apply_games_override(rec: &mut Value, games: &Value, tag_map: &HashMap<String
                 .iter()
                 .find(|c| c.get("slot").and_then(|v| v.as_i64()) == Some(slot))?
                 .get("character")
-                .filter(|v| truthy(Some(v)))
+                .filter(|v| truthy(*v))
                 .cloned()
         })
     };
@@ -605,36 +576,11 @@ fn apply_games_override(rec: &mut Value, games: &Value, tag_map: &HashMap<String
         // not the one the operator just described. An operator-entered result
         // is by definition a finished set.
         set["complete"] = json!(true);
+        set["closedBy"] = json!("operator");
     }
 
-    // The winner changed, so the bracket entrant it maps to has to be
-    // recomputed — including the operator's standing swap, exactly as
-    // `record_for` does after a fresh ingest.
-    let summary = rec.get("set").cloned().unwrap_or(Value::Null);
-    let wm = matching::match_winner(&summary, rec.get("entrants"), Some(tag_map));
-    let mut cand = wm
-        .candidate_winner_entrant_id
-        .clone()
-        .unwrap_or(Value::Null);
-    if truthy(rec.get("swap")) && truthy(Some(&cand)) {
-        if let Some(arr) = rec.get("entrants").and_then(|v| v.as_array()) {
-            let cand_s = py_str(&cand);
-            if let Some(other) = arr
-                .iter()
-                .find(|e| py_str(e.get("id").unwrap_or(&Value::Null)) != cand_s)
-            {
-                cand = other.get("id").cloned().unwrap_or(Value::Null);
-            }
-        }
-    }
-    rec["candidateWinnerEntrantId"] = cand;
-    rec["confidence"] = json!(wm.confidence);
-    rec["slotEntrants"] = slot_entrants(
-        &summary,
-        rec.get("entrants"),
-        tag_map,
-        truthy(rec.get("swap")),
-    );
+    // The winner changed, so the bracket entrant it maps to has to as well.
+    resolve_players(rec, tag_map);
 }
 
 /// Why this record will never finalize itself, or `None` if it will (once its
@@ -670,10 +616,18 @@ pub fn auto_report_blocker(rec: &Value) -> Option<&'static str> {
     if truthy(rec.get("lateBinding")) {
         return Some("bound to start.gg after games were already played");
     }
-    // An idle timer can close a set the players never actually finished; the
-    // station says so, and that is not a result worth writing to a bracket.
+    if truthy(rec.get("autoReportHold")) {
+        return Some("the operator is deciding this one");
+    }
+    // The app closed mid-set: not a result worth writing to a bracket.
     if !truthy(rec.pointer("/set/complete")) {
         return Some("set never closed out properly");
+    }
+    // An idle timer also closes sets the players never finished. Most sets
+    // end that way, so the score decides (`best_of_blocker`), but with no
+    // best-of to hold it against there is no telling 2-1 from half a Bo5.
+    if rec.pointer("/set/closedBy") == Some(&json!("idle")) && best_of(rec).is_none() {
+        return Some("closed by the idle timer, best-of unknown");
     }
     // Checked before confidence, which would otherwise describe a set with no
     // winner at all (a drawn correction, an unfinished set) as one whose
@@ -743,6 +697,16 @@ fn late_binding(sg: &Value) -> bool {
     sg.get("boundAtGame").and_then(|v| v.as_i64()).is_some_and(|g| g > 1)
 }
 
+/// The most games this set can go to: start.gg's own number, else what the
+/// game's tourney settings said at the station.
+fn best_of(rec: &Value) -> Option<i64> {
+    let from_game = || int(rec.pointer("/set/winsRequired")).map(|w| 2 * w - 1);
+    int(rec.get("startggTotalGames"))
+        .filter(|n| *n > 0)
+        .or_else(from_game)
+        .filter(|n| *n > 0)
+}
+
 /// Does the station's score finish the set start.gg says this is?
 ///
 /// A station closes a set when the game counter goes back to Game 1, when a
@@ -751,13 +715,11 @@ fn late_binding(sg: &Value) -> bool {
 /// arrives as 2-1) still looks finished, and so does a burst of stale games
 /// (13-0). start.gg's `totalGames` is the authority: the winner must have
 /// exactly the wins that best-of needs, nobody else may have that many, and
-/// there can't be more games than it allows. Without a best-of from start.gg
-/// there's nothing to check against, so the other rules decide alone.
+/// there can't be more games than it allows. The game's own tourney setting
+/// stands in when start.gg doesn't say. Without either there's nothing to
+/// check against, so the other rules decide alone.
 fn best_of_blocker(rec: &Value) -> Option<&'static str> {
-    let total = rec.get("startggTotalGames").and_then(|v| v.as_i64())?;
-    if total < 1 {
-        return None;
-    }
+    let total = best_of(rec)?;
     let need = total / 2 + 1;
     let mut wins: Vec<i64> = rec
         .pointer("/set/players")
@@ -848,7 +810,7 @@ impl Hub {
             state: Mutex::new(state),
             event_slug: Mutex::new(None),
             auto_report: Mutex::new(AutoReport::default()),
-            reported_set_ids: Mutex::new(std::collections::HashSet::new()),
+            reported_set_ids: Mutex::new(HashMap::new()),
         }
     }
 
@@ -891,16 +853,25 @@ impl Hub {
     }
 
     // -- persistence --------------------------------------------------------
+    fn need_token(&self) -> Result<(), Refusal> {
+        if self.startgg.enabled() {
+            Ok(())
+        } else {
+            Err(refuse(501, "No start.gg token configured on the hub."))
+        }
+    }
+
     fn save(&self, s: &HubState) {
         let Some(path) = &self.state_path else { return };
-        let data = json!({
-            "version": s.version,
-            "stations": Value::Object(s.stations.clone()),
-            "sets": Value::Object(s.sets.clone()),
-        });
-        let body = serde_json::to_string_pretty(&data).unwrap_or_else(|_| "{}".to_string());
-        let tmp = format!("{path}.tmp");
-        if let Err(e) = fs::write(&tmp, body).and_then(|_| fs::rename(&tmp, path)) {
+        #[derive(serde::Serialize)]
+        struct Saved<'a> {
+            version: i64,
+            stations: &'a Map<String, Value>,
+            sets: &'a Map<String, Value>,
+        }
+        let data = Saved { version: s.version, stations: &s.stations, sets: &s.sets };
+        let body = serde_json::to_string(&data).unwrap_or_else(|_| "{}".to_string());
+        if let Err(e) = write_atomic(Path::new(path), &body) {
             (self.log)(&format!("could not write hub state: {e}"));
         }
     }
@@ -947,7 +918,7 @@ impl Hub {
         slug: &str,
         station: i64,
         current: Option<&Value>,
-    ) -> Result<Value, (Value, u16)> {
+    ) -> Result<Value, Refusal> {
         self.handle_current_from(slug, station, current, None)
     }
 
@@ -960,7 +931,7 @@ impl Hub {
         station: i64,
         current: Option<&Value>,
         sender: Option<&str>,
-    ) -> Result<Value, (Value, u16)> {
+    ) -> Result<Value, Refusal> {
         let current = match current {
             Some(v) if v.is_object() => v.clone(),
             _ => json!({}),
@@ -995,7 +966,7 @@ impl Hub {
             || (state == &json!("set_open") && (new_set_here || prev_binding.is_none()));
         let fresh = if rebind {
             let sg = self.bind_station_set(slug, station);
-            truthy(Some(&sg)).then_some(sg)
+            truthy(&sg).then_some(sg)
             // A fresh lookup that finds nothing deliberately DROPS any old
             // binding: it belonged to the previous set at this station, and
             // "no start.gg set at this station" (kept off the bracket) is
@@ -1023,7 +994,7 @@ impl Hub {
                 if !prev_sender.is_empty() && prev_sender != snd && !conflict {
                     conflict = true;
                     (self.log)(&format!(
-                        "WARNING: two different senders are posting as station {station} —                          check each PC's station number in Settings"
+                        "WARNING: two different senders are posting as station {station} — check each PC's station number in Settings"
                     ));
                 }
             }
@@ -1045,7 +1016,7 @@ impl Hub {
             // later heartbeat/live post retry once the bracket has advanced.
             if self.startgg_set_claimed(&mut s, slug, sg.get("setId"), None) {
                 (self.log)(&format!(
-                    "station {station}: start.gg still shows the previous (unreported) set                      here; waiting to bind the new one"
+                    "station {station}: start.gg still shows the previous (unreported) set here; waiting to bind the new one"
                 ));
             } else {
                 // Stamp which local set this binding was made for: a report
@@ -1073,18 +1044,18 @@ impl Hub {
         sgg_id: Option<&Value>,
         except_key: Option<&str>,
     ) -> bool {
-        let Some(id) = sgg_id.filter(|v| truthy(Some(v))) else {
+        let Some(id) = sgg_id.filter(|v| truthy(*v)) else {
             return false;
         };
-        let want = py_str(id);
-        if self.reported_set_ids.lock().unwrap().contains(&want) {
+        let want = text(id);
+        if self.recently_reported(&want) {
             return true;
         }
         set_bucket(s, slug).iter().any(|(key, r)| {
             except_key != Some(key.as_str())
                 && r["status"] == *"matched"
-                && r.pointer("/set/complete").is_some_and(|v| truthy(Some(v)))
-                && py_str(r.get("matchedStartggSetId").unwrap_or(&Value::Null)) == want
+                && r.pointer("/set/complete").is_some_and(|v| truthy(v))
+                && field(r, "matchedStartggSetId") == want
         })
     }
 
@@ -1108,16 +1079,16 @@ impl Hub {
         games: i64,
     ) -> (Value, Option<String>) {
         let prev = self.prev_station(slug, station);
-        let sid_v = set_id.filter(|v| truthy(Some(v)));
+        let sid_v = set_id.filter(|v| truthy(*v));
         if let Some(p) = &prev {
             if truthy(p.get("startgg")) {
                 let b = p["startgg"].clone();
-                match b.get("boundForSetId").filter(|v| truthy(Some(v))) {
+                match b.get("boundForSetId").filter(|v| truthy(*v)) {
                     // Unstamped: a legacy `set_start` sender with no setId in
                     // its heartbeats. Nothing to compare eras with, so it
                     // keeps the old semantics.
                     None => return (b, None),
-                    Some(bf) if sid_v.is_some_and(|sid| py_str(bf) == py_str(sid)) => {
+                    Some(bf) if sid_v.is_some_and(|sid| text(bf) == text(sid)) => {
                         return (b, None)
                     }
                     // Stamped for a DIFFERENT set: never hand it over. Fall
@@ -1133,15 +1104,15 @@ impl Hub {
         // compare, and keeps the pre-stamping behavior.
         let current_sid = prev
             .as_ref()
-            .and_then(|p| p.pointer("/current/setId").filter(|v| truthy(Some(v))))
-            .map(py_str);
-        let stale = match (&current_sid, sid_v.map(py_str)) {
+            .and_then(|p| p.pointer("/current/setId").filter(|v| truthy(*v)))
+            .map(text);
+        let stale = match (&current_sid, sid_v.map(text)) {
             (Some(c), Some(sid)) => *c != sid,
             _ => false,
         };
         if !stale {
             let sg = self.bind_station_set(slug, station);
-            if truthy(Some(&sg)) {
+            if truthy(&sg) {
                 let mut s = self.state.lock().unwrap();
                 if !self.startgg_set_claimed(&mut s, slug, sg.get("setId"), Some(own_key)) {
                     let mut sg = sg;
@@ -1189,12 +1160,6 @@ impl Hub {
             .and_then(|b| b.get(&key))
             .cloned()
             .unwrap_or_else(|| json!({}));
-        let wm = matching::match_winner(&summary, sg.get("entrants"), Some(&s.tag_map));
-        let cand = wm
-            .candidate_winner_entrant_id
-            .clone()
-            .unwrap_or(Value::Null);
-
         // Two independent reasons a set must stay off the bracket.
         let mode = mode_of(st);
         let mut reason: Option<String> = None;
@@ -1208,13 +1173,10 @@ impl Hub {
                     lbl
                 }
             ));
-        } else if !truthy(Some(&sg)) {
+        } else if !truthy(&sg) {
             reason =
                 Some(bind_note.unwrap_or_else(|| "no start.gg set at this station".to_string()));
         }
-        // The operator's swap survives rebuilds, so the displayed mapping
-        // below must be computed under it too.
-        let swap = truthy(prev.get("swap"));
         let mut rec = json!({
             "id": st.get("setId"),
             "station": station,
@@ -1223,10 +1185,11 @@ impl Hub {
             "matchedStartggSetId": sg.get("setId"),
             "fullRoundText": sg.get("fullRoundText"),
             "entrants": sg.get("entrants"),
-            "candidateWinnerEntrantId": cand,
-            "confidence": wm.confidence,
             "status": if prev["status"] == *"reported" { "reported" } else { status },
-            "swap": json!(swap),
+            // The operator's Switch players: whether they used it, and who
+            // they said is who.
+            "swap": truthy(prev.get("swap")),
+            "pairing": prev.get("pairing"),
             "mode": st.get("mode"),
             "startggState": sg.get("state"),
             // start.gg's authoritative versions of the station's own
@@ -1246,16 +1209,28 @@ impl Hub {
             // where the TO assigns setups but never presses Start Match, and
             // (with auto-report) silently reported nothing all night. The
             // report path now presses it instead; see `do_report`.
-            "needsStartMatch": truthy(Some(&sg)) && !matching::set_started(Some(&sg)),
-            // Which in-game slot the hub believes is which bracket entrant.
-            // The console cannot work this out for itself: its only other
-            // handle is candidateWinnerEntrantId, which needs a set winner,
-            // so a set still in progress would show every player as unknown
-            // even though the pairing is already known here. Same call the
-            // report path uses, so what the operator sees is what would be
-            // sent.
-            "slotEntrants": slot_entrants(&summary, sg.get("entrants"), &s.tag_map, swap),
+            "needsStartMatch": truthy(&sg) && !matching::set_started(Some(&sg)),
         });
+        // Preserve anything the operator already decided.
+        for k in [
+            "reportedAt",
+            "reportedWinnerEntrantId",
+            "reportedGames",
+            "reportedBy",
+            "editedGames",
+            "editedAt",
+            "autoReportHold",
+        ] {
+            if let Some(v) = prev.get(k) {
+                rec[k] = v.clone();
+            }
+        }
+        // A correction outranks whatever the station has since detected: the
+        // operator looked at the setup, the save file only looked at itself.
+        match prev.get("editedGames").filter(|v| truthy(*v)) {
+            Some(edited) => apply_games_override(&mut rec, edited, &s.tag_map),
+            None => resolve_players(&mut rec, &s.tag_map),
+        }
         // Not a tournament game, or the match isn't underway yet: keep the
         // record (the operator still wants to see it) but don't let it borrow
         // the station's bracket set, or the console would offer to report it.
@@ -1266,57 +1241,23 @@ impl Hub {
             let lbl = mode_label(mode.as_deref());
             rec["status"] = json!(if !lbl.is_empty() {
                 lbl
-            } else if truthy(Some(&sg)) {
+            } else if truthy(&sg) {
                 "waiting for start".to_string()
             } else {
                 "recorded".to_string()
             });
-        }
-        // Preserve anything the operator already decided.
-        for k in [
-            "reportedAt",
-            "reportedWinnerEntrantId",
-            "reportedGames",
-            "reportedBy",
-            "editedGames",
-            "editedAt",
-        ] {
-            if let Some(v) = prev.get(k) {
-                rec[k] = v.clone();
-            }
-        }
-        // A correction outranks whatever the station has since detected: the
-        // operator looked at the setup, the save file only looked at itself.
-        // Applied before the swap fix-up below because it recomputes the
-        // candidate winner (swap included) from the corrected games.
-        if let Some(edited) = prev.get("editedGames").filter(|v| truthy(Some(v))).cloned() {
-            apply_games_override(&mut rec, &edited, &s.tag_map);
-            return (key, rec);
-        }
-        if truthy(prev.get("swap")) && truthy(Some(&cand)) {
-            let ents = rec.get("entrants").cloned().unwrap_or(Value::Null);
-            if let Some(arr) = ents.as_array().filter(|a| a.len() == 2) {
-                let cand_s = py_str(&cand);
-                if let Some(other) = arr
-                    .iter()
-                    .find(|e| py_str(e.get("id").unwrap_or(&Value::Null)) != cand_s)
-                {
-                    rec["candidateWinnerEntrantId"] =
-                        other.get("id").cloned().unwrap_or(Value::Null);
-                }
-            }
         }
         (key, rec)
     }
 
     /// A running set: store it and push the games-so-far to start.gg
     /// WITHOUT a winner, so the bracket never advances.
-    pub fn handle_live(&self, slug: &str, station: i64, st: &Value) -> Result<Value, (Value, u16)> {
+    pub fn handle_live(&self, slug: &str, station: i64, st: &Value) -> Result<Value, Refusal> {
         if !st.is_object() {
-            return Err((json!({"error": "Missing set."}), 400));
+            return Err(refuse(400, "Missing set."));
         }
         // Resolved before the lock: may hit start.gg (see handle_current).
-        let own_key = sid(station, st.get("setId").unwrap_or(&Value::Null));
+        let own_key = sid(station, &st["setId"]);
         let (sg, bind_note) = self.station_binding_for(slug, station, st.get("setId"), &own_key, games_so_far(st));
         let (key, rec, tag_map) = {
             let mut s = self.state.lock().unwrap();
@@ -1348,12 +1289,12 @@ impl Hub {
         let mut reason: Option<String> = None;
         if rec["status"] == *"reported"
             || truthy(rec.get("reportedAt"))
-            || py_int(rec.get("startggState")) == Some(matching::STARTGG_STATE_COMPLETED)
+            || int(rec.get("startggState")) == Some(matching::STARTGG_STATE_COMPLETED)
         {
             reason = Some("already reported; live score not pushed".to_string());
         } else if !get_default_true(&rec, "reportable") {
             let why = match rec.get("notReportableReason") {
-                Some(v) if truthy(Some(v)) => py_str(v),
+                Some(v) if truthy(v) => text(v),
                 _ => "not reportable".to_string(),
             };
             reason = Some(format!("{why}; logged, not reported"));
@@ -1372,24 +1313,9 @@ impl Hub {
             match matching::map_slots_to_entrants(&rec, None, Some(&tag_map)) {
                 None => reason = Some("could not map players to entrants".to_string()),
                 Some(slot_map) => {
-                    let cmap = match self.startgg.character_map(slug) {
-                        Ok(v) => char_map_of(&v),
-                        // The real client never errors here (it returns a stale
-                        // or empty map instead); an error would have escaped the
-                        // Python method and become the HTTP handler's 500.
-                        Err(e) => return Err((json!({"error": format!("Hub error: {}", e)}), 500)),
-                    };
-                    let games_v = rec["set"]
-                        .get("games")
-                        .cloned()
-                        .unwrap_or_else(|| json!([]));
-                    let gd: Vec<Value> = matching::game_data_from_games(&games_v, &slot_map, &cmap)
-                        .as_array()
-                        .cloned()
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter(|g| truthy(g.get("winnerId")))
-                        .collect();
+                    let gd = self
+                        .decided_games(slug, &rec, &slot_map)
+                        .map_err(|e| refuse(500, format!("Hub error: {e}")))?;
                     if gd.is_empty() {
                         reason = Some("no completed games yet".to_string());
                     } else {
@@ -1449,14 +1375,30 @@ impl Hub {
         {
             let mut s = self.state.lock().unwrap();
             if let Some(stored) = set_bucket(&mut s, slug).get_mut(&key) {
-                stored["liveConfirmed"] = json!(confirmed);
+                if stored["liveConfirmed"] != json!(confirmed) {
+                    stored["liveConfirmed"] = json!(confirmed);
+                    self.touch(&mut s);
+                }
             }
-            self.touch(&mut s);
         }
 
         Ok(
             json!({"ok": true, "live": live, "games": games, "reason": reason, "confirmed": confirmed}),
         )
+    }
+
+    /// The record's games so far as start.gg game data, finished ones only.
+    fn decided_games(
+        &self,
+        slug: &str,
+        rec: &Value,
+        slot_map: &HashMap<i64, String>,
+    ) -> Result<Vec<Value>, StartggError> {
+        let chars = char_map_of(&self.startgg.character_map(slug)?);
+        let Value::Array(games) = matching::game_data_from_games(&rec["set"]["games"], slot_map, &chars) else {
+            return Ok(Vec::new());
+        };
+        Ok(games.into_iter().filter(|g| truthy(g.get("winnerId"))).collect())
     }
 
     /// A finished set. Stored and matched; never written to the bracket from
@@ -1468,12 +1410,12 @@ impl Hub {
         slug: &str,
         station: i64,
         st: &Value,
-    ) -> Result<Value, (Value, u16)> {
+    ) -> Result<Value, Refusal> {
         if !st.is_object() {
-            return Err((json!({"error": "Missing set."}), 400));
+            return Err(refuse(400, "Missing set."));
         }
         // Resolved before the lock: may hit start.gg (see handle_current).
-        let own_key = sid(station, st.get("setId").unwrap_or(&Value::Null));
+        let own_key = sid(station, &st["setId"]);
         let (sg, bind_note) = self.station_binding_for(slug, station, st.get("setId"), &own_key, games_so_far(st));
         let rec = {
             let mut s = self.state.lock().unwrap();
@@ -1491,7 +1433,7 @@ impl Hub {
         };
         (self.log)(&format!(
             "ingested set {} from station {}",
-            py_str(st.get("setId").unwrap_or(&Value::Null)),
+            field(st, "setId"),
             station
         ));
         Ok(json!({"ok": true, "record": rec}))
@@ -1530,16 +1472,16 @@ impl Hub {
         slug: &str,
         startgg_set_id: &Value,
     ) -> Option<(i64, Value)> {
-        let want = py_str(startgg_set_id);
+        let want = text(startgg_set_id);
         let mut s = self.state.lock().unwrap();
         set_bucket(&mut s, slug)
             .values()
-            .filter(|r| py_str(r.get("matchedStartggSetId").unwrap_or(&Value::Null)) == want)
-            .filter(|r| r.pointer("/set/complete").is_some_and(|v| truthy(Some(v))))
+            .filter(|r| field(r, "matchedStartggSetId") == want)
+            .filter(|r| r.pointer("/set/complete").is_some_and(|v| truthy(v)))
             .max_by_key(|r| ingested(r))
             .and_then(|r| {
-                let station = py_int(r.get("station"))?;
-                let set_id = r.pointer("/set/setId").filter(|v| truthy(Some(v)))?.clone();
+                let station = int(r.get("station"))?;
+                let set_id = r.pointer("/set/setId").filter(|v| truthy(*v))?.clone();
                 Some((station, set_id))
             })
     }
@@ -1572,13 +1514,13 @@ impl Hub {
         // playing there now, not to this record.
         let prev_bound = rec
             .get("matchedStartggSetId")
-            .filter(|v| truthy(Some(v)))
+            .filter(|v| truthy(*v))
             .cloned();
         if let Some(prev_id) = &prev_bound {
-            if py_str(sg.get("setId").unwrap_or(&Value::Null)) != py_str(prev_id) {
+            if field(&sg, "setId") != text(prev_id) {
                 (self.log)(&format!(
-                    "station {station}: start.gg now shows a different set here; keeping                      set {} bound as it was",
-                    py_str(prev_id)
+                    "station {station}: start.gg now shows a different set here; keeping set {} bound as it was",
+                    text(prev_id)
                 ));
                 return Some(rec);
             }
@@ -1588,13 +1530,17 @@ impl Hub {
         // stamp a heartbeat binding would, or later posts for OTHER sets
         // could borrow it.
         sg["boundForSetId"] = set_id.clone();
+        // A binding first made now was made after the games were played, so
+        // it is as late as one a heartbeat makes mid-set.
+        let late = prev_bound.is_none() || truthy(rec.get("lateBinding"));
+        sg["boundAtGame"] = json!(if late { games_so_far(&set_v) } else { 1 });
         if prev_bound.is_none() {
             let mut s = self.state.lock().unwrap();
             if self.startgg_set_claimed(&mut s, slug, sg.get("setId"), Some(&sid(station, set_id)))
             {
                 drop(s);
                 (self.log)(&format!(
-                    "station {station}: the set start.gg shows here is already claimed by                      another finished record; not binding"
+                    "station {station}: the set start.gg shows here is already claimed by another finished record; not binding"
                 ));
                 return Some(rec);
             }
@@ -1608,7 +1554,7 @@ impl Hub {
                     .or_insert_with(|| json!({}));
                 stn["startgg"] = sg.clone();
             }
-            let wm = matching::match_winner(&set_v, sg.get("entrants"), Some(&s.tag_map));
+            let tag_map = s.tag_map.clone();
             let key = sid(station, set_id);
             let mut updated = rec.clone();
             {
@@ -1624,11 +1570,9 @@ impl Hub {
                     if r["status"] != *"reported" {
                         r["status"] = json!("matched");
                     }
-                    r["candidateWinnerEntrantId"] = wm
-                        .candidate_winner_entrant_id
-                        .clone()
-                        .unwrap_or(Value::Null);
-                    r["confidence"] = json!(wm.confidence);
+                    r["needsStartMatch"] = json!(false);
+                    r["lateBinding"] = json!(late_binding(&sg));
+                    resolve_players(r, &tag_map);
                 };
                 match set_bucket(&mut s, slug).get_mut(&key) {
                     Some(r) => {
@@ -1643,22 +1587,53 @@ impl Hub {
         };
         (self.log)(&format!(
             "set {} re-bound: match is now started on start.gg",
-            py_str(set_id)
+            text(set_id)
         ));
         Some(updated)
     }
 
-    /// Advance the bracket. Operator action only.
+    /// Advance the bracket: the operator's Report button.
     pub fn do_report(
         &self,
         slug: &str,
         station: i64,
         set_id: &Value,
         winner_entrant_id: &Value,
-    ) -> Result<Value, (Value, u16)> {
+    ) -> Result<Value, Refusal> {
+        // The operator is naming someone other than the hub's own pick. If
+        // this write fails, auto-report must not go on to send that pick.
+        self.update_set(slug, station, set_id, |r| {
+            if field(r, "candidateWinnerEntrantId") != text(winner_entrant_id) {
+                r["autoReportHold"] = json!(true);
+            }
+        });
+        self.report_as("operator", slug, station, set_id, winner_entrant_id)
+    }
+
+    /// Change a stored record in place, if it is still there.
+    fn update_set(&self, slug: &str, station: i64, set_id: &Value, change: impl FnOnce(&mut Value)) {
+        let mut s = self.state.lock().unwrap();
+        if let Some(r) = set_bucket(&mut s, slug).get_mut(&sid(station, set_id)) {
+            let before = r.clone();
+            change(r);
+            if *r != before {
+                self.touch(&mut s);
+            }
+        }
+    }
+
+    /// `do_report`, on behalf of the operator or of auto-report (`by`).
+    fn report_as(
+        &self,
+        by: &str,
+        slug: &str,
+        station: i64,
+        set_id: &Value,
+        winner_entrant_id: &Value,
+    ) -> Result<Value, Refusal> {
         let mut rec = match self.get_set(slug, station, set_id) {
             Some(r) => r,
-            None => return Err((json!({"error": "Set not found."}), 404)),
+            None => return Err(refuse(404, "Set not found.")),
         };
         // The TO may have pressed Start Match after this set finished.
         if !get_default_true(&rec, "reportable") {
@@ -1668,23 +1643,16 @@ impl Hub {
         }
         if !get_default_true(&rec, "reportable") {
             let why = match rec.get("notReportableReason") {
-                Some(v) if truthy(Some(v)) => py_str(v),
+                Some(v) if truthy(v) => text(v),
                 _ => "not a tournament set".to_string(),
             };
-            return Err((json!({"error": format!("Not reportable: {}.", why)}), 409));
+            return Err(refuse(409, format!("Not reportable: {}.", why)));
         }
         if !truthy(rec.get("matchedStartggSetId")) {
-            return Err((
-                json!({"error": "This set is not matched to a start.gg set."}),
-                409,
-            ));
+            return Err(refuse(409, "This set is not matched to a start.gg set."));
         }
-        if !self.startgg.enabled() {
-            return Err((
-                json!({"error": "No start.gg token configured on the hub."}),
-                501,
-            ));
-        }
+        self.need_token()?;
+        let wid = named_winner(&rec["entrants"], winner_entrant_id)?;
         // A TO can finalize a set directly on start.gg's own page, entirely
         // bypassing this hub's Report button. `reportable` alone can't catch
         // that: it only ever gets set false by THIS hub's own bind/rebind
@@ -1695,10 +1663,7 @@ impl Hub {
         // from "gone missing") right before the write neither request can
         // take back.
         if self.settle_if_reported_elsewhere(slug, station, set_id, &rec["matchedStartggSetId"]) {
-            return Err((
-                json!({"error": "This set was already reported directly on start.gg."}),
-                409,
-            ));
+            return Err(refuse(409, "This set was already reported directly on start.gg."));
         }
         // start.gg will not accept a result for a set it does not consider
         // underway, so press Start Match first when nobody has. A TO who
@@ -1714,7 +1679,7 @@ impl Hub {
                 Ok(now) => {
                     (self.log)(&format!(
                         "started match for set {} on start.gg (nobody had)",
-                        py_str(&was)
+                        text(&was)
                     ));
                     // Starting a preview set materialises the phase and
                     // renames the set, so the report below has to go to the
@@ -1723,39 +1688,12 @@ impl Hub {
                     // a set id that no longer exists.
                     if now != was {
                         rec["matchedStartggSetId"] = now.clone();
-                        let key = sid(station, set_id);
-                        let mut s = self.state.lock().unwrap();
-                        if let Some(stored) = set_bucket(&mut s, slug).get_mut(&key) {
-                            stored["matchedStartggSetId"] = now;
-                        }
-                        self.touch(&mut s);
+                        self.update_set(slug, station, set_id, |r| r["matchedStartggSetId"] = now);
                     }
                 }
                 Err(e) => (self.log)(&format!("could not start match before reporting: {e}")),
             }
         }
-        // Python: winner_entrant_id = str(winner_entrant_id or '')
-        let wid = if truthy(Some(winner_entrant_id)) {
-            py_str(winner_entrant_id)
-        } else {
-            String::new()
-        };
-        if wid.is_empty() {
-            return Err((json!({"error": "Missing winnerEntrantId."}), 400));
-        }
-        let ents = rec.get("entrants").cloned().unwrap_or_else(|| json!([]));
-        let ents_arr = ents.as_array().cloned().unwrap_or_default();
-        if !ents_arr.is_empty()
-            && !ents_arr
-                .iter()
-                .any(|e| py_str(e.get("id").unwrap_or(&Value::Null)) == wid)
-        {
-            return Err((
-                json!({"error": "winnerEntrantId is not one of this set's entrants."}),
-                400,
-            ));
-        }
-
         let tag_map = self.state.lock().unwrap().tag_map.clone();
         // Python wrapped this block in try/except Exception -> winner-only.
         let mut game_data: Option<Value> = None;
@@ -1784,10 +1722,7 @@ impl Hub {
             &json!(wid.clone()),
             game_data.as_ref(),
         ) {
-            return Err((
-                json!({"error": format!("start.gg report failed: {}", e)}),
-                502,
-            ));
+            return Err(refuse(502, format!("start.gg report failed: {}", e)));
         }
         self.mark_reported(&rec["matchedStartggSetId"]);
         let games_reported = game_data
@@ -1804,7 +1739,7 @@ impl Hub {
                     r["reportedAt"] = json!(now_sec());
                     r["reportedWinnerEntrantId"] = json!(wid.clone());
                     r["reportedGames"] = json!(games_reported);
-                    r["reportedBy"] = json!("operator");
+                    r["reportedBy"] = json!(by);
                 };
                 match set_bucket(&mut s, slug).get_mut(&key) {
                     Some(r) => {
@@ -1818,7 +1753,7 @@ impl Hub {
         }
         (self.log)(&format!(
             "reported set {} (station {}) to start.gg",
-            py_str(set_id),
+            text(set_id),
             station
         ));
         Ok(json!({"ok": true, "record": rec, "gamesReported": games_reported}))
@@ -1846,15 +1781,15 @@ impl Hub {
         matched_startgg_set_id: &Value,
     ) -> bool {
         match self.startgg.set_state(matched_startgg_set_id) {
-            Ok(v) if py_int(Some(&v)) == Some(matching::STARTGG_STATE_COMPLETED) => {
-                let key = sid(station, set_id);
-                let mut s = self.state.lock().unwrap();
-                if let Some(stored) = set_bucket(&mut s, slug).get_mut(&key) {
-                    stored["status"] = json!("already reported on start.gg");
-                    stored["reportable"] = json!(false);
-                    stored["notReportableReason"] = json!("already reported directly on start.gg");
-                }
-                self.touch(&mut s);
+            Ok(v) if int(&v) == Some(matching::STARTGG_STATE_COMPLETED) => {
+                // Unless it completed because WE just reported it.
+                self.update_set(slug, station, set_id, |r| {
+                    if r["status"] != *"reported" {
+                        r["status"] = json!("already reported on start.gg");
+                        r["reportable"] = json!(false);
+                        r["notReportableReason"] = json!("already reported directly on start.gg");
+                    }
+                });
                 true
             }
             _ => false,
@@ -1936,46 +1871,30 @@ impl Hub {
         };
 
         for (station, set_id, winner) in due {
-            let key = sid(station, &set_id);
-            match self.do_report(slug, station, &set_id, &winner) {
-                Ok(_) => {
-                    let mut s = self.state.lock().unwrap();
-                    if let Some(r) = set_bucket(&mut s, slug).get_mut(&key) {
-                        r["reportedBy"] = json!("auto");
-                    }
-                    self.touch(&mut s);
-                    drop(s);
-                    (self.log)(&format!(
-                        "auto-reported set {} on station {station}",
-                        py_str(&set_id)
-                    ));
-                }
+            // Earlier reports in this pass took a while; the operator may
+            // have stepped in on this one since the list was made.
+            let still_due = self.get_set(slug, station, &set_id).is_some_and(|r| {
+                auto_reports(&r, policy) && r["candidateWinnerEntrantId"] == winner
+            });
+            if !still_due {
+                continue;
+            }
+            let name = text(&set_id);
+            match self.report_as("auto", slug, station, &set_id, &winner) {
+                Ok(_) => (self.log)(&format!("auto-reported set {name} on station {station}")),
                 Err((body, _)) => {
                     // Leave the set for the operator rather than hammering
                     // start.gg: after MAX_AUTO_REPORT_ATTEMPTS the record is
                     // permanently manual, with the reason on it. A blip gets
                     // retried; a real refusal (already reported elsewhere,
                     // winner rejected) stops.
-                    let why = body["error"]
-                        .as_str()
-                        .unwrap_or("report failed")
-                        .to_string();
-                    let mut s = self.state.lock().unwrap();
-                    if let Some(r) = set_bucket(&mut s, slug).get_mut(&key) {
-                        let tries = r
-                            .get("autoReportAttempts")
-                            .and_then(|v| v.as_i64())
-                            .unwrap_or(0)
-                            + 1;
+                    let why = body["error"].as_str().unwrap_or("report failed");
+                    self.update_set(slug, station, &set_id, |r| {
+                        let tries = r["autoReportAttempts"].as_i64().unwrap_or(0) + 1;
                         r["autoReportAttempts"] = json!(tries);
-                        r["autoReportError"] = json!(why.clone());
-                    }
-                    self.touch(&mut s);
-                    drop(s);
-                    (self.log)(&format!(
-                        "auto-report of set {} on station {station} failed: {why}",
-                        py_str(&set_id)
-                    ));
+                        r["autoReportError"] = json!(why);
+                    });
+                    (self.log)(&format!("auto-report of set {name} on station {station} failed: {why}"));
                 }
             }
         }
@@ -2001,57 +1920,51 @@ impl Hub {
         station: i64,
         set_id: &Value,
         winner_entrant_id: &Value,
-    ) -> Result<Value, (Value, u16)> {
-        if !self.startgg.enabled() {
-            return Err((
-                json!({"error": "No start.gg token configured on the hub."}),
-                501,
-            ));
+    ) -> Result<Value, Refusal> {
+        self.need_token()?;
+        let rec = self.get_set(slug, station, set_id).unwrap_or(Value::Null);
+        let matched = rec["matchedStartggSetId"].clone();
+        if !truthy(&matched) {
+            return Err(refuse(409, "This set is not matched to a start.gg set."));
         }
-        let matched = self
-            .get_set(slug, station, set_id)
-            .and_then(|r| r.get("matchedStartggSetId").cloned())
-            .filter(|v| truthy(Some(v)));
-        let Some(matched) = matched else {
-            return Err((
-                json!({"error": "This set is not matched to a start.gg set."}),
-                409,
-            ));
-        };
-
-        // Only reset what actually needs resetting: a set whose earlier
-        // report never landed is still open, and resetting it would be a
-        // pointless write against a bracket someone else may be touching.
-        let completed = matches!(
-            self.startgg.set_state(&matched),
-            Ok(v) if py_int(Some(&v)) == Some(matching::STARTGG_STATE_COMPLETED)
-        );
-        if completed {
-            if let Err(e) = self.startgg.reset_set(&matched) {
-                return Err((
-                    json!({"error": format!("start.gg would not reset the set: {}", e)}),
-                    502,
-                ));
-            }
-            self.unmark_reported(&matched);
-            (self.log)(&format!("reset set {} on start.gg", py_str(&matched)));
-        }
+        // Before the reset: a winner that can't be reported (a corrected
+        // result that came out a draw has none) must not wipe the old one.
+        named_winner(&rec["entrants"], winner_entrant_id)?;
+        self.reset_if_completed(&matched)?;
 
         // `settle_if_reported_elsewhere` marked this record unreportable when
         // it first saw the completed state; the set is open again now, so
-        // clear that before `do_report`'s own checks read it.
-        {
-            let key = sid(station, set_id);
-            let mut st = self.state.lock().unwrap();
-            if let Some(rec) = set_bucket(&mut st, slug).get_mut(&key) {
-                rec["reportable"] = json!(true);
-                rec["notReportableReason"] = Value::Null;
-                rec["status"] = json!("matched");
-            }
-            self.touch(&mut st);
-        }
+        // clear that before `do_report`'s own checks read it. Auto-report
+        // stays off it: "matched" alone would let the sweep send its own pick
+        // ahead of, or after a failure of, the result the operator is sending.
+        self.update_set(slug, station, set_id, |r| {
+            r["reportable"] = json!(true);
+            r["notReportableReason"] = Value::Null;
+            r["status"] = json!("matched");
+            r["autoReportHold"] = json!(true);
+        });
 
         self.do_report(slug, station, set_id, winner_entrant_id)
+    }
+
+    fn completed_on_startgg(&self, id: &Value) -> bool {
+        self.startgg
+            .set_state(id)
+            .is_ok_and(|v| int(&v) == Some(matching::STARTGG_STATE_COMPLETED))
+    }
+
+    /// Reopen a set start.gg has a result for. Only when it does: a set whose
+    /// earlier report never landed is still open, and resetting it would be a
+    /// pointless write against a bracket someone else may be touching.
+    fn reset_if_completed(&self, id: &Value) -> Result<(), Refusal> {
+        if self.completed_on_startgg(id) {
+            self.startgg
+                .reset_set(id)
+                .map_err(|e| refuse(502, format!("start.gg would not reset the set: {e}")))?;
+            self.unmark_reported(id);
+            (self.log)(&format!("reset set {} on start.gg", text(id)));
+        }
+        Ok(())
     }
 
     /// Replace what the station thinks happened with what the operator says
@@ -2080,22 +1993,19 @@ impl Hub {
         station: i64,
         set_id: &Value,
         games: &Value,
-    ) -> Result<Value, (Value, u16)> {
+    ) -> Result<Value, Refusal> {
         let Some(games) = games.as_array().filter(|g| !g.is_empty()) else {
-            return Err((json!({"error": "A set needs at least one game."}), 400));
+            return Err(refuse(400, "A set needs at least one game."));
         };
         if games.len() > MAX_GAMES_PER_SET {
-            return Err((
-                json!({"error": format!("A set can't have more than {MAX_GAMES_PER_SET} games.")}),
-                400,
-            ));
+            return Err(refuse(400, format!("A set can't have more than {MAX_GAMES_PER_SET} games.")));
         }
         // Every game must name a winner, and it must be one of the two slots:
         // the whole point is to hand start.gg a result it can act on.
         for g in games {
             match g.get("winnerSlot").and_then(|v| v.as_i64()) {
                 Some(0) | Some(1) => {}
-                _ => return Err((json!({"error": "Every game needs a winner."}), 400)),
+                _ => return Err(refuse(400, "Every game needs a winner.")),
             }
         }
 
@@ -2103,7 +2013,7 @@ impl Hub {
         let key = sid(station, set_id);
         let mut s = self.state.lock().unwrap();
         let Some(rec) = set_bucket(&mut s, slug).get_mut(&key) else {
-            return Err((json!({"error": "Set not found."}), 404));
+            return Err(refuse(404, "Set not found."));
         };
         // Deliberately allowed on an already-reported set: with no hold-off
         // before auto-report, correcting a set after it reached the bracket
@@ -2119,7 +2029,7 @@ impl Hub {
         drop(s);
         (self.log)(&format!(
             "operator corrected set {} on station {station} to {} game(s)",
-            py_str(set_id),
+            text(set_id),
             games.len()
         ));
         Ok(out)
@@ -2148,13 +2058,8 @@ impl Hub {
         slug: &str,
         set_id: &Value,
         winner_entrant_id: &Value,
-    ) -> Result<Value, (Value, u16)> {
-        if !self.startgg.enabled() {
-            return Err((
-                json!({"error": "No start.gg token configured on the hub."}),
-                501,
-            ));
-        }
+    ) -> Result<Value, Refusal> {
+        self.need_token()?;
         reject_preview_set(set_id)?;
 
         // When one of this event's stations tracked the set, report through
@@ -2165,68 +2070,39 @@ impl Hub {
             return self.do_report(slug, station, &station_set_id, winner_entrant_id);
         }
 
-        let wid = if truthy(Some(winner_entrant_id)) {
-            py_str(winner_entrant_id)
-        } else {
-            String::new()
-        };
-        if wid.is_empty() {
-            return Err((json!({"error": "Missing winnerEntrantId."}), 400));
-        }
-
         let data = self
             .startgg
             .available_sets(slug)
-            .map_err(|e| (json!({"error": format!("start.gg error: {}", e)}), 502))?;
+            .map_err(|e| refuse(502, format!("start.gg error: {}", e)))?;
         let empty = Vec::new();
         let sets = data
             .get("sets")
             .and_then(|v| v.as_array())
             .unwrap_or(&empty);
-        let set_id_s = py_str(set_id);
+        let set_id_s = text(set_id);
         let Some(target) = sets
             .iter()
-            .find(|s| py_str(s.get("id").unwrap_or(&Value::Null)) == set_id_s)
+            .find(|s| field(s, "id") == set_id_s)
         else {
             // Not in the startable/ongoing list at all. The overwhelmingly
             // likely reason is that it already got reported (state 3 drops
             // out of that filter), so say that rather than "not found".
-            return Err((
-                json!({"error": "That set is no longer awaiting a result — it may already have been reported."}),
-                409,
-            ));
+            return Err(refuse(409, "That set is no longer awaiting a result — it may already have been reported."));
         };
-        let entrants = target
-            .get("entrants")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default();
-        if !entrants
-            .iter()
-            .any(|e| py_str(e.get("id").unwrap_or(&Value::Null)) == wid)
-        {
-            return Err((
-                json!({"error": "winnerEntrantId is not one of this set's entrants."}),
-                400,
-            ));
+        // A set still waiting on an earlier one has nobody to report as winner.
+        if !target["entrants"].as_array().is_some_and(|es| !es.is_empty()) {
+            return Err(refuse(400, "winnerEntrantId is not one of this set's entrants."));
         }
+        let wid = named_winner(&target["entrants"], winner_entrant_id)?;
 
         // Last read before the write neither side can take back: a TO may
         // have finalized this on start.gg's page since the list above.
-        if let Ok(state) = self.startgg.set_state(set_id) {
-            if py_int(Some(&state)) == Some(matching::STARTGG_STATE_COMPLETED) {
-                return Err((
-                    json!({"error": "This set was already reported directly on start.gg."}),
-                    409,
-                ));
-            }
+        if self.completed_on_startgg(set_id) {
+            return Err(refuse(409, "This set was already reported directly on start.gg."));
         }
 
         if let Err(e) = self.startgg.report_set(set_id, &json!(wid.clone()), None) {
-            return Err((
-                json!({"error": format!("start.gg report failed: {}", e)}),
-                502,
-            ));
+            return Err(refuse(502, format!("start.gg report failed: {}", e)));
         }
         self.mark_reported(set_id);
         (self.log)(&format!(
@@ -2254,13 +2130,8 @@ impl Hub {
         slug: &str,
         set_id: &Value,
         winner_entrant_id: &Value,
-    ) -> Result<Value, (Value, u16)> {
-        if !self.startgg.enabled() {
-            return Err((
-                json!({"error": "No start.gg token configured on the hub."}),
-                501,
-            ));
-        }
+    ) -> Result<Value, Refusal> {
+        self.need_token()?;
         reject_preview_set(set_id)?;
 
         // Same delegation as `do_report_set`: a set one of our stations
@@ -2270,57 +2141,28 @@ impl Hub {
             return self.do_rereport(slug, station, &station_set_id, winner_entrant_id);
         }
 
-        // Only reset what actually needs it — same reasoning as `do_rereport`:
-        // a set whose earlier report never landed is still open, and resetting
-        // it would be a pointless write against a live bracket.
-        let completed = matches!(
-            self.startgg.set_state(set_id),
-            Ok(v) if py_int(Some(&v)) == Some(matching::STARTGG_STATE_COMPLETED)
-        );
-        if completed {
-            if let Err(e) = self.startgg.reset_set(set_id) {
-                return Err((
-                    json!({"error": format!("start.gg would not reset the set: {}", e)}),
-                    502,
-                ));
-            }
-            self.unmark_reported(set_id);
-            (self.log)(&format!(
-                "reset set {} on start.gg to re-report it",
-                py_str(set_id)
-            ));
-        }
-
+        named_winner(&Value::Null, winner_entrant_id)?;
+        self.reset_if_completed(set_id)?;
         self.do_report_set(slug, set_id, winner_entrant_id)
     }
 
     /// Sets for the operator's Current Sets panel -- both entrants
     /// determined, either playing now (state 2) or startable (state 1/6) --
     /// plus the event's stations. Read-only, like `event_view`.
-    pub fn available_sets(&self, slug: &str) -> Result<Value, (Value, u16)> {
-        if !self.startgg.enabled() {
-            return Err((
-                json!({"error": "No start.gg token configured on the hub."}),
-                501,
-            ));
-        }
+    pub fn available_sets(&self, slug: &str) -> Result<Value, Refusal> {
+        self.need_token()?;
         let mut data = self
             .startgg
             .available_sets(slug)
-            .map_err(|e| (json!({"error": format!("start.gg error: {}", e)}), 502))?;
+            .map_err(|e| refuse(502, format!("start.gg error: {}", e)))?;
         // Drop sets this hub already reported: start.gg's state-filtered set
         // index lags its own report mutation, so for a while the read still
         // returns them as ongoing — and the panel would keep offering a set
         // that is already decided. Internal validations deliberately read
         // `self.startgg.available_sets` directly and stay unfiltered.
         {
-            let reported = self.reported_set_ids.lock().unwrap();
-            if !reported.is_empty() {
-                if let Some(sets) = data.get_mut("sets").and_then(|v| v.as_array_mut()) {
-                    sets.retain(|s| {
-                        !reported.contains(&py_str(s.get("id").unwrap_or(&Value::Null)))
-                    });
-                }
+            if let Some(sets) = data.get_mut("sets").and_then(|v| v.as_array_mut()) {
+                sets.retain(|s| !self.recently_reported(&field(s, "id")));
             }
         }
         Ok(data)
@@ -2332,7 +2174,17 @@ impl Hub {
         self.reported_set_ids
             .lock()
             .unwrap()
-            .insert(py_str(startgg_set_id));
+            .insert(text(startgg_set_id), Instant::now());
+    }
+
+    /// Reported by this hub within `REPORTED_ECHO_S`. Not for good: a set
+    /// reset on start.gg's own page is playable again.
+    fn recently_reported(&self, startgg_set_id: &str) -> bool {
+        self.reported_set_ids
+            .lock()
+            .unwrap()
+            .get(startgg_set_id)
+            .is_some_and(|t| t.elapsed().as_secs() < REPORTED_ECHO_S)
     }
 
     /// A successful reset makes the set live again: if the re-report that
@@ -2341,7 +2193,7 @@ impl Hub {
         self.reported_set_ids
             .lock()
             .unwrap()
-            .remove(&py_str(startgg_set_id));
+            .remove(&text(startgg_set_id));
     }
 
     /// Resolve `dest` against a fresh `available_sets` read and assign it,
@@ -2352,25 +2204,19 @@ impl Hub {
         data: &Value,
         set_id: &Value,
         dest: &Destination,
-    ) -> Result<String, (Value, u16)> {
+    ) -> Result<String, Refusal> {
         match dest {
             Destination::Station(num) => {
                 let station_id = resolve_station_id(data, *num)?;
                 if let Err(e) = self.startgg.assign_station(set_id, &station_id) {
-                    return Err((
-                        json!({"error": format!("start.gg station assignment failed: {}", e)}),
-                        502,
-                    ));
+                    return Err(refuse(502, format!("start.gg station assignment failed: {}", e)));
                 }
                 Ok(format!("station {num}"))
             }
             Destination::Stream(name) => {
                 let stream_id = resolve_stream_id(data, name)?;
                 if let Err(e) = self.startgg.assign_stream(set_id, &stream_id) {
-                    return Err((
-                        json!({"error": format!("start.gg stream assignment failed: {}", e)}),
-                        502,
-                    ));
+                    return Err(refuse(502, format!("start.gg stream assignment failed: {}", e)));
                 }
                 Ok(format!("stream \"{name}\""))
             }
@@ -2415,34 +2261,26 @@ impl Hub {
         set_id: &Value,
         station_number: Option<i64>,
         stream_name: Option<String>,
-    ) -> Result<Value, (Value, u16)> {
-        if !self.startgg.enabled() {
-            return Err((
-                json!({"error": "No start.gg token configured on the hub."}),
-                501,
-            ));
-        }
+    ) -> Result<Value, Refusal> {
+        self.need_token()?;
         let dests = Destination::from_parts(station_number, stream_name.clone());
         let data = self
             .startgg
             .available_sets(slug)
-            .map_err(|e| (json!({"error": format!("start.gg error: {}", e)}), 502))?;
+            .map_err(|e| refuse(502, format!("start.gg error: {}", e)))?;
         let sets = data
             .get("sets")
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        let set_id_s = py_str(set_id);
+        let set_id_s = text(set_id);
         let target = sets
             .iter()
-            .find(|s| py_str(s.get("id").unwrap_or(&Value::Null)) == set_id_s);
+            .find(|s| field(s, "id") == set_id_s);
         let target = match target {
             Some(t) => t,
             None => {
-                return Err((
-                    json!({"error": "Set not found or not available to start."}),
-                    404,
-                ))
+                return Err(refuse(404, "Set not found or not available to start."))
             }
         };
         // A PREVIEW set is one in a bracket start.gg hasn't started yet. It
@@ -2468,16 +2306,13 @@ impl Hub {
         let real_id = match self.startgg.start_match(set_id) {
             Ok(id) => id,
             Err(e) => {
-                return Err((
-                    json!({"error": format!("start.gg start match failed: {}", e)}),
-                    502,
-                ))
+                return Err(refuse(502, format!("start.gg start match failed: {}", e)))
             }
         };
         if preview && real_id != *set_id {
             (self.log)(&format!(
                 "started the bracket on start.gg: set {set_id_s} is now {}",
-                py_str(&real_id)
+                text(&real_id)
             ));
         }
         (self.log)(&format!("started match for set {set_id_s} on start.gg"));
@@ -2488,12 +2323,12 @@ impl Hub {
             let fresh = self
                 .startgg
                 .available_sets(slug)
-                .map_err(|e| (json!({"error": format!("start.gg error: {}", e)}), 502))?;
+                .map_err(|e| refuse(502, format!("start.gg error: {}", e)))?;
             for d in &dests {
                 let label = self.assign(&fresh, &real_id, d)?;
                 (self.log)(&format!(
                     "assigned set {} to {label} on start.gg",
-                    py_str(&real_id)
+                    text(&real_id)
                 ));
             }
         }
@@ -2518,37 +2353,29 @@ impl Hub {
         set_id: &Value,
         station_number: Option<i64>,
         stream_name: Option<String>,
-    ) -> Result<Value, (Value, u16)> {
-        if !self.startgg.enabled() {
-            return Err((
-                json!({"error": "No start.gg token configured on the hub."}),
-                501,
-            ));
-        }
+    ) -> Result<Value, Refusal> {
+        self.need_token()?;
         let dests = Destination::from_parts(station_number, stream_name.clone());
         if dests.is_empty() {
-            return Err((json!({"error": "No station or stream specified."}), 400));
+            return Err(refuse(400, "No station or stream specified."));
         }
         let data = self
             .startgg
             .available_sets(slug)
-            .map_err(|e| (json!({"error": format!("start.gg error: {}", e)}), 502))?;
+            .map_err(|e| refuse(502, format!("start.gg error: {}", e)))?;
         let sets = data
             .get("sets")
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_default();
-        let set_id_s = py_str(set_id);
+        let set_id_s = text(set_id);
         let target = sets
             .iter()
-            .find(|s| py_str(s.get("id").unwrap_or(&Value::Null)) == set_id_s);
+            .find(|s| field(s, "id") == set_id_s);
         let target = match target {
             Some(t) => t,
             None => {
-                return Err((
-                    json!({"error": "Set not found or not available to start."}),
-                    404,
-                ))
+                return Err(refuse(404, "Set not found or not available to start."))
             }
         };
         reject_preview_set(set_id)?;
@@ -2579,57 +2406,37 @@ impl Hub {
             Some(m) => m,
             None => return,
         };
-        let mut by_id: HashMap<String, Value> = HashMap::new();
-        let ents = rec.get("entrants").cloned().unwrap_or_else(|| json!([]));
-        if let Some(arr) = ents.as_array() {
-            for e in arr {
-                by_id.insert(
-                    py_str(e.get("id").unwrap_or(&Value::Null)),
-                    e.get("name").cloned().unwrap_or(Value::Null),
-                );
-            }
-        }
-        let players = rec
-            .get("set")
-            .and_then(|st| st.get("players"))
-            .cloned()
-            .unwrap_or_else(|| json!([]));
         let mut learned = false;
-        if let Some(parr) = players.as_array() {
-            for p in parr {
-                let gg = p
-                    .get("slot")
-                    .and_then(|v| v.as_i64())
-                    .and_then(|sl| smap.get(&sl))
-                    .and_then(|eid| by_id.get(eid))
-                    .cloned();
-                let name_v = p.get("name").cloned().unwrap_or(Value::Null);
-                let key = matching::norm(&name_v);
-                if let Some(gg_v) = gg {
-                    if truthy(Some(&gg_v)) && !key.is_empty() {
-                        let gg_s = py_str(&gg_v);
-                        if s.tag_map.get(&key) != Some(&gg_s) {
-                            s.tag_map.insert(key, gg_s);
-                            s.learned.insert(py_str(&name_v), gg_v.clone());
-                            learned = true;
-                        }
-                    }
-                }
+        for p in rec["set"]["players"].as_array().into_iter().flatten() {
+            let Some(id) = p["slot"].as_i64().and_then(|slot| smap.get(&slot)) else { continue };
+            let entrant = rec["entrants"]
+                .as_array()
+                .and_then(|es| es.iter().find(|e| field(e, "id") == *id));
+            let Some(gg) = entrant.map(|e| &e["name"]).filter(|n| truthy(*n)) else { continue };
+            if !truthy(&p["name"]) {
+                continue;
+            }
+            // `norm_key`, as every lookup uses: a symbols-only tag (`***`)
+            // has no plain `norm`, and was silently never learned.
+            let (tag, gg_name) = (text(&p["name"]), text(gg));
+            if s.tag_map.get(&matching::norm_key(&tag)) != Some(&gg_name) {
+                s.tag_map.insert(matching::norm_key(&tag), gg_name);
+                s.learned.insert(tag, gg.clone());
+                learned = true;
             }
         }
         if learned {
             if let Some(lp) = &self.learned_path {
                 let body = serde_json::to_string_pretty(&Value::Object(s.learned.clone()))
                     .unwrap_or_else(|_| "{}".to_string());
-                let tmp = format!("{lp}.tmp");
-                if let Err(e) = fs::write(&tmp, body).and_then(|_| fs::rename(&tmp, lp)) {
+                if let Err(e) = write_atomic(Path::new(lp), &body) {
                     (self.log)(&format!("could not save learned tags: {e}"));
                 }
             }
             let pairs: Vec<String> = s
                 .learned
                 .iter()
-                .map(|(k, v)| format!("{} -> {}", k, py_str(v)))
+                .map(|(k, v)| format!("{} -> {}", k, text(v)))
                 .collect();
             (self.log)(&format!("learned tag mapping: {}", pairs.join(", ")));
         }
@@ -2637,38 +2444,31 @@ impl Hub {
 
     /// Flip which in-game player maps to which start.gg entrant, re-push the
     /// corrected live score, and remember the pairing for future sets.
-    pub fn do_swap(&self, slug: &str, station: i64, set_id: &Value) -> Result<Value, (Value, u16)> {
+    pub fn do_swap(&self, slug: &str, station: i64, set_id: &Value) -> Result<Value, Refusal> {
         let key = sid(station, set_id);
         let (rec, tag_map) = {
             let mut s = self.state.lock().unwrap();
             let mut rec = match set_bucket(&mut s, slug).get(&key).cloned() {
                 Some(r) => r,
-                None => return Err((json!({"error": "Set not found."}), 404)),
+                None => return Err(refuse(404, "Set not found.")),
             };
-            let now_swapped = !truthy(rec.get("swap"));
-            rec["swap"] = json!(now_swapped);
-            // The stored display mapping must flip WITH the flag — the report
-            // path computes its mapping fresh (and honors swap), but the
-            // console renders this stored view, and leaving it stale showed
-            // the backwards pairing as if the swap never happened.
-            {
-                let summary = rec.get("set").cloned().unwrap_or_else(|| json!({}));
-                rec["slotEntrants"] =
-                    slot_entrants(&summary, rec.get("entrants"), &s.tag_map, now_swapped);
-            }
-            if truthy(rec.get("candidateWinnerEntrantId")) {
-                let ents = rec.get("entrants").cloned().unwrap_or_else(|| json!([]));
-                if let Some(arr) = ents.as_array().filter(|a| a.len() == 2) {
-                    let cand_s = py_str(&rec["candidateWinnerEntrantId"]);
-                    if let Some(other) = arr
-                        .iter()
-                        .find(|e| py_str(e.get("id").unwrap_or(&Value::Null)) != cand_s)
-                    {
-                        rec["candidateWinnerEntrantId"] =
-                            other.get("id").cloned().unwrap_or(Value::Null);
-                    }
-                }
-            }
+            let Some(map) = matching::map_slots_to_entrants(&rec, None, Some(&s.tag_map)) else {
+                return Err(refuse(409, "Nothing to switch: this set isn't matched to two start.gg players."));
+            };
+            // Stored as who IS who, not as "the guess is backwards": the
+            // guess itself improves once the correction is learned below, and
+            // flipping a right guess would undo the switch.
+            let slots: Vec<i64> = map.keys().copied().collect();
+            rec["pairing"] = json!([
+                {"slot": slots[0], "entrantId": map[&slots[1]]},
+                {"slot": slots[1], "entrantId": map[&slots[0]]},
+            ]);
+            rec["swap"] = json!(!truthy(rec.get("swap")));
+            // Switching says who is who, not that the result is right, so a
+            // finished set that was waiting for the operator still is.
+            let confidence = rec["confidence"].clone();
+            resolve_players(&mut rec, &s.tag_map);
+            rec["confidence"] = confidence;
             self.learn_aliases(&mut s, &rec);
             set_bucket(&mut s, slug).insert(key.clone(), rec.clone());
             self.touch(&mut s);
@@ -2682,28 +2482,15 @@ impl Hub {
         {
             // Python: try ... except StartggError -> log('swap re-push failed').
             let attempt = (|| -> Result<bool, StartggError> {
-                if let Some(slot_map) = matching::map_slots_to_entrants(&rec, None, Some(&tag_map))
-                {
-                    let cmap = char_map_of(&self.startgg.character_map(slug)?);
-                    let games_v = rec
-                        .get("set")
-                        .and_then(|st| st.get("games"))
-                        .cloned()
-                        .unwrap_or_else(|| json!([]));
-                    let gd: Vec<Value> = matching::game_data_from_games(&games_v, &slot_map, &cmap)
-                        .as_array()
-                        .cloned()
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter(|g| truthy(g.get("winnerId")))
-                        .collect();
-                    if !gd.is_empty() {
-                        self.startgg
-                            .update_live(&rec["matchedStartggSetId"], &Value::Array(gd))?;
-                        return Ok(true);
-                    }
+                let Some(slot_map) = matching::map_slots_to_entrants(&rec, None, Some(&tag_map)) else {
+                    return Ok(false);
+                };
+                let games = self.decided_games(slug, &rec, &slot_map)?;
+                if games.is_empty() {
+                    return Ok(false);
                 }
-                Ok(false)
+                self.startgg.update_live(&rec["matchedStartggSetId"], &Value::Array(games))?;
+                Ok(true)
             })();
             match attempt {
                 Ok(v) => repushed = v,
@@ -2719,18 +2506,18 @@ impl Hub {
         slug: &str,
         station: i64,
         set_id: &Value,
-    ) -> Result<Value, (Value, u16)> {
+    ) -> Result<Value, Refusal> {
         {
             let mut s = self.state.lock().unwrap();
             let removed = set_bucket(&mut s, slug).remove(&sid(station, set_id));
             if removed.is_none() {
-                return Err((json!({"error": "Set not found."}), 404));
+                return Err(refuse(404, "Set not found."));
             }
             self.touch(&mut s);
         }
         (self.log)(&format!(
             "deleted set {} (station {})",
-            py_str(set_id),
+            text(set_id),
             station
         ));
         Ok(json!({"ok": true}))
@@ -2824,7 +2611,7 @@ fn respond(req: tiny_http::Request, obj: Value, code: u16) {
 fn route_get(hub: &Hub, url: &str) -> (Value, u16) {
     let (path, query) = url.split_once('?').unwrap_or((url, ""));
     if !path.starts_with(PREFIX) {
-        return (json!({"error": "Not found."}), 404);
+        return refuse(404, "Not found.");
     }
     let op = &path[PREFIX.len()..];
     let slug = query_param(query, "slug");
@@ -2832,7 +2619,7 @@ fn route_get(hub: &Hub, url: &str) -> (Value, u16) {
         "version" => (json!({"v": hub.version()}), 200),
         "event" => {
             if slug.is_empty() {
-                (json!({"error": "Expected an event slug."}), 400)
+                refuse(400, "Expected an event slug.")
             } else {
                 (hub.event_view(&slug), 200)
             }
@@ -2858,13 +2645,13 @@ fn route_get(hub: &Hub, url: &str) -> (Value, u16) {
             }),
             200,
         ),
-        _ => (json!({"error": "Unknown operation."}), 404),
+        _ => refuse(404, "Unknown operation."),
     }
 }
 
 fn route_post(hub: &Hub, req: &mut tiny_http::Request, url: &str) -> (Value, u16) {
     if !url.starts_with(PREFIX) {
-        return (json!({"error": "Not found."}), 404);
+        return refuse(404, "Not found.");
     }
     let op = url[PREFIX.len()..]
         .split('?')
@@ -2873,40 +2660,40 @@ fn route_post(hub: &Hub, req: &mut tiny_http::Request, url: &str) -> (Value, u16
         .to_string();
     let mut raw = Vec::new();
     if req.as_reader().read_to_end(&mut raw).is_err() {
-        return (json!({"error": "Expected a JSON body."}), 400);
+        return refuse(400, "Expected a JSON body.");
     }
     let body: Value = if raw.is_empty() {
         json!({})
     } else {
         match serde_json::from_slice(&raw) {
             Ok(v) => v,
-            Err(_) => return (json!({"error": "Expected a JSON body."}), 400),
+            Err(_) => return refuse(400, "Expected a JSON body."),
         }
     };
     if !body.is_object() {
-        return (json!({"error": "Expected a JSON object."}), 400);
+        return refuse(400, "Expected a JSON object.");
     }
 
     let slug = match body.get("slug") {
-        Some(v) if truthy(Some(v)) => py_str(v).trim().to_string(),
+        Some(v) if truthy(v) => text(v).trim().to_string(),
         _ => String::new(),
     };
     if slug.is_empty() {
-        return (json!({"error": "Bad or missing event slug."}), 400);
+        return refuse(400, "Bad or missing event slug.");
     }
-    let station = py_int(body.get("station"));
+    let station = int(body.get("station"));
     if station.is_none()
         && matches!(
             op.as_str(),
             "current" | "live" | "ingest" | "report" | "swap" | "delete"
         )
     {
-        return (json!({"error": "Bad or missing station."}), 400);
+        return refuse(400, "Bad or missing station.");
     }
     let station = station.unwrap_or(0);
 
     let null = Value::Null;
-    let dispatch = || -> Option<Result<Value, (Value, u16)>> {
+    let dispatch = || -> Option<Result<Value, Refusal>> {
         match op.as_str() {
             "current" => Some(hub.handle_current_from(
                 &slug,
@@ -2930,12 +2717,12 @@ fn route_post(hub: &Hub, req: &mut tiny_http::Request, url: &str) -> (Value, u16
     match catch_unwind(AssertUnwindSafe(dispatch)) {
         Ok(Some(Ok(v))) => (v, 200),
         Ok(Some(Err((v, c)))) => (v, c),
-        Ok(None) => (json!({"error": "Unknown operation."}), 404),
+        Ok(None) => refuse(404, "Unknown operation."),
         Err(p) => {
             // never kill the server
             let msg = panic_message(&*p);
             hub.log(&format!("hub error on /{op}: {msg}"));
-            (json!({"error": format!("Hub error: {}", msg)}), 500)
+            refuse(500, format!("Hub error: {}", msg))
         }
     }
 }
@@ -2947,7 +2734,7 @@ fn handle_request(hub: &Hub, mut req: tiny_http::Request) {
         tiny_http::Method::Get => route_get(hub, &url),
         tiny_http::Method::Post => route_post(hub, &mut req, &url),
         // BaseHTTPRequestHandler answers 501 for unimplemented methods.
-        _ => (json!({"error": "Unsupported method."}), 501),
+        _ => refuse(501, "Unsupported method."),
     };
     respond(req, obj, code);
 }
@@ -3078,6 +2865,12 @@ mod tests {
 
     const SLUG: &str = "tournament/the-hangout-4-1/event/rivals-of-aether-ii-singles";
 
+    fn slots(summary: &Value, entrants: &Value, tag_map: &HashMap<String, String>) -> Value {
+        let mut rec = json!({"set": summary, "entrants": entrants});
+        resolve_players(&mut rec, tag_map);
+        rec["slotEntrants"].clone()
+    }
+
     /// A set still being played resolves its slot to entrant pairing.
     ///
     /// This is the case the console could not derive for itself: with no set
@@ -3096,7 +2889,7 @@ mod tests {
         let entrants = json!([{"id": "E3", "name": "Brujita"}, {"id": "E1", "name": "jugeeya"}]);
         let tag_map = matching::build_tag_map(Some(&json!({"JUGZ!": "jugeeya"})));
 
-        let got = slot_entrants(&summary, Some(&entrants), &tag_map, false);
+        let got = slots(&summary, &entrants, &tag_map);
         assert_eq!(
             got,
             json!([
@@ -3113,9 +2906,9 @@ mod tests {
     fn slot_entrants_are_null_without_entrants() {
         let summary = json!({"players": [{"slot": 0, "name": "A"}, {"slot": 1, "name": "B"}]});
         let tag_map = HashMap::new();
-        assert_eq!(slot_entrants(&summary, None, &tag_map, false), Value::Null);
+        assert_eq!(slots(&summary, &Value::Null, &tag_map), Value::Null);
         assert_eq!(
-            slot_entrants(&summary, Some(&json!([])), &tag_map, false),
+            slots(&summary, &json!([]), &tag_map),
             Value::Null
         );
     }
@@ -3331,7 +3124,7 @@ mod tests {
             self.set_state_overrides
                 .lock()
                 .unwrap()
-                .insert(py_str(set_id), v);
+                .insert(text(set_id), v);
         }
 
         fn pushes(&self) -> Vec<(Value, Value)> {
@@ -3493,7 +3286,7 @@ mod tests {
                 .unwrap_or(Value::Null))
         }
         fn set_state(&self, set_id: &Value) -> Result<Value, StartggError> {
-            let key = py_str(set_id);
+            let key = text(set_id);
             if let Some(v) = self.0.set_state_overrides.lock().unwrap().get(&key) {
                 return Ok(v.clone());
             }
@@ -3564,7 +3357,7 @@ mod tests {
                 .set_state_overrides
                 .lock()
                 .unwrap()
-                .remove(&py_str(set_id));
+                .remove(&text(set_id));
             *self.0.set_state_override.lock().unwrap() = Value::Null;
             Ok(())
         }
@@ -3699,7 +3492,7 @@ mod tests {
             rec["status"]
         );
         assert_eq!(
-            py_str(&rec["candidateWinnerEntrantId"]),
+            text(&rec["candidateWinnerEntrantId"]),
             "24186345",
             "candidate winner resolved to jugeeya via players.json"
         );
@@ -3724,7 +3517,7 @@ mod tests {
         let res = h.do_swap(SLUG, 1, &set_id).unwrap();
         assert_eq!(res["swap"], json!(true), "swap toggles the mapping");
         assert_eq!(
-            py_str(&h.get_set(SLUG, 1, &set_id).unwrap()["candidateWinnerEntrantId"]),
+            text(&h.get_set(SLUG, 1, &set_id).unwrap()["candidateWinnerEntrantId"]),
             "24186347",
             "swap flips the candidate winner to Kimchi"
         );
@@ -4642,6 +4435,146 @@ mod tests {
         let _ = fs::remove_dir_all(&workdir);
     }
 
+    /// Switching players mid-set must hold for the rest of that set. The
+    /// switch is also learned as a tag mapping, and applying both used to
+    /// cancel out on the station's next update: the console went back to the
+    /// wrong pairing, and auto-report would have sent the wrong winner.
+    #[test]
+    fn switching_players_mid_set_survives_the_stations_next_update() {
+        let fake = FakeStartgg::new();
+        let mut h = Hub::new(None, Some(tags()), None, None, None, None, None);
+        h.startgg = Box::new(Shared(fake.clone()));
+        h.set_auto_report(on());
+        opened_at_game_1(&h);
+        let st = with(real_set(), &[("mode", json!("LOCAL"))]);
+        h.handle_live(SLUG, 1, &with(st.clone(), &[("complete", json!(false))])).unwrap();
+
+        // JUGZ! (slot 0) is really Kimchi (24186347).
+        let id = json!("20260724_075508");
+        h.do_swap(SLUG, 1, &id).unwrap();
+        let games_winner = |push: &(Value, Value)| push.1[0]["winnerId"].clone();
+        assert_eq!(games_winner(fake.pushes().last().unwrap()), json!("24186347"), "re-push");
+
+        h.handle_live(SLUG, 1, &with(st.clone(), &[("complete", json!(false))])).unwrap();
+        assert_eq!(games_winner(fake.pushes().last().unwrap()), json!("24186347"), "next live push");
+
+        h.handle_ingest(SLUG, 1, &st).unwrap();
+        let rec = h.get_set(SLUG, 1, &id).unwrap();
+        assert_eq!(rec["candidateWinnerEntrantId"], json!(24186347));
+        h.sweep_auto_report(SLUG);
+        assert_eq!(fake.reports()[0].1, json!("24186347"), "auto-report");
+    }
+
+    /// A symbols-only tag has no letters to key on; its correction must be
+    /// learned under the same key the lookups use.
+    #[test]
+    fn a_symbols_only_tag_is_learned() {
+        let fake = FakeStartgg::new();
+        let mut h = Hub::new(None, None, None, None, None, None, None);
+        h.startgg = Box::new(Shared(fake));
+        let mut st = real_set();
+        st["winnerName"] = json!("***");
+        st["players"][0]["name"] = json!("***");
+        opened_at_game_1(&h);
+        h.handle_ingest(SLUG, 1, &st).unwrap();
+        h.do_swap(SLUG, 1, &json!("20260724_075508")).unwrap();
+        assert_eq!(h.tag_map().get("***"), Some(&"Kimchi".to_string()));
+    }
+
+    /// The operator re-reports with another winner and start.gg refuses it.
+    /// The set is "matched" again at that point, and auto-report must not
+    /// send the winner the operator was correcting.
+    #[test]
+    fn a_failed_re_report_is_not_overtaken_by_auto_report() {
+        let (h, fake) = hub_with_ingested_set();
+        h.set_auto_report(on());
+        let id = json!("20260724_075508");
+        h.sweep_auto_report(SLUG);
+        assert_eq!(fake.reports().len(), 1);
+
+        *fake.report_should_fail.lock().unwrap() = true;
+        h.do_rereport(SLUG, 1, &id, &json!(24186347)).unwrap_err();
+        *fake.report_should_fail.lock().unwrap() = false;
+        let tried = fake.reports().len();
+        h.sweep_auto_report(SLUG);
+        // ...nor after the station sends the set again.
+        h.handle_ingest(SLUG, 1, &real_set()).unwrap();
+        h.sweep_auto_report(SLUG);
+        assert_eq!(fake.reports().len(), tried, "left for the operator");
+        h.do_report(SLUG, 1, &id, &json!(24186347)).unwrap();
+    }
+
+    /// Same when the first report itself names someone other than the pick.
+    #[test]
+    fn a_failed_report_against_the_pick_holds_auto_report() {
+        let (h, fake) = hub_with_ingested_set();
+        h.set_auto_report(on());
+        *fake.report_should_fail.lock().unwrap() = true;
+        h.do_report(SLUG, 1, &json!("20260724_075508"), &json!(24186347)).unwrap_err();
+        *fake.report_should_fail.lock().unwrap() = false;
+        let tried = fake.reports().len();
+        h.sweep_auto_report(SLUG);
+        assert_eq!(fake.reports().len(), tried);
+    }
+
+    #[test]
+    fn an_idle_close_reports_only_when_the_best_of_vouches_for_the_score() {
+        let mut rec = bo5_with_score(2, 1);
+        rec["set"]["closedBy"] = json!("idle");
+        rec["startggTotalGames"] = Value::Null;
+        assert_eq!(auto_report_blocker(&rec), Some("closed by the idle timer, best-of unknown"));
+        // The game's own tourney setting stands in for start.gg's best-of.
+        rec["set"]["winsRequired"] = json!(3);
+        assert_eq!(auto_report_blocker(&rec), Some("score doesn't finish the set's best-of"));
+        rec["set"]["winsRequired"] = json!(2);
+        assert_eq!(auto_report_blocker(&rec), None);
+        // start.gg's number wins when it has one.
+        rec["startggTotalGames"] = json!(5);
+        assert_eq!(auto_report_blocker(&rec), Some("score doesn't finish the set's best-of"));
+        // A set the next pair closed is as before.
+        rec["startggTotalGames"] = Value::Null;
+        rec["set"]["winsRequired"] = Value::Null;
+        rec["set"]["closedBy"] = json!("nextSet");
+        assert_eq!(auto_report_blocker(&rec), None);
+    }
+
+    /// Our own report completing on start.gg is not "reported elsewhere".
+    #[test]
+    fn a_set_we_reported_stays_reported() {
+        let (h, fake) = hub_with_ingested_set();
+        let id = json!("20260724_075508");
+        h.do_report(SLUG, 1, &id, &json!(24186345)).unwrap();
+        fake.set_state_will_answer(json!(matching::STARTGG_STATE_COMPLETED));
+        assert_eq!(h.do_report(SLUG, 1, &id, &json!(24186345)).unwrap_err().1, 409);
+        assert_eq!(h.get_set(SLUG, 1, &id).unwrap()["status"], json!("reported"));
+    }
+
+    /// Start Match pressed only after the set was over: the re-check that
+    /// binds it clears "needs Start Match" and shows who is who, and the
+    /// binding still counts as late.
+    #[test]
+    fn a_rebind_refreshes_everything_that_depends_on_the_binding() {
+        let fake = FakeStartgg::new();
+        fake.set_state(6);
+        let mut h = Hub::new(None, Some(tags()), None, None, None, None, None);
+        h.startgg = Box::new(Shared(fake.clone()));
+        opened_at_game_1(&h);
+        h.handle_ingest(SLUG, 1, &real_set()).unwrap();
+        let id = json!("20260724_075508");
+        assert_eq!(h.get_set(SLUG, 1, &id).unwrap()["needsStartMatch"], json!(true));
+        fake.set_state(2);
+        let rec = h.rebind(SLUG, 1, &id).unwrap();
+        assert_eq!(rec["needsStartMatch"], json!(false));
+        assert_eq!(rec["lateBinding"], json!(false), "it was bound at game 1");
+        assert_eq!(rec["slotEntrants"][0]["entrantName"], json!("jugeeya"));
+    }
+
+    #[test]
+    fn operator_messages_have_no_stray_gaps() {
+        let (msg, _) = reject_preview_set(&json!("preview_1_2_3")).unwrap_err();
+        assert!(!msg["error"].as_str().unwrap().contains("  "));
+    }
+
     // ---- tag database precedence: learned > players.json > tag database ---------
     #[test]
     fn tagdb_is_overridden_by_players_json_and_by_learned() {
@@ -5330,7 +5263,7 @@ mod tests {
             rec["matchedStartggSetId"]
         );
         assert!(
-            py_str(&rec["notReportableReason"]).contains("finished before"),
+            text(&rec["notReportableReason"]).contains("finished before"),
             "the operator is told why it sits unmatched  [{}]",
             rec["notReportableReason"]
         );
@@ -5507,7 +5440,7 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
-            .map(|s| py_str(&s["id"]))
+            .map(|s| text(&s["id"]))
             .collect();
         assert_eq!(ids, vec!["S2"], "S1 is decided, only S2 is still on offer");
     }

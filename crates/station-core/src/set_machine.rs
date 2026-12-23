@@ -23,15 +23,15 @@
 //! staleness rule that decides whether a found journal is resumed or
 //! finalized as a completed set.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
 use crate::live_reader::{LiveGame, LiveLog, LiveReader};
-use crate::replay_decode::{BuildStore, DecodeError, DecodedPlayer, DecodedReplay};
+use crate::replay_decode::{read_header, BuildStore, DecodeError, DecodedPlayer, DecodedReplay};
 use crate::stats::{char_from_entity, char_full, iso_of, stamp_of, GameResult, Replay, SidePlayer};
-use crate::{now_sec, stats};
+use crate::{now_sec, stats, write_atomic};
 
 pub type LogFn = Box<dyn Fn(&str) + Send + Sync>;
 pub type OnChangeFn = Box<dyn Fn(&Value) + Send + Sync>;
@@ -77,12 +77,44 @@ impl Tally {
     }
 }
 
+/// Why a set was closed. Written to the set file as `closedBy`: the hub trusts
+/// an idle timeout less than a set the game or the next pair of players ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Close {
+    /// Someone reached the wins the game's own tourney settings ask for.
+    Decided,
+    /// A new set started on this station.
+    NextSet,
+    /// Nobody has played for the idle window.
+    Idle,
+    /// The app closed mid-set; the only close that leaves it incomplete.
+    Shutdown,
+}
+
+impl Close {
+    fn complete(self) -> bool {
+        self != Close::Shutdown
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Close::Decided => "decided",
+            Close::NextSet => "nextSet",
+            Close::Idle => "idle",
+            Close::Shutdown => "shutdown",
+        }
+    }
+}
+
 /// Everything `record_game` changes, captured before a game recorded without
 /// its replay so a late replay can re-record it properly (see
 /// `StatsProducer::backfill`).
 #[derive(Clone)]
 struct MachineState {
     set: Option<OpenSet>,
+    /// Finished sets at the time: recording the game may close one, and
+    /// recording it again would list that set twice.
+    history_len: usize,
     tallies: HashMap<String, Tally>,
     games_recorded: u64,
     last_game_at: Option<std::time::Instant>,
@@ -142,6 +174,18 @@ impl SetMachine {
         })
     }
 
+    /// Finished sets, oldest first, as `snapshot` lists them.
+    pub fn history(&self) -> &[Value] {
+        &self.history
+    }
+
+    /// Carry on from an earlier machine's finished sets (a settings save
+    /// replaces the producer; the sets it finished still happened).
+    pub fn seed_history(&mut self, mut earlier: Vec<Value>) {
+        earlier.append(&mut self.history);
+        self.history = earlier;
+    }
+
     pub fn tallies(&self) -> &HashMap<String, Tally> {
         &self.tallies
     }
@@ -153,6 +197,7 @@ impl SetMachine {
     fn save_state(&self) -> MachineState {
         MachineState {
             set: self.set.clone(),
+            history_len: self.history.len(),
             tallies: self.tallies.clone(),
             games_recorded: self.games_recorded,
             last_game_at: self.last_game_at,
@@ -162,6 +207,7 @@ impl SetMachine {
 
     fn restore_state(&mut self, st: MachineState) {
         self.set = st.set;
+        self.history.truncate(st.history_len);
         self.tallies = st.tallies;
         self.games_recorded = st.games_recorded;
         self.last_game_at = st.last_game_at;
@@ -253,12 +299,8 @@ impl SetMachine {
         } else {
             self.out.join(name)
         };
-        let tmp = path.with_extension("json.tmp");
         let body = serde_json::to_string_pretty(obj).unwrap_or_else(|_| "{}".into());
-        if std::fs::write(&tmp, body)
-            .and_then(|_| std::fs::rename(&tmp, &path))
-            .is_err()
-        {
+        if write_atomic(&path, &body).is_err() {
             (self.log)(&format!("could not write {}", path.display()));
         }
     }
@@ -577,7 +619,7 @@ impl SetMachine {
                     .all(|p| !names.contains(&p["name"].as_str().unwrap_or_default()))
             });
         if open_has_games && (game_num == Some(1) || no_overlap) {
-            self.finalize(true, Some(at));
+            self.finalize(Close::NextSet);
         }
         if self.set.is_none() {
             self.start(end_epoch);
@@ -634,13 +676,18 @@ impl SetMachine {
             })
             .collect();
 
-        let record = json!({
-            "index": set.matches.len() + 1, "startTime": null, "startEpoch": null,
-            "endTime": iso_of(end_epoch), "endEpoch": end_epoch, "durationSeconds": null,
+        // The save says nothing about when a game began; its replay does.
+        let header = replay.and_then(|r| r.header.as_ref());
+        let duration = header.map(|h| h.duration_s.round() as i64);
+        let start_epoch = duration.map(|d| end_epoch - d);
+        let mut record = json!({
+            "index": set.matches.len() + 1,
+            "startTime": start_epoch.map(iso_of), "startEpoch": start_epoch,
+            "endTime": iso_of(end_epoch), "endEpoch": end_epoch, "durationSeconds": duration,
+            "stage": header.and_then(|h| h.stage.as_deref()),
             "playerCount": match_players.len(), "gameNumber": game_num,
             "mode": result.mode, "players": match_players,
         });
-        let mut record = record;
         if opponent_inferred {
             record["opponentInferred"] = json!(true);
         }
@@ -651,7 +698,7 @@ impl SetMachine {
             record["liveRead"] = json!(true);
         }
         if set.first_match_start_iso.is_none() {
-            set.first_match_start_iso = Some(iso_of(end_epoch));
+            set.first_match_start_iso = Some(iso_of(start_epoch.unwrap_or(end_epoch)));
         }
         set.matches.push(record);
         self.games_recorded += 1;
@@ -732,16 +779,18 @@ impl SetMachine {
                 .map(|n| format!("bo{}", 2 * n - 1))
                 .unwrap_or_default();
             (self.log)(&format!("set decided: {w} took it ({format})"));
-            self.finalize(true, Some(end_epoch));
+            self.finalize(Close::Decided);
         }
     }
 
-    pub fn finalize(&mut self, complete: bool, at: Option<i64>) {
+    pub fn finalize(&mut self, by: Close) {
         let Some(set) = self.set.take() else { return };
-        if set.matches.is_empty() {
-            return;
-        }
-        let at = at.unwrap_or_else(now_sec);
+        let Some(last) = set.matches.last() else { return };
+        let complete = by.complete();
+        // The set ended when its last game did, not when that was noticed: a
+        // set closed by the next one starting is only noticed a whole game
+        // later, and an idle one minutes later.
+        let at = last["endEpoch"].as_i64().unwrap_or_else(now_sec);
         let standings = Self::standings(&set);
         // Only a UNIQUE top score names a winner — same rule as `summ`. An
         // idle timeout can finalize a set at 1-1, and `max_by_key` on a tie
@@ -777,7 +826,7 @@ impl SetMachine {
             }
         }
         let report = json!({
-            "setId": set.id, "complete": complete,
+            "setId": set.id, "complete": complete, "closedBy": by.name(),
             "startTime": set.start_iso, "startEpoch": set.start_epoch,
             "firstMatchStartTime": set.first_match_start_iso,
             "endTime": iso_of(at), "endEpoch": at,
@@ -811,7 +860,7 @@ impl SetMachine {
             complete
         ));
         self.history.push(Self::summ(&set, complete));
-        self.write_current(&json!({"state": "idle", "epoch": at}));
+        self.write_current(&json!({"state": "idle", "epoch": now_sec()}));
         self.write_live(&json!({"complete": true}));
         // The set is durable in sets/*.json now; the journal only ever
         // existed to survive a crash before that happened. Remove it so a
@@ -829,7 +878,7 @@ impl SetMachine {
             .is_some_and(|t| t.elapsed().as_secs_f64() > idle_s);
         if self.set.is_some() && idle_elapsed {
             (self.log)("idle timeout - finalizing open set");
-            self.finalize(true, None);
+            self.finalize(Close::Idle);
         }
     }
 
@@ -938,7 +987,7 @@ impl SetMachine {
                     // still the live set" is in question, so they're
                     // finalized as a completed set rather than discarded.
                     // `finalize` also removes the journal file.
-                    self.finalize(true, Some(saved_at_wall));
+                    self.finalize(Close::Idle);
                 }
                 Some(None) => {
                     (self.log)("stale journal's open-set data was corrupt, discarding it");
@@ -1038,6 +1087,9 @@ pub struct StatsProducer {
     pending: Option<PendingGame>,
     /// The latest game recorded without a replay, in case it shows up late.
     unmatched: Option<Unmatched>,
+    /// Replay files already used for a game, so the previous game's can't be
+    /// taken for the next one's.
+    used_replays: HashSet<String>,
     /// Replay schemas, for reading each game's own result out of its replay.
     builds: BuildStore,
     /// Opt-in: results read from the running game (see `live_reader`).
@@ -1071,6 +1123,7 @@ fn live_replay(g: &LiveGame) -> Replay {
         epoch: g.at,
         game: g.players.iter().map(|p| p.games as i64).max().unwrap_or(1),
         players: Vec::new(),
+        header: None,
         decoded: Some(DecodedReplay {
             protocol: LIVE_SOURCE.into(),
             game_version: None,
@@ -1101,7 +1154,7 @@ struct Unmatched {
     at: i64,
     before: MachineState,
     /// `open_set_marker()` right after it was recorded.
-    after: Option<(String, usize)>,
+    after: (String, usize),
     since: std::time::Instant,
 }
 
@@ -1153,6 +1206,7 @@ impl StatsProducer {
             baseline: None,
             pending,
             unmatched: None,
+            used_replays: HashSet::new(),
             builds: BuildStore::new(Some(out_dir.join("replay-builds")), true),
             live: None,
         };
@@ -1205,27 +1259,21 @@ impl StatsProducer {
         crate::save::parse_stats(&bytes).ok()
     }
 
-    /// The replay closest after `epoch` within the window, with its file name.
-    fn newest_replay_near(&self, epoch: i64) -> Option<(Replay, String)> {
-        let mut best: Option<(Replay, String)> = None;
-        let entries = std::fs::read_dir(&self.replays).ok()?;
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let Some(name) = name.to_str() else { continue };
-            if !name.ends_with(".rpl") {
-                continue;
-            }
-            let Some(parsed) = stats::parse_replay_name(name) else {
-                continue;
-            };
-            if (parsed.epoch - epoch).abs() > Self::REPLAY_WINDOW_S {
-                continue;
-            }
-            if best.as_ref().is_none_or(|(b, _)| parsed.epoch > b.epoch) {
-                best = Some((parsed, name.to_string()));
-            }
-        }
-        best
+    /// The unused replay closest to `epoch` within the window, with its file
+    /// name.
+    fn replay_near(&self, epoch: i64) -> Option<(Replay, String)> {
+        std::fs::read_dir(&self.replays)
+            .ok()?
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?;
+                let replay = stats::parse_replay_name(&name)?;
+                Some((replay, name))
+            })
+            .filter(|(r, name)| {
+                (r.epoch - epoch).abs() <= Self::REPLAY_WINDOW_S && !self.used_replays.contains(name)
+            })
+            .min_by_key(|(r, _)| (r.epoch - epoch).abs())
     }
 
     /// Read the replay's own record of the game into `rep`. Err only when
@@ -1234,6 +1282,7 @@ impl StatsProducer {
     fn decode_into(&self, rep: &mut Replay, name: &str) -> Result<(), ()> {
         let path = self.replays.join(name);
         let data = std::fs::read(&path).unwrap_or_default();
+        rep.header = read_header(&data);
         // a real replay's header, cut short: the game is still writing it
         let partial = data.len() >= 12 && data[8..12] == 0x52504C02u32.to_le_bytes();
         match self.builds.decode(&data) {
@@ -1285,12 +1334,13 @@ impl StatsProducer {
             self.machine.record_game(&pending.result, Some(&live_replay(&g)), pending.at);
             return true;
         }
-        if let Some((mut replay, name)) = self.newest_replay_near(pending.at) {
+        if let Some((mut replay, name)) = self.replay_near(pending.at) {
             if self.decode_into(&mut replay, &name).is_err() && !force {
                 return false; // still being written; next poll
             }
             self.machine
                 .record_game(&pending.result, Some(&replay), pending.at);
+            self.used_replays.insert(name);
             return true;
         }
         if force {
@@ -1301,11 +1351,13 @@ impl StatsProducer {
             ));
             let before = self.machine.save_state();
             self.machine.record_game(&pending.result, None, pending.at);
-            self.unmatched = Some(Unmatched {
+            // A game that closed its set is final: the set file is written
+            // and may already be with the hub.
+            self.unmatched = self.machine.open_set_marker().map(|after| Unmatched {
                 result: pending.result.clone(),
                 at: pending.at,
                 before,
-                after: self.machine.open_set_marker(),
+                after,
                 since: std::time::Instant::now(),
             });
             return true;
@@ -1325,17 +1377,15 @@ impl StatsProducer {
         // on `PendingGame::detected_at`.
         let timed_out = pending.detected_at.elapsed()
             > std::time::Duration::from_secs(Self::PENDING_TIMEOUT_S as u64);
-        if !self.try_record_pending(&pending, timed_out) {
+        if self.try_record_pending(&pending, timed_out) {
+            self.write_journal();
+        } else {
             self.pending = Some(pending); // still waiting
         }
-        self.write_journal();
     }
 
-    /// Re-journal the current open set + pending game (if any) after
-    /// anything that could have changed either. Cheap (a small JSON file,
-    /// same atomic tmp+rename as every other output here), so it's simplest
-    /// to call it after every mutation point rather than diff against what
-    /// was last written.
+    /// Re-journal the current open set + pending game (if any). Called where
+    /// either changes, not every poll.
     fn write_journal(&self) {
         let pending = self.pending.as_ref().map(pending_game_to_json);
         self.machine.write_journal(pending.as_ref());
@@ -1352,7 +1402,7 @@ impl StatsProducer {
         if u.since.elapsed() > std::time::Duration::from_secs(Self::BACKFILL_S) {
             return;
         }
-        let Some((mut replay, name)) = self.newest_replay_near(u.at) else {
+        let Some((mut replay, name)) = self.replay_near(u.at) else {
             self.unmatched = Some(u);
             return;
         };
@@ -1360,7 +1410,7 @@ impl StatsProducer {
             self.unmatched = Some(u);
             return;
         }
-        if self.machine.open_set_marker() != u.after {
+        if self.machine.open_set_marker().as_ref() != Some(&u.after) {
             (self.machine.log)(&format!(
                 "late replay for game at {} arrived after the set moved on; left as recorded",
                 u.at
@@ -1370,6 +1420,7 @@ impl StatsProducer {
         (self.machine.log)(&format!("late replay for game at {}: re-recorded with it", u.at));
         self.machine.restore_state(u.before);
         self.machine.record_game(&u.result, Some(&replay), u.at);
+        self.used_replays.insert(name);
         self.write_journal();
     }
 
@@ -1386,8 +1437,7 @@ impl StatsProducer {
         // finalizing now would close the set moments early and split what
         // should be one set into two.
         if self.pending.is_none() {
-            self.machine.idle_check(self.idle_s);
-            self.write_journal();
+            self.machine.idle_check(self.idle_s); // removes the journal itself
         }
 
         let Ok(meta) = std::fs::metadata(&self.save) else {
@@ -1441,13 +1491,14 @@ impl StatsProducer {
             at,
             detected_at: std::time::Instant::now(),
         });
+        self.write_journal();
         // Try to resolve the fresh pending game immediately in case its
         // replay is already sitting on disk (e.g. after a slow poll tick).
         self.resolve_pending();
     }
 
     pub fn shutdown(&mut self) {
-        self.machine.finalize(false, None);
+        self.machine.finalize(Close::Shutdown);
         // `finalize` already removed the journal for the set that just
         // closed; this re-journals anything it doesn't know about - a game
         // still waiting on its replay, which a graceful shutdown does not
@@ -1698,7 +1749,7 @@ mod tests {
         assert_eq!(jz["character"], "Galvan");
         assert_eq!(km["character"], "Zetterburn");
 
-        m.finalize(true, Some(rep2.epoch + 5));
+        m.finalize(Close::NextSet);
         let files: Vec<_> = std::fs::read_dir(dir.join("sets"))
             .unwrap()
             .flatten()
@@ -1961,6 +2012,7 @@ mod tests {
                 crate::stats::ReplayPlayer { name: "Judge".into(), char_code: "Fle".into() },
             ],
             decoded: None,
+            header: None,
         };
         let seen: HashMap<String, u32> =
             [("jugeeya".to_string(), 5), ("Judge".to_string(), 1)].into();
@@ -1989,6 +2041,7 @@ mod tests {
                 crate::stats::ReplayPlayer { name: b.0.into(), char_code: b.1.into() },
             ],
             decoded: None,
+            header: None,
         };
         let res = |winner: (&str, &str), loser: (&str, &str)| {
             let g = snap(&[
@@ -2511,7 +2564,7 @@ mod tests {
             "sanity check: journal exists before finalize"
         );
 
-        m.finalize(true, Some(rep.epoch + 5));
+        m.finalize(Close::NextSet);
         assert!(
             !m.journal_path().is_file(),
             "finalize must remove the journal"
@@ -2596,7 +2649,7 @@ mod tests {
         let names: Vec<&str> = last["players"].as_array().unwrap().iter().map(|p| p["name"].as_str().unwrap()).collect();
         assert!(names.contains(&"ThePeoplesLesbian"), "{names:?}");
 
-        m.finalize(true, None);
+        m.finalize(Close::NextSet);
         let t = m.tallies()["JUGZ!"];
         assert_eq!((t.game_wins, t.game_losses), (1, 2));
         assert_eq!((t.set_wins, t.set_losses), (0, 1));
@@ -2686,6 +2739,113 @@ mod tests {
         p.poll();
         assert_eq!(p.machine.set.as_ref().unwrap().matches.len(), 3);
         assert!(p.unmatched.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn plain(winner: &str, loser: &str) -> GameResult {
+        to_game_result(diff(&Map::new(), &snap(&[
+            (winner, "Cla", "LOCAL", &[("wins", 1.0)]),
+            (loser, "Kra", "LOCAL", &[("losses", 1.0)]),
+        ])))
+        .unwrap()
+    }
+
+    fn pending(result: GameResult) -> PendingGame {
+        PendingGame { result, at: now_sec(), detected_at: std::time::Instant::now() }
+    }
+
+    /// A new pair's first game, forced through without its replay, closes the
+    /// old set; the late replay records that game again and must not list the
+    /// old set a second time.
+    #[test]
+    fn a_late_replay_does_not_duplicate_the_set_it_closed() {
+        let dir = tmp_dir("backfill_dup");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        p.machine.record_game(&plain("A", "B"), None, now_sec() - 300);
+        assert!(p.try_record_pending(&pending(plain("C", "D")), true));
+        assert_eq!(p.machine.history().len(), 1);
+        std::fs::write(replays.join(now_replay_name("C", "Cla", "D", "Kra", 1)), b"").unwrap();
+        p.poll();
+        assert!(p.unmatched.is_none(), "the replay was used");
+        assert_eq!(p.machine.history().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A game that closed its own set is final, late replay or not: the set
+    /// file is written and may already be with the hub.
+    #[test]
+    fn a_late_replay_leaves_a_decided_set_alone() {
+        let dir = tmp_dir("backfill_decided");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        p.machine.record_game(&plain("A", "B"), None, now_sec() - 300);
+        p.machine.set.as_mut().unwrap().wins_required = Some(2);
+        assert!(p.try_record_pending(&pending(plain("A", "B")), true));
+        assert!(!p.machine.has_open_set(), "2-0 in a best of 3");
+        std::fs::write(replays.join(now_replay_name("A", "Cla", "B", "Kra", 2)), b"").unwrap();
+        p.poll();
+        assert_eq!(p.machine.history().len(), 1);
+        assert_eq!(p.machine.games_recorded(), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The closest replay is the game's, not the newest one in the window;
+    /// and one game's replay is never used for the next.
+    #[test]
+    fn a_game_takes_the_closest_replay_no_other_game_used() {
+        let dir = tmp_dir("closest_replay");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        let at = parse_replay_name("2026-12-11_12-04-47-427-A(Cla)-B(Kra)-Game1.rpl").unwrap().epoch;
+        for t in ["12-04-45", "12-05-20"] {
+            std::fs::write(replays.join(format!("2026-12-11_{t}-000-A(Cla)-B(Kra)-Game1.rpl")), b"").unwrap();
+        }
+        let (r, name) = p.replay_near(at).unwrap();
+        assert_eq!(r.epoch, at - 2);
+        p.used_replays.insert(name);
+        assert_eq!(p.replay_near(at).unwrap().0.epoch, at + 33);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Idle polls leave the disk alone.
+    #[test]
+    fn polling_does_not_rewrite_the_journal() {
+        let dir = tmp_dir("journal_quiet");
+        let replays = dir.join("replays");
+        std::fs::create_dir_all(&replays).unwrap();
+        let mut p = producer(&dir, &replays, 420.0);
+        p.machine.record_game(&plain("A", "B"), None, now_sec());
+        p.write_journal();
+        let journal = p.machine.journal_path();
+        std::fs::write(&journal, "untouched").unwrap();
+        p.poll();
+        assert_eq!(std::fs::read_to_string(&journal).unwrap(), "untouched");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The replay's header dates each game's start; the set ends when its
+    /// last game did, however late that was noticed.
+    #[test]
+    fn a_set_file_carries_real_game_times() {
+        let dir = tmp_dir("game_times");
+        let mut m = SetMachine::new(&dir, Box::new(|_| {}), None).unwrap();
+        let mut r = parse_replay_name("2026-12-11_12-04-47-427-A(Cla)-B(Kra)-Game1.rpl").unwrap();
+        r.header = Some(crate::replay_decode::ReplayHeader { duration_s: 173.8, stage: Some("Hodojo".into()) });
+        m.record_game(&plain("A", "B"), Some(&r), r.epoch + 9);
+        m.finalize(Close::Idle);
+        let f = std::fs::read_dir(dir.join("sets")).unwrap().next().unwrap().unwrap().path();
+        let set: Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+        let g = &set["matches"][0];
+        assert_eq!(g["startEpoch"], json!(r.epoch - 174));
+        assert_eq!(g["durationSeconds"], json!(174));
+        assert_eq!(g["stage"], json!("Hodojo"));
+        assert_eq!(set["endEpoch"], json!(r.epoch));
+        assert_eq!(set["firstMatchStartTime"], json!(iso_of(r.epoch - 174)));
+        assert_eq!((&set["complete"], &set["closedBy"]), (&json!(true), &json!("idle")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -30,6 +30,8 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{json, Value};
 
+use crate::value::{int, text, truthy};
+
 /// start.gg Set.state:
 ///   1 = created (seeded, not called)   2 = ongoing — the TO pressed "Start Match"
 ///   3 = completed                      6 = called to a station, still not started
@@ -43,56 +45,13 @@ pub const STARTGG_STATE_ONGOING: i64 = 2;
 /// "awaiting report", start.gg's is the version of events that happened).
 pub const STARTGG_STATE_COMPLETED: i64 = 3;
 
-/// Python truthiness for a JSON value (`None`/`False`/`0`/`""`/`[]`/`{}` are falsy).
-fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().map(|f| f != 0.0).unwrap_or(true),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    }
-}
-
-fn truthy_opt(v: Option<&Value>) -> bool {
-    v.is_some_and(truthy)
-}
-
-/// Python `str()` over a JSON value: strings pass through unquoted, numbers
-/// render as written, `null`/`true`/`false` render the Python way.
-fn py_str(v: &Value) -> String {
-    match v {
-        Value::Null => "None".to_string(),
-        Value::Bool(true) => "True".to_string(),
-        Value::Bool(false) => "False".to_string(),
-        Value::Number(n) => n.to_string(),
-        Value::String(s) => s.clone(),
-        other => other.to_string(),
-    }
-}
-
-/// Python `int()` over a JSON value; `None` where the original raised
-/// TypeError/ValueError (missing/null, unparsable string, non-scalar).
-fn py_int(v: Option<&Value>) -> Option<i64> {
-    match v? {
-        Value::Bool(b) => Some(*b as i64),
-        Value::Number(n) => n.as_i64().or_else(|| n.as_f64().map(|f| f.trunc() as i64)),
-        Value::String(s) => s.trim().parse::<i64>().ok(),
-        _ => None,
-    }
-}
-
 /// True once the TO has actually started this set on start.gg.
 pub fn set_started(startgg_set: Option<&Value>) -> bool {
     let sg = match startgg_set {
         Some(v) if truthy(v) => v,
         _ => return false,
     };
-    match py_int(sg.get("state")) {
-        Some(state) => state == STARTGG_STATE_ONGOING,
-        None => false,
-    }
+    int(sg.get("state")) == Some(STARTGG_STATE_ONGOING)
 }
 
 /// Lowercase, strip everything that isn't a letter or digit.
@@ -100,7 +59,7 @@ pub fn norm(s: &Value) -> String {
     if s.is_null() {
         return String::new();
     }
-    norm_str(&py_str(s))
+    norm_str(&text(s))
 }
 
 fn norm_str(s: &str) -> String {
@@ -153,7 +112,7 @@ fn is_abbreviation(tag: &str, name: &str) -> bool {
 /// sponsor prefix ("TEAM | Tag"), so match the full name and the bare tag.
 pub fn entrant_names(e: &Value) -> Vec<String> {
     let full = match e.get("name") {
-        Some(n) if truthy(n) => py_str(n),
+        Some(n) if truthy(n) => text(n),
         _ => String::new(),
     };
     if full.contains('|') {
@@ -197,20 +156,20 @@ pub fn player_aliases(p: Option<&Value>, tag_map: Option<&HashMap<String, String
         Some(v) if truthy(v) => v,
         _ => return out,
     };
-    if truthy_opt(p.get("sgg")) {
-        out.push(py_str(p.get("sgg").unwrap()));
+    if truthy(p.get("sgg")) {
+        out.push(text(p.get("sgg").unwrap()));
     }
     if let Some(tm) = tag_map {
-        if let Some(name) = p.get("name").filter(|v| truthy(v)) {
-            if let Some(via) = tm.get(&norm_key(&py_str(name))) {
+        if let Some(name) = p.get("name").filter(|v| truthy(*v)) {
+            if let Some(via) = tm.get(&norm_key(&text(name))) {
                 if !via.is_empty() {
                     out.push(via.clone());
                 }
             }
         }
     }
-    if truthy_opt(p.get("name")) {
-        out.push(py_str(p.get("name").unwrap()));
+    if truthy(p.get("name")) {
+        out.push(text(p.get("name").unwrap()));
     }
     out
 }
@@ -297,7 +256,7 @@ pub fn match_winner(
         Some(a) if !a.is_empty() => a,
         _ => return none,
     };
-    if !truthy(st) || !truthy_opt(st.get("winnerName")) {
+    if !truthy(st) || !truthy(st.get("winnerName")) {
         return none;
     }
     let winner_name = st.get("winnerName").unwrap();
@@ -431,8 +390,8 @@ pub fn derive_games(st: &Value) -> Value {
             let slot_key = slot.to_string();
             let w = p
                 .get("wins")
-                .filter(|v| truthy(v))
-                .map(|v| py_int(Some(v)).unwrap_or(0))
+                .filter(|v| truthy(*v))
+                .map(|v| int(v).unwrap_or(0))
                 .unwrap_or(0);
             if w > *prev_wins.get(&slot_key).unwrap_or(&0) {
                 winner_slot = slot;
@@ -491,7 +450,8 @@ pub fn summarize_set(st: &Value) -> Value {
     let g = |k: &str| st.get(k).cloned().unwrap_or(Value::Null);
     json!({
         "setId": g("setId"),
-        "complete": truthy_opt(st.get("complete")),
+        "complete": truthy(st.get("complete")),
+        "closedBy": g("closedBy"),
         "startEpoch": g("startEpoch"),
         "endEpoch": g("endEpoch"),
         "durationSeconds": g("durationSeconds"),
@@ -509,9 +469,9 @@ pub fn summarize_set(st: &Value) -> Value {
 ///
 /// - Finalizing (`winner_entrant_id` given): anchor the winner's slot to the
 ///   chosen entrant and the other slot to the other entrant — unambiguous.
-/// - Live (`winner_entrant_id` `None`): match by name, exact aliases first, then
-///   fuzzy, then pair leftovers by order. Never refuses to map: a swapped
-///   guess is one console click to fix, an absent live score isn't fixable.
+/// - Live (`winner_entrant_id` `None`): the operator's own pairing, else
+///   whichever way round the names fit better. Never refuses to map: a
+///   backwards guess is one console click to fix, an absent live score isn't.
 ///
 /// Keys are `i64` slots: the station always reports integer slots (0/1), and
 /// the Python original keyed its dict by the raw slot value, so integer keys
@@ -547,99 +507,80 @@ pub fn map_slots_to_entrants(
         .collect();
 
     if let Some(wid) = winner_entrant_id {
-        let wid_s = py_str(wid);
+        let wid_s = text(wid);
         let winner_slot = st.get("winnerSlot").and_then(|v| v.as_i64());
         let other = entrants
             .iter()
-            .find(|e| py_str(e.get("id").unwrap_or(&Value::Null)) != wid_s);
+            .find(|e| text(e.get("id").unwrap_or(&Value::Null)) != wid_s);
         let other_slot =
             winner_slot.and_then(|ws| slots.iter().flatten().copied().find(|&s| s != ws));
         let (winner_slot, other, other_slot) = (winner_slot?, other?, other_slot?);
         let mut out = HashMap::new();
         out.insert(winner_slot, wid_s);
-        out.insert(other_slot, py_str(other.get("id").unwrap_or(&Value::Null)));
+        out.insert(other_slot, text(other.get("id").unwrap_or(&Value::Null)));
         return Some(out);
     }
 
-    let id_key = |e: &Value| e.get("id").cloned().unwrap_or(Value::Null).to_string();
-    let mut mapping: HashMap<i64, String> = HashMap::new();
-    let mut used: HashSet<String> = HashSet::new();
-    for exact in [true, false] {
-        for p in players {
-            let slot = match p.get("slot").and_then(|v| v.as_i64()) {
-                Some(s) => s,
-                None => continue,
-            };
-            if mapping.contains_key(&slot) {
-                continue;
-            }
+    let (s0, s1) = (slots[0]?, slots[1]?);
+    let ids = [id_text(&entrants[0]), id_text(&entrants[1])];
+    // The operator said who is who: nothing here gets to guess otherwise.
+    if let Some(pairing) = operator_pairing(rec, &ids) {
+        return Some(pairing);
+    }
+    // Score the two ways round and take the better one. An exact name counts
+    // for more than any number of partial ones; a tie keeps start.gg's order.
+    let hits: Vec<[u8; 2]> = players
+        .iter()
+        .map(|p| {
             let aliases = norm_aliases(Some(p), tag_map);
-            if aliases.is_empty() {
-                continue;
-            }
-            let mut hit: Option<&Value> = None;
-            for e in entrants {
-                if used.contains(&id_key(e)) {
-                    continue;
-                }
-                for n in entrant_names(e) {
-                    let nn = norm_key(&n);
-                    if nn.is_empty() {
-                        continue;
-                    }
-                    let ok = if exact {
-                        aliases.iter().any(|a| a == &nn)
-                    } else {
-                        aliases
-                            .iter()
-                            .any(|a| nn.contains(a.as_str()) || a.contains(&nn))
-                    };
-                    if ok {
-                        hit = Some(e);
-                        break;
-                    }
-                }
-                if hit.is_some() {
-                    break;
-                }
-            }
-            if let Some(e) = hit {
-                mapping.insert(slot, py_str(e.get("id").unwrap_or(&Value::Null)));
-                used.insert(id_key(e));
-            }
-        }
-    }
+            [0, 1].map(|i| match hit_for(&aliases, &entrants[i]) {
+                Hit::None => 0,
+                Hit::Partial => 1,
+                Hit::Exact => 3,
+            })
+        })
+        .collect();
+    let crossed = hits[0][1] + hits[1][0] > hits[0][0] + hits[1][1];
+    let [a, b] = ids;
+    let (a, b) = if crossed { (b, a) } else { (a, b) };
+    Some(HashMap::from([(s0, a), (s1, b)]))
+}
 
-    let open_slots: Vec<i64> = slots
+fn id_text(entrant: &Value) -> String {
+    text(entrant.get("id").unwrap_or(&Value::Null))
+}
+
+/// The slot -> entrant pairing the operator set with Switch players (`pairing`
+/// on the record: `[{slot, entrantId}]`), as long as it still names exactly
+/// this set's two entrants.
+fn operator_pairing(rec: &Value, ids: &[String; 2]) -> Option<HashMap<i64, String>> {
+    let map: HashMap<i64, String> = rec
+        .get("pairing")?
+        .as_array()?
         .iter()
-        .flatten()
-        .copied()
-        .filter(|s| !mapping.contains_key(s))
+        .filter_map(|r| Some((int(r.get("slot"))?, text(r.get("entrantId")?))))
         .collect();
-    let open_entrants: Vec<&Value> = entrants
-        .iter()
-        .filter(|e| !used.contains(&id_key(e)))
-        .collect();
-    for (i, s) in open_slots.iter().enumerate() {
-        if i < open_entrants.len() {
-            mapping.insert(
-                *s,
-                py_str(open_entrants[i].get("id").unwrap_or(&Value::Null)),
-            );
+    let named: HashSet<&String> = map.values().collect();
+    (map.len() == 2 && named == ids.iter().collect()).then_some(map)
+}
+
+/// Who won, as a start.gg entrant: the operator's pairing when there is one,
+/// otherwise the best guess from the names (see [`match_winner`]).
+pub fn winner_of(rec: &Value, tag_map: &HashMap<String, String>) -> WinnerMatch {
+    let entrants = rec.get("entrants").and_then(|v| v.as_array());
+    if let Some([a, b]) = entrants.map(Vec::as_slice) {
+        if let Some(pairing) = operator_pairing(rec, &[id_text(a), id_text(b)]) {
+            let won = int(rec.pointer("/set/winnerSlot")).and_then(|s| pairing.get(&s));
+            return WinnerMatch {
+                candidate_winner_entrant_id: [a, b]
+                    .into_iter()
+                    .find(|e| Some(&id_text(e)) == won)
+                    .and_then(id_of),
+                confidence: if won.is_some() { "high" } else { "none" },
+            };
         }
     }
-    if mapping.len() != 2 {
-        return None;
-    }
-    // The operator said the station guessed identities backwards -> invert.
-    if truthy_opt(rec.get("swap")) {
-        let (a, b) = (slots[0]?, slots[1]?);
-        if let (Some(va), Some(vb)) = (mapping.get(&a).cloned(), mapping.get(&b).cloned()) {
-            mapping.insert(a, vb);
-            mapping.insert(b, va);
-        }
-    }
-    Some(mapping)
+    match_winner(&rec["set"], rec.get("entrants"), Some(tag_map))
 }
 
 /// Character id lookup: exact normalized name, else a unique prefix match —
@@ -879,6 +820,8 @@ mod tests {
     #[test]
     fn norm_strips_punctuation() {
         assert_eq!(norm(&json!("JUGZ!")), "jugz", "norm strips punctuation");
+        assert_eq!(norm(&json!("Mr. Game & Watch 2")), "mrgamewatch2");
+        assert_eq!(norm(&Value::Null), "");
     }
 
     #[test]
@@ -973,17 +916,40 @@ mod tests {
         );
     }
 
+    /// Switch players: the operator's pairing beats names that match exactly
+    /// the other way, for the live mapping and for who won.
     #[test]
-    fn swap_inverts_the_mapping() {
+    fn the_operators_pairing_beats_the_names() {
         let mut rec = json!({"entrants": entrants(), "set": summarize_set(&real_set())});
-        rec["swap"] = json!(true);
+        assert_eq!(winner_of(&rec, &tags()).candidate_winner_entrant_id, Some(json!(24186345)));
+        rec["pairing"] = json!([
+            {"slot": 0, "entrantId": "24186347"}, {"slot": 1, "entrantId": "24186345"},
+        ]);
         assert_eq!(
             map_slots_to_entrants(&rec, None, Some(&tags())),
-            Some(HashMap::from([
-                (0, "24186347".to_string()),
-                (1, "24186345".to_string())
-            ])),
-            "swap inverts the mapping"
+            Some(HashMap::from([(0, "24186347".to_string()), (1, "24186345".to_string())])),
+        );
+        let won = winner_of(&rec, &tags());
+        assert_eq!(won.candidate_winner_entrant_id, Some(json!(24186347)), "id kept as start.gg sent it");
+        assert_eq!(won.confidence, "high");
+
+        // A pairing for other entrants (the set was re-bound) says nothing.
+        rec["pairing"][0]["entrantId"] = json!("999");
+        assert_eq!(map_slots_to_entrants(&rec, None, Some(&tags())), Some(live_map()));
+        assert_eq!(winner_of(&rec, &tags()).candidate_winner_entrant_id, Some(json!(24186345)));
+    }
+
+    /// One player's name loosely fits both entrants, the other's fits one
+    /// exactly: the exact one decides, whichever slot it is in.
+    #[test]
+    fn a_loose_name_cannot_take_the_other_players_entrant() {
+        let rec = json!({
+            "entrants": [{"id": 1, "name": "Maximus"}, {"id": 2, "name": "Max"}],
+            "set": {"players": [{"slot": 0, "name": "Ma"}, {"slot": 1, "name": "Maximus"}]},
+        });
+        assert_eq!(
+            map_slots_to_entrants(&rec, None, None),
+            Some(HashMap::from([(0, "2".to_string()), (1, "1".to_string())])),
         );
     }
 

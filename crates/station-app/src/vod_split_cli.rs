@@ -241,9 +241,9 @@ fn run() -> Result<(), String> {
     // Refine journaled sets against the footage.
     let mut notes: Vec<String> = vec![String::new(); pairs.len()];
     if a.refine {
-        let game_ends = set_files::load_game_ends(&dir);
-        let ends_of = |s: &sets::SetInfo| -> Option<&Vec<i64>> {
-            if s.precise { game_ends.get(&(s.started_at, s.completed_at)) } else { None }
+        let game_ends = set_files::game_ends_by_window(&local);
+        let ends_of = |s: &sets::SetInfo| -> Option<&[i64]> {
+            if s.precise { game_ends.get(&(s.started_at, s.completed_at)).copied() } else { None }
         };
         let last_ends: Vec<i64> = pairs.iter().filter_map(|(s, _)| ends_of(s).map(|g| *g.last().unwrap())).collect();
         let mut prev_end: Option<f64> = None; // refined end of the previous clip on this VOD

@@ -984,6 +984,7 @@ pub fn apply_seed(app: &mut App, seed: Seed) -> Task<Message> {
                 set_id: format!("seed-{i}"),
                 start_epoch: 1,
                 end_epoch: 2,
+                game_ends: Vec::new(),
                 characters: Vec::new(),
             })
             .collect();
@@ -1617,6 +1618,7 @@ mod tests {
             set_id: "20260101_010101".into(),
             start_epoch: 1_000_150,
             end_epoch: 1_000_350,
+            game_ends: Vec::new(),
             characters: vec!["Fleet".into(), "Zetter".into()],
         }];
         st.apply_local_times();
@@ -1634,6 +1636,7 @@ mod tests {
             set_id: "20260101_010101".into(),
             start_epoch: 1_000_150,
             end_epoch: 1_000_350,
+            game_ends: Vec::new(),
             characters: Vec::new(),
         }];
         st.hub_links.insert("20260101_010101".into(), "111".into());

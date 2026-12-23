@@ -1,21 +1,18 @@
 //! Operator-mode wiring: builds the LAN hub + HTTP server from config and
-//! exposes the pieces the engine loop and the operator commands need.
+//! exposes the pieces the engine loop needs.
 //!
-//! Mirrors the Python widget's `_build_hub` / `on_report` / `on_swap` /
-//! `on_delete`: `players.json` (hand-written save-tag -> start.gg-tag
+//! `players.json` (hand-written save-tag -> start.gg-tag
 //! aliases) and `learned-tags.json` (corrections the operator made) live next
 //! to the config; the hub merges learned over hand-written so a manual entry
 //! can be corrected once. The engine's `TagDb` (`station_core::tagdb`) fills
-//! in a third, lowest-precedence layer below both. Reporting rebinds a
-//! not-reportable set first — the TO may have pressed Start Match since it
-//! was recorded.
+//! in a third, lowest-precedence layer below both.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use station_core::hub::{AutoReport, Hub, HubServer};
 use station_core::matching;
 
@@ -170,142 +167,4 @@ fn spawn_hub_sweeps(hub: &Arc<Hub>) -> Arc<AtomicBool> {
         }
     });
     stop
-}
-
-fn hub_and_slug(inner: &Arc<EngineInner>) -> Result<(Arc<Hub>, String), String> {
-    let hub = inner
-        .hub()
-        .ok_or_else(|| "operator mode is not running".to_string())?;
-    let slug = inner.cfg.lock().unwrap().slug.clone();
-    Ok((hub, slug))
-}
-
-fn err_text(e: (Value, u16)) -> String {
-    e.0["error"].as_str().unwrap_or("hub error").to_string()
-}
-
-/// Finalize on start.gg — the one action that advances the bracket, so it is
-/// only ever called from an explicit click in the UI.
-pub fn do_report(
-    inner: &Arc<EngineInner>,
-    station: i64,
-    set_id: &str,
-    winner: &Value,
-) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    let sid = json!(set_id);
-    // May have become reportable since (TO pressed Start Match) — rebind first.
-    if let Some(rec) = hub.get_set(&slug, station, &sid) {
-        if rec["reportable"] == false {
-            let _ = hub.rebind(&slug, station, &sid);
-        }
-    }
-    hub.do_report(&slug, station, &sid, winner)
-        .map_err(err_text)
-}
-
-/// Finalize a set from the Bracket screen. When a station this hub tracks
-/// played the set, its per-game data rides along exactly as a station report
-/// would send it; only a set no station saw goes up winner-alone. Explicit
-/// operator action, same standing as `do_report`; see `Hub::do_report_set`
-/// for the guards it shares with it.
-pub fn do_report_bracket_set(
-    inner: &Arc<EngineInner>,
-    set_id: &str,
-    winner: &Value,
-) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_report_set(&slug, &json!(set_id), winner)
-        .map_err(err_text)
-}
-
-/// Replace a result the bracket already has, from the Bracket screen —
-/// no station record needed. See `Hub::do_rereport_set`.
-pub fn do_rereport_bracket_set(
-    inner: &Arc<EngineInner>,
-    set_id: &str,
-    winner: &Value,
-) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_rereport_set(&slug, &json!(set_id), winner)
-        .map_err(err_text)
-}
-
-/// Replace a set's result with what the operator says happened — see
-/// `Hub::do_override_result`.
-pub fn do_override_result(
-    inner: &Arc<EngineInner>,
-    station: i64,
-    set_id: &str,
-    games: &Value,
-) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_override_result(&slug, station, &json!(set_id), games)
-        .map_err(err_text)
-}
-
-/// Report a set start.gg already has a result for, replacing it — the
-/// console's re-report, and what a correction to an already-reported set
-/// goes through. See `Hub::do_rereport`.
-pub fn do_rereport(
-    inner: &Arc<EngineInner>,
-    station: i64,
-    set_id: &str,
-    winner: &Value,
-) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_rereport(&slug, station, &json!(set_id), winner)
-        .map_err(err_text)
-}
-
-/// The station guessed the two players backwards — flip the mapping and
-/// re-push the corrected live score (the hub remembers the correction).
-pub fn do_swap(inner: &Arc<EngineInner>, station: i64, set_id: &str) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_swap(&slug, station, &json!(set_id))
-        .map_err(err_text)
-}
-
-/// Remove a set from the console. start.gg is never touched.
-pub fn do_delete(inner: &Arc<EngineInner>, station: i64, set_id: &str) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_delete(&slug, station, &json!(set_id))
-        .map_err(err_text)
-}
-
-/// Sets available to start right now (both entrants determined, not yet
-/// begun) plus the event's stations, for the Start Match panel. Read-only.
-pub fn available_sets(inner: &Arc<EngineInner>) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.available_sets(&slug).map_err(err_text)
-}
-
-/// Start a match on start.gg -- explicit operator action, same standing as
-/// `do_report`. Optionally (re)assigns a station, a stream, or both first,
-/// for each requested one that differs from the set's current assignment
-/// (see `Hub::do_start_match` for the resolve-then-assign-then-start
-/// sequence).
-pub fn do_start_match(
-    inner: &Arc<EngineInner>,
-    set_id: &str,
-    station_number: Option<i64>,
-    stream_name: Option<String>,
-) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_start_match(&slug, &json!(set_id), station_number, stream_name)
-        .map_err(err_text)
-}
-
-/// Change a set's station and/or stream on start.gg without starting it --
-/// explicit operator action, same standing as `do_start_match`. See
-/// `Hub::do_reassign_destination`.
-pub fn do_reassign_destination(
-    inner: &Arc<EngineInner>,
-    set_id: &str,
-    station_number: Option<i64>,
-    stream_name: Option<String>,
-) -> Result<Value, String> {
-    let (hub, slug) = hub_and_slug(inner)?;
-    hub.do_reassign_destination(&slug, &json!(set_id), station_number, stream_name)
-        .map_err(err_text)
 }

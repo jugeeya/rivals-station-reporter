@@ -159,6 +159,7 @@ pub async fn cut(
 pub const FRAME_W: usize = 64;
 pub const FRAME_H: usize = 36;
 
+#[allow(dead_code)] // the CLI only
 pub async fn scan_frames(vod: PathBuf, start: f64, dur: f64) -> Result<Vec<Vec<u8>>, String> {
     let out = command(&resolve("ffmpeg"))
         .args(["-v", "error", "-ss", &format!("{:.3}", start.max(0.0)), "-t"])
